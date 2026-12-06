@@ -1,0 +1,96 @@
+# --- Private research: never commit ---
+PRIVATE-NOTES.md
+PRIVATE-*.md
+private/
+
+# --- Secrets and credentials ---
+.env
+.env.*
+!.env.example
+secrets/
+secrets.*
+*.secret
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+*.csr
+id_rsa*
+id_ed25519*
+.bw_creds
+credentials.json
+*.kubeconfig
+kubeconfig
+.vault-token
+.netrc
+
+# --- Data (real or synthetic outputs never belong in git) ---
+data/
+datasets/
+exports/
+*.parquet
+*.duckdb
+*.duckdb.wal
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.csv.gz
+
+# --- Logs, audit trails and local tool state ---
+logs/
+*.log
+audit.log
+.claude/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# --- Node / front end ---
+node_modules/
+.pnpm-store/
+.vite/
+coverage/
+playwright-report/
+test-results/
+storybook-static/
+
+# --- Model weights and caches ---
+models/
+*.gguf
+*.safetensors
+.cache/
+
+# --- Infra state ---
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+helm/**/charts/*.tgz
+values.local.yaml
+docker-compose.override.yml
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- Local guard config ---
+.denylist.local

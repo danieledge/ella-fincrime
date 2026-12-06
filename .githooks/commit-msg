@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Commits are authored by the maintainer only. Reject tool attribution lines.
+if grep -qiE '^(co-authored-by|claude-session):|generated with|claude\.ai/code|noreply@anthropic' "$1"; then
+  echo "commit-msg: remove tool attribution lines"; exit 1
+fi

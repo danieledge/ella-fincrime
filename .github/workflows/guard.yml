@@ -1,0 +1,25 @@
+name: guard
+on: [push, pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Denylist and attribution scan
+        env:
+          DENYLIST: ${{ secrets.DENYLIST }}
+        run: |
+          if [ -n "$DENYLIST" ]; then
+            pattern=$(printf '%s' "$DENYLIST" | grep -vE '^\s*(#|$)' | paste -sd'|')
+            if git grep -qiE "$pattern"; then echo "denylisted term found in tracked files"; exit 1; fi
+          else
+            echo "DENYLIST secret not set; skipping term scan"
+          fi
+          if git log --format=%B | grep -qiE '^(co-authored-by|claude-session):|generated with'; then
+            echo "tool attribution found in commit history"; exit 1
+          fi

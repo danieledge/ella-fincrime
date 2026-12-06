@@ -21,6 +21,7 @@ the run's own values.
 - `calibration.py` and `calibration.json`: raw score to confidence.
 - `mapping.py`, `mapped.py`: the versioned YAML mapping and the connector that applies it.
 - `service.py`, `store.py`: runs, decisions, approval, activation, drift; SQLite state.
+- `shadow.py`, `shadow_store.py`, `shadow_compare.py`: releases (draft, shadow, live, retired), the shadow comparison on real asks, the report and promotion rules (ADR 0131).
 - `testing.py`: synthetic renamed sources used by the tests and the evaluation.
 
 The HTTP routes are in `services/api/src/ella_api/discovery_routes.py` under `/discovery`.
@@ -32,6 +33,10 @@ The HTTP routes are in `services/api/src/ella_api/discovery_routes.py` under `/d
     .venv/bin/python evals/discovery_eval.py --fit      # refit on dev, then measure
 
 Design decisions are in docs/adr/0060 to 0064.
+
+## Shadow mode
+
+An approved version is released in shadow first. For a share of real asks (`ELLA_SHADOW_SAMPLE_RATE`, default 0.2) the same query runs on the current path and on the mapping, and the results are compared in the background. Nobody sees the mapping's answer. The report passes with at least `ELLA_SHADOW_MIN_COMPARED` queries (default 30) at `ELLA_SHADOW_MIN_AGREEMENT` (default 0.99). Promotion needs an approver who neither wrote nor reviewed the mapping, a passing report and an unchanged privilege fingerprint. `ELLA_SHADOW_REQUIRED=1` closes the direct activate route (ADR 0132). Routes are under `/shadow`.
 
 ## Limits worth knowing
 

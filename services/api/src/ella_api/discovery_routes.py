@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import Principal
 from .csvsafe import to_csv
 from .deps import ASK_BUDGET, Services, _register_tokens
+from .shadow_routes import install_shadow, privilege_view
 
 log = logging.getLogger("ella.discovery")
 
@@ -83,7 +84,7 @@ class _Binding:
 
 
 def install_discovery(
-    app: FastAPI, svc: Services, *, as_investigator: Any, as_admin: Any
+    app: FastAPI, svc: Services, *, as_investigator: Any, as_admin: Any, as_viewer: Any
 ) -> DiscoveryService:
     store = DiscoveryStore(svc.settings.store_dir / "discovery.sqlite")
 
@@ -161,6 +162,12 @@ def install_discovery(
             log.warning(
                 "discovery: could not rebind %s (%s)", row["connector_id"], type(e).__name__
             )
+
+    shadow = install_shadow(
+        app, svc, service, as_investigator=as_investigator, as_admin=as_admin, as_viewer=as_viewer,
+        bind=bind, unbind_for=lambda cid: unbind if binding.connector_id == cid else None,
+        ask_connector_id=lambda: binding.connector_id,
+    )  # fmt: skip
 
     # ---- runs --------------------------------------------------------------------------------
     @app.post("/discovery/runs", status_code=202)
@@ -419,19 +426,33 @@ def install_discovery(
 
     @app.post("/discovery/connectors/{connector_id}/versions/{version}/activate")
     def activate(connector_id: str, version: str, who: Principal = as_admin) -> dict[str, Any]:
+        """Bind a version straight to the ask path, with no shadow period. Refused when the
+        deployment requires shadow (ELLA_SHADOW_REQUIRED); the release routes are the way in."""
+        if svc.settings.shadow_required:
+            raise HTTPException(
+                409,
+                "this deployment requires a shadow period: create a release for this version, "
+                "start shadow, and promote it once its report passes",
+            )
         try:
-            return service.activate(connector_id, version, who.subject, bind(connector_id))
+            out = service.activate(connector_id, version, who.subject, bind(connector_id))
         except DiscoveryError as e:
             raise _fail(e) from e
+        shadow.record_direct_activation(
+            connector_id, version, who.subject, privilege_view(svc.connectors[connector_id])
+        )
+        return out
 
     @app.post("/discovery/connectors/{connector_id}/deactivate")
     def deactivate(connector_id: str, who: Principal = as_admin) -> dict[str, Any]:
         try:
-            return service.deactivate(
+            out = service.deactivate(
                 connector_id, who.subject, unbind if binding.connector_id == connector_id else None
             )
         except DiscoveryError as e:
             raise _fail(e) from e
+        shadow.record_direct_deactivation(connector_id, who.subject)
+        return out
 
     @app.post("/discovery/connectors/{connector_id}/drift")
     def drift(connector_id: str, who: Principal = as_admin) -> dict[str, Any]:

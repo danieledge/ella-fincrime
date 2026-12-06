@@ -35,3 +35,7 @@ class SqliteAckStore:
                 "ON CONFLICT(connector_id) DO UPDATE SET body = excluded.body",
                 (ack.connector_id, ack.model_dump_json()),
             )
+
+    def delete(self, connector_id: str) -> None:
+        with self._lock:
+            self._db.execute("DELETE FROM acks WHERE connector_id = ?", (connector_id,))

@@ -64,7 +64,7 @@ export default async function globalSetup() {
   chmodSync(join(dirB, 'synth', 'warehouse.sqlite'), 0o666);
   mkdirSync(join(dirA, 'store'), { recursive: true });
 
-  const apiEnv = (dir: string) => ({ ELLA_API_TOKENS: tokens, ELLA_DATA_DIR: dir, ELLA_DEMO_CONCEPTS: '1' });
+  const apiEnv = (dir: string) => ({ ELLA_API_TOKENS: tokens, ELLA_DATA_DIR: dir, ELLA_DEMO_CONCEPTS: '1', ELLA_SHADOW_MIN_COMPARED: '3', ELLA_SHADOW_SAMPLE_RATE: '1' });
   const procs: ChildProcess[] = [];
   const stop = () => {
     for (const p of procs) {

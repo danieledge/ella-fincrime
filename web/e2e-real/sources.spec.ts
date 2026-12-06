@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { approverToken, reviewerToken, signedIn } from './helpers';
+import { approverToken, ask, reviewerToken, signedIn } from './helpers';
 
 // The mapping and knowledge screens against the real API, on the synthetic warehouse and the synthetic knowledge corpus.
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -78,12 +78,49 @@ test('mapping review: admin starts, a reviewer decides, a third person approves,
   expect((await dl).suggestedFilename()).toMatch(/dictionary\.csv$/);
   await ctx2.close();
 
-  // Activation is an administrator's step.
+  // Starting shadow is an administrator's step. Nothing is live yet, so the oracle is the reference.
   await page.goto(`/sources/mapping?run=${runId}`);
   await page.getByRole('button', { name: /^6 Activate/ }).click();
-  await page.getByRole('button', { name: /^Activate 1\./ }).click();
-  await expect(page.getByTestId('activated')).toContainText(/is active/);
   await scan(page, 'mapping-activate');
+  await page.getByLabel(/Share of real questions/).fill('100');
+  await page.getByRole('button', { name: /^Start shadow for 1\./ }).click();
+  await expect(page.getByTestId('shadow-started')).toContainText(/Shadow started/);
+  await page.getByRole('link', { name: 'Open the shadow report' }).click();
+  const releaseId = (await page.getByTestId('release-id').textContent()) ?? '';
+  expect(releaseId).toMatch(/^MR-/);
+  await expect(page.getByTestId('release-state')).toContainText('In shadow');
+
+  // Real questions are compared in the background. The person who asks sees the normal answer only.
+  await page.goto('/');
+  for (const q of ['show me 5 wholesale customers', 'show me 3 wholesale customers', 'show me 4 wholesale customers', 'show me 2 wholesale customers']) {
+    await ask(page, q);
+    await expect(page.getByText(/shadow/i)).toHaveCount(0);
+  }
+  await page.goto(`/sources/shadow?release=${releaseId}`);
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Refresh report' }).click();
+    expect(Number(await page.getByTestId('compared').textContent())).toBeGreaterThanOrEqual(3);
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByTestId('agreement')).toBeVisible();
+  await expect(page.getByTestId('checks')).toContainText(/queries compared/);
+  await scan(page, 'shadow-report');
+  // The administrator wrote the run, so the screen says why promotion is closed to them.
+  await expect(page.getByRole('button', { name: 'Promote to live' })).toBeDisabled();
+
+  // The approver neither wrote nor reviewed the mapping and promotes it.
+  const ctx3 = await browser.newContext();
+  const prom = await ctx3.newPage();
+  await signedIn(prom, approverToken());
+  await prom.goto(`/sources/shadow?release=${releaseId}`);
+  await expect(prom.getByTestId('shadow-report')).toBeVisible();
+  const verdict = await prom.getByTestId('report-verdict').textContent();
+  console.log('shadow verdict:', verdict, await prom.getByTestId('agreement').textContent());
+  await expect(prom.getByTestId('report-verdict')).toContainText('Passes');
+  await prom.getByLabel('Note for the record').fill('shadow agreed on the sampled questions');
+  await prom.getByRole('button', { name: 'Promote to live' }).click();
+  await expect(prom.getByTestId('release-said')).toContainText(/is live/);
+  await expect(prom.getByTestId('release-state')).toContainText('Live');
+  await ctx3.close();
 });
 
 test('knowledge review: upload the conflict corpus, see the conflict and its rule, accept an item', async ({ page }) => {

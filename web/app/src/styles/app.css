@@ -166,3 +166,13 @@ pre.machine { padding: 6px 8px; white-space: pre-wrap; }
 .btn-primary kbd { background: transparent; color: inherit; border-color: currentColor; }
 .fold { margin-bottom: 14px; }
 .fold > summary { cursor: pointer; padding: 4px 0; color: var(--accent); }
+
+/* Write-access panel and shadow release */
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; margin: 10px 0; }
+.two-col h3 { margin: 0 0 4px; }
+.write-panel { margin-bottom: 14px; border-left: 4px solid var(--notice-rule); }
+.write-panel[data-state='blocked'] { border-left-color: var(--oi-vermillion); }
+.write-panel textarea.field { max-width: 60ch; }
+.plain-list li svg { margin-right: 4px; vertical-align: -1px; }
+dl.readiness { flex-wrap: wrap; row-gap: 8px; }
+dl.readiness dt { font-size: var(--text-tiny); color: var(--muted); }

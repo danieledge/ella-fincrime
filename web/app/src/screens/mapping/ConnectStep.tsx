@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Glyph, Notice } from '@ella/ui';
 import { useApi } from '../../api';
+import { WriteAccessPanel } from '../../components/WriteAccessPanel';
 import { errText } from '../../lib/errors';
 
 /** What the read-only check found, in words. Used here and on the discover step. */
@@ -78,6 +79,7 @@ export function ConnectStep({ connector, onPick, onNext }: { connector: string; 
           <>
             <h3 className="small" style={{ margin: '8px 0 4px' }}>Read-only check for {chosen.id}</h3>
             <PrivilegeResult c={chosen} />
+            {chosen.write_access ? <WriteAccessPanel c={chosen} /> : null}
           </>
         ) : (
           <p className="small muted">Choose a source to see what the read-only check found.</p>

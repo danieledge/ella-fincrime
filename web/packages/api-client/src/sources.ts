@@ -385,3 +385,158 @@ export interface KnowledgeDiff {
   items?: { added: KnowledgeFactChange[]; removed: KnowledgeFactChange[]; changed: KnowledgeFactChange[] };
   revalidate?: { key: string; reason: string; accepted_before: string | null }[];
 }
+
+// ---- releases and shadow mode (docs/adr/0130, 0131) --------------------------------------------------
+export type ReleaseState = 'draft' | 'shadow' | 'live' | 'retired';
+
+/** What was true of the source account when a release was activated or promoted. */
+export interface PrivilegeSnapshot {
+  state: string;
+  write_access: boolean;
+  privileges: string[];
+  fingerprint: string | null;
+  acknowledged_by: string | null;
+  acknowledged_at: string | null;
+  expires_at: string | null;
+  reason: string | null;
+  verified: boolean;
+}
+
+export interface ShadowGates {
+  min_compared: number;
+  min_agreement: number;
+  max_shadow_error_rate: number;
+  max_cost_ratio: number | null;
+  max_latency_ratio: number | null;
+}
+
+export interface ShadowPolicy {
+  default_sample_rate: number;
+  floors: ShadowGates;
+  /** True when the deployment refuses activation without a shadow period. */
+  required: boolean;
+}
+
+export interface ReleaseStep {
+  from_state: string | null;
+  to_state: string;
+  by: string;
+  at: string;
+  note: string;
+  report_id: string | null;
+}
+
+export interface ShadowCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+
+export interface ShadowExample {
+  kind: string;
+  label: string;
+  entity: string;
+  /** Cells are shapes such as AAA-9{4}, or a plain code for a non-personal category. */
+  reference: Record<string, string> | null;
+  shadow: Record<string, string> | null;
+  note: string;
+  ask_run_id?: string;
+  at?: string;
+}
+
+export interface PathLatency {
+  mean: number;
+  p50: number;
+  p95: number;
+}
+
+export interface ShadowReport {
+  release_id: string;
+  connector_id: string;
+  version: string;
+  state: ReleaseState;
+  generated_at: string;
+  /** The path compared with: the live mapping, the oracle, or none. */
+  reference: 'live' | 'oracle' | 'none';
+  sample_rate: number | null;
+  window: { first: string | null; last: string | null };
+  gates: ShadowGates;
+  asks: { seen: number; sampled: number; dropped_busy: number; without_reference: number };
+  queries: { compared: number; agreed: number; disagreed: number; shadow_errors: number; reference_errors: number };
+  agreement: { rate: number; wilson_low: number; wilson_high: number };
+  disagreement_kinds: Record<string, number>;
+  fields_not_mapped: string[];
+  cost: { reference_queries: number; shadow_queries: number; reference_rows: number; shadow_rows: number; queries_ratio: number | null; rows_ratio: number | null };
+  latency_ms: { reference: PathLatency; shadow: PathLatency; p95_ratio: number | null };
+  examples: ShadowExample[];
+  checks: ShadowCheck[];
+  passing: boolean;
+}
+
+export interface ShadowRelease {
+  release_id: string;
+  connector_id: string;
+  version: string;
+  content_hash: string;
+  run_id: string;
+  author: string;
+  reviewers: string[];
+  approved_by: string;
+  approved_at: string;
+  created_by: string;
+  created_at: string;
+  /** True for a version activated directly, with no shadow period. */
+  shadow_skipped: boolean;
+  state: ReleaseState;
+  activated_by: string | null;
+  activated_at: string | null;
+  promoted_by: string | null;
+  promoted_at: string | null;
+  retired_by: string | null;
+  retired_at: string | null;
+  retire_reason: string | null;
+  privilege_snapshot: PrivilegeSnapshot | null;
+  privilege_at_promotion?: PrivilegeSnapshot | null;
+  settings: { sample_rate: number; max_queries_per_ask: number } | null;
+  gates: ShadowGates | null;
+  reference_kind: string | null;
+  counters: Record<string, number>;
+  /** Present on the single-release view only. */
+  history?: ReleaseStep[];
+  report?: ShadowReport;
+  ask_bound?: boolean;
+  ask_reason?: string | null;
+}
+
+export interface ShadowComparison {
+  id: number;
+  ask_run_id: string;
+  ordinal: number;
+  at: string;
+  label: string;
+  entity: string;
+  tool: string;
+  outcome: 'agree' | 'disagree' | 'reference_error';
+  kind: string;
+  reference_kind: string;
+  ref_queries: number;
+  ref_rows: number;
+  ref_ms: number;
+  shadow_queries: number;
+  shadow_rows: number;
+  shadow_ms: number;
+  examples: ShadowExample[];
+}
+
+export interface ShadowStartInput {
+  sample_rate?: number;
+  min_compared?: number;
+  min_agreement?: number;
+}
+
+export interface AcknowledgeInput {
+  reason: string;
+  /** Exactly the privileges the finding lists. The server refuses a list that differs. */
+  privileges: string[];
+  ttl_days?: number;
+}

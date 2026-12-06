@@ -2,6 +2,7 @@ import { readEvents, type StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
 import { parsePage, toHandleRows } from './rows';
 import type {
+  AcknowledgeInput,
   ActivationResult,
   ApprovalResult,
   BulkAcceptResult,
@@ -23,6 +24,11 @@ import type {
   MappingVersion,
   Proposal,
   QaRecord,
+  ShadowComparison,
+  ShadowPolicy,
+  ShadowRelease,
+  ShadowReport,
+  ShadowStartInput,
 } from './sources';
 import {
   ApiError,
@@ -50,7 +56,9 @@ import {
   type Neighbours,
   type RespondBody,
   type RowsOptions,
+  type Connector,
   type Status,
+  type WhoAmI,
   type Workspace,
 } from './types';
 
@@ -164,6 +172,9 @@ export function createRealClient(opts: RealOptions): ApiClient {
     evidence: (id, o) =>
       json<EvidenceSnapshot>(`/evidence/${enc(id)}?offset=${o?.offset ?? 0}&limit=${o?.limit ?? 50}`),
     status: () => json<Status>('/status'),
+    whoami: () => json<WhoAmI>('/whoami'),
+    acknowledgePrivilege: (cid, input: AcknowledgeInput) => post<Connector>(`/connectors/${enc(cid)}/privilege-acknowledgement`, input),
+    revokePrivilege: (cid, reason) => post<Connector>(`/connectors/${enc(cid)}/privilege-acknowledgement/revoke`, { reason }),
     mapping: () => json<MappingReview>('/mapping'),
     neighbours: (edges, node) => post<Neighbours>(`/handles/${enc(edges)}/neighbours`, { node }),
     views: (id) => json<TriageViews>(`${ws(id)}/views`),
@@ -225,6 +236,17 @@ export function createRealClient(opts: RealOptions): ApiClient {
     discoveryVersions: (cid) => json<MappingVersion[]>(`/discovery/connectors/${enc(cid)}/versions`),
     discoveryActivate: (cid, version) => post<ActivationResult>(`/discovery/connectors/${enc(cid)}/versions/${enc(version)}/activate`, undefined),
     discoveryDeactivate: (cid) => post<{ connector_id: string; state: string }>(`/discovery/connectors/${enc(cid)}/deactivate`, undefined),
+
+    shadowPolicy: () => json<ShadowPolicy>('/shadow/policy'),
+    shadowReleases: (cid) => json<ShadowRelease[]>(`/shadow/releases${cid ? `?connector_id=${enc(cid)}` : ''}`),
+    shadowRelease: (id) => json<ShadowRelease>(`/shadow/releases/${enc(id)}`),
+    shadowCreate: (cid, version, note = '') => post<ShadowRelease>('/shadow/releases', { connector_id: cid, version, note }),
+    shadowStart: (id, input: ShadowStartInput) => post<ShadowRelease>(`/shadow/releases/${enc(id)}/start`, input),
+    shadowRate: (id, rate) => post<ShadowRelease>(`/shadow/releases/${enc(id)}/rate`, { sample_rate: rate }),
+    shadowReport: (id) => json<ShadowReport>(`/shadow/releases/${enc(id)}/report`),
+    shadowComparisons: (id, outcome) => json<ShadowComparison[]>(`/shadow/releases/${enc(id)}/comparisons${outcome ? `?outcome=${outcome}` : ''}`),
+    shadowPromote: (id, note = '') => post<ShadowRelease>(`/shadow/releases/${enc(id)}/promote`, { note }),
+    shadowRetire: (id, reason) => post<ShadowRelease>(`/shadow/releases/${enc(id)}/retire`, { reason }),
 
     knowledgeRuns: () => json<KnowledgeRunLine[]>('/knowledge/runs'),
     knowledgeStart: (input: KnowledgeStartInput) => post<KnowledgeRun>('/knowledge/runs', input),

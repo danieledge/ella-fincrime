@@ -65,3 +65,39 @@ test('free-text notice and status strip show in the answer', async ({ page }) =>
   await expect(page.getByTestId('free-text-notice')).toContainText(/left out of this answer/);
   await scan(page, 'free-text-notice');
 });
+
+test('write access: warning panel, revoke and acknowledge, keyboard and axe', async ({ page }) => {
+  await page.goto('/sources?connector=screening-index');
+  const panel = page.getByTestId('write-access-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('grant-object').first()).toHaveText('sc*****.wa*****');
+  await expect(panel.getByTestId('write-does')).toContainText('read-only');
+  await scan(page, 'write-panel');
+  await expect(page.getByTestId('write-warning')).toContainText('Expires 2026-05-30');
+  await panel.getByRole('button', { name: 'Revoke acknowledgement' }).click();
+  await panel.getByLabel('Reason for revoking').fill('account is being rotated');
+  await panel.getByRole('button', { name: 'Revoke acknowledgement' }).press('Enter');
+  await expect(panel).toHaveAttribute('data-state', 'blocked');
+  await expect(page.getByTestId('write-warning')).toHaveAttribute('data-state', 'blocked');
+  await scan(page, 'write-panel-blocked');
+  await panel.getByLabel('Reason', { exact: true }).fill('owner is fixing the account');
+  await panel.getByRole('checkbox').check();
+  await panel.getByRole('button', { name: 'Acknowledge write access' }).press('Enter');
+  await expect(panel).toHaveAttribute('data-state', 'acknowledged');
+});
+
+test('write access: a viewer sees the state and no controls', async ({ page }) => {
+  await page.goto('/sources?connector=screening-index&mockRole=viewer');
+  const panel = page.getByTestId('write-access-panel');
+  await expect(panel).toContainText('Only an administrator can acknowledge or revoke');
+  await expect(panel.getByRole('button')).toHaveCount(0);
+  await scan(page, 'write-panel-viewer');
+});
+
+test('releases and shadow: the list is reachable and axe clean', async ({ page }) => {
+  await page.goto('/sources');
+  await page.getByRole('link', { name: 'Releases and shadow' }).click();
+  await expect(page.getByRole('heading', { name: 'Releases and shadow', level: 1 })).toBeVisible();
+  await expect(page.getByText(/No release yet/)).toBeVisible();
+  await scan(page, 'releases-empty');
+});

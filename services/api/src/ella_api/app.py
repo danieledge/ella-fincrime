@@ -53,6 +53,7 @@ from .deps import Services, build_services
 from .discovery_routes import install_discovery
 from .freetext import FREE_TEXT_CHANGED, notice_view, policy_changed
 from .governance import install_governance
+from .grants import masked_grants
 from .inv_routes import install_investigations
 from .invstore import InvestigationStore
 from .knowledge_routes import install as install_knowledge
@@ -63,6 +64,7 @@ from .schemas import (
     ConnectorView,
     HandleMetaView,
     HandleRowsPage,
+    WhoAmI,
 )
 from .scrub import VaultScrubber, may_see_raw
 from .settings import Settings
@@ -78,6 +80,11 @@ AS_ADMIN = Depends(RequireRole("admin"))
 # Fields shown only in the raw view: identifiers and the free-text narrative.
 _RAW_ONLY = ("narrative",)
 _ID_FIELDS = {k: v for k, v in FIELD_KINDS.items() if k in {"customer_id", "account_id"}}
+
+
+class RevokeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=3, max_length=500)
 
 
 class AckBody(BaseModel):
@@ -120,9 +127,12 @@ def _connector_view(cid: str, st: PrivilegeStatus, *, detail: bool) -> dict[str,
         "acknowledged_by": st.acknowledged_by,
         "acknowledged_at": st.acknowledged_at.isoformat() if st.acknowledged_at else None,
         "expires_at": st.expires_at.isoformat() if st.expires_at else None,
+        "fingerprint": st.fingerprint,
+        "grant_count": len(st.privileges),
     }
     if detail:  # what exactly the account can do is for administrators
         out["privileges"] = list(st.privileges)
+        out["grants"] = masked_grants(st.privileges)
         out["reason"] = st.reason
     return out
 
@@ -412,6 +422,37 @@ def create_app(
         except WriteCapabilityDetected as e:
             raise HTTPException(409, "the finding changed while acknowledging") from e
         return _connector_view(connector_id, conn.status, detail=True)
+
+    @app.post("/connectors/{connector_id}/privilege-acknowledgement/revoke")
+    def revoke_acknowledgement(
+        connector_id: str, body: RevokeBody, who: Principal = AS_ADMIN
+    ) -> dict[str, Any]:
+        """Withdraw an acknowledgement. The connector is blocked again straight away."""
+        conn = svc.connectors.get(connector_id)
+        if conn is None:
+            raise HTTPException(404, "connector not found")
+        try:
+            svc.gate.revoke(connector_id, actor=who.subject, roles=who.roles, reason=body.reason)
+        except PermissionDenied as e:
+            raise HTTPException(403, str(e)) from e
+        except LookupError as e:
+            raise HTTPException(409, str(e)) from e
+        with contextlib.suppress(WriteCapabilityDetected):
+            conn.recheck()  # blocked from here on; every verb fails closed
+        return _connector_view(connector_id, conn.status, detail=True)
+
+    @app.get("/whoami", response_model=WhoAmI, tags=["sources"])
+    def whoami(who: Principal = AS_VIEWER) -> dict[str, Any]:
+        """Who the token belongs to and what that person may do. The screens use it to show an
+        action as unavailable; the server still refuses it."""
+        return {
+            "subject": who.subject,
+            "roles": sorted(who.roles),
+            "is_admin": who.is_admin,
+            "is_approver": who.is_approver,
+            "ack_default_days": cfg.privilege_ttl_days,
+            "ack_max_days": 365,
+        }
 
     # ---- ask, handles, concepts ----------------------------------------------------------
     def ask_service() -> AskService:
@@ -747,7 +788,9 @@ def create_app(
     )
     install_knowledge(app, svc, scrubber, as_viewer=AS_VIEWER, as_investigator=AS_INVESTIGATOR)
     install_governance(app, svc, as_investigator=AS_INVESTIGATOR, model_tier=model_tier)
-    install_discovery(app, svc, as_investigator=AS_INVESTIGATOR, as_admin=AS_ADMIN)
+    install_discovery(
+        app, svc, as_investigator=AS_INVESTIGATOR, as_admin=AS_ADMIN, as_viewer=AS_VIEWER
+    )
 
     def openapi() -> dict[str, Any]:
         """The generated schema, plus the stream events, which no route returns as JSON."""

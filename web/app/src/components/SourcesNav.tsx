@@ -3,10 +3,11 @@ import { Link } from '@tanstack/react-router';
 const TABS = [
   { to: '/sources', label: 'Connected sources', exact: true },
   { to: '/sources/mapping', label: 'Mapping review', exact: false },
+  { to: '/sources/shadow', label: 'Releases and shadow', exact: false },
   { to: '/sources/knowledge', label: 'Knowledge review', exact: false },
 ] as const;
 
-/** The three screens under Sources. A second level of navigation, kept on the page so the top bar stays short. */
+/** The screens under Sources. A second level of navigation, kept on the page so the top bar stays short. */
 export function SourcesNav() {
   return (
     <nav aria-label="Sources" className="subnav">

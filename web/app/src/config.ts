@@ -6,3 +6,16 @@ export const config = {
   mockAsOf: '2026-03-14 10:42',
   modelTier: 'T1',
 };
+
+const ROLES = ['viewer', 'investigator', 'approver', 'admin'] as const;
+export type MockRole = (typeof ROLES)[number];
+
+/** The role the offline mock starts as. `?mockRole=viewer` in the address picks one; the sign-in box changes it later. */
+export function initialMockRole(): MockRole {
+  try {
+    const r = new URLSearchParams(window.location.search).get('mockRole');
+    return (ROLES as readonly string[]).includes(r ?? '') ? (r as MockRole) : 'admin';
+  } catch {
+    return 'admin';
+  }
+}

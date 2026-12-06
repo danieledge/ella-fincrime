@@ -50,6 +50,20 @@ class AlertRow(_Out):
     status: str
 
 
+class WhoAmI(_Out):
+    subject: str
+    roles: list[str]
+    is_admin: bool
+    is_approver: bool
+    ack_default_days: int
+    ack_max_days: int
+
+
+class GrantView(_Out):
+    privilege: str
+    object: str
+
+
 class ConnectorView(_Out):
     id: str
     state: Literal["ok", "acknowledged", "blocked"]
@@ -59,7 +73,10 @@ class ConnectorView(_Out):
     acknowledged_by: str | None = None
     acknowledged_at: str | None = None
     expires_at: str | None = None
+    fingerprint: str | None = None  # of the privilege set an acknowledgement is bound to
+    grant_count: int = 0  # how many write privileges were found; the list is for administrators
     privileges: list[str] | None = None  # administrators only
+    grants: list[GrantView] | None = None  # administrators only, object names masked
     reason: str | None = None  # administrators only
 
 

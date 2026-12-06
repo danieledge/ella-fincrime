@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { Notice } from '@ella/ui';
 import { useApi } from '../api';
 import { SourcesNav } from '../components/SourcesNav';
+import { WriteAccessPanel } from '../components/WriteAccessPanel';
 import { errText } from '../lib/errors';
 
 /**
@@ -12,6 +13,9 @@ import { errText } from '../lib/errors';
 export function Sources() {
   const api = useApi();
   const status = useQuery({ queryKey: ['status', api.mode], queryFn: () => api.status(), retry: false });
+  const picked = (useSearch({ strict: false }) as { connector?: string }).connector;
+  // The one the status strip pointed at comes first.
+  const writable = (status.data?.connectors ?? []).filter((c) => c.write_access).sort((a, b) => Number(b.id === picked) - Number(a.id === picked));
 
   return (
     <div className="page">
@@ -20,6 +24,12 @@ export function Sources() {
         <span className="small muted">Read only. Nothing here changes a source.</span>
       </div>
       <SourcesNav />
+
+      {writable.map((c) => (
+        <div key={c.id} style={{ marginBottom: 14 }}>
+          <WriteAccessPanel c={c} />
+        </div>
+      ))}
 
       <section className="panel" aria-labelledby="src-h" style={{ marginBottom: 14 }}>
         <div className="panel-h">

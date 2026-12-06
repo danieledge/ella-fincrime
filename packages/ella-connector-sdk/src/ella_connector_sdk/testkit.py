@@ -62,7 +62,7 @@ def check_privilege_contract(
     write_privileges: tuple[str, ...] = ("INSERT on t.alerts",),
     extra_privilege: str = "DELETE on t.alerts",
 ) -> None:
-    """Scenarios (a) to (f) from docs/adr/0006.
+    """Scenarios (a) to (g) from docs/adr/0006 and docs/adr/0130.
 
     `build(privileges, gate)` must return a connector over a fake source whose account holds
     exactly `privileges` (empty means read-only), or raise what the connector raises.
@@ -138,3 +138,21 @@ def check_privilege_contract(
         pass
     else:
         raise AssertionError("expired acknowledgement still admitted the connector")
+
+    # (g) an administrator can revoke an acknowledgement, and the warning returns
+    gate.acknowledge(finding, actor="root", roles={"admin"}, reason="renewed")
+    build(write_privileges, gate).dispose()
+    try:
+        gate.revoke(finding.connector_id, actor="ann", roles={"investigator"}, reason="x")
+    except PermissionDenied:
+        pass
+    else:
+        raise AssertionError("non-admin revoked an acknowledgement")
+    gate.revoke(finding.connector_id, actor="root", roles={"admin"}, reason="account fixed")
+    need("connector.privilege_ack_revoked" in audit.kinds(), "revocation not audited")
+    try:
+        build(write_privileges, gate)
+    except WriteCapabilityDetected:
+        pass
+    else:
+        raise AssertionError("connector started after its acknowledgement was revoked")

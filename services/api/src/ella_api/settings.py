@@ -30,6 +30,12 @@ class Settings:
     demo_concepts: bool = (
         False  # seed two approved 'gold' concepts so the ambiguity prompt can be tried
     )
+    # Shadow mode (docs/adr/0130, 0131). The floors are the loosest pass criteria a release may use.
+    shadow_required: bool = False  # true: no activation without a shadow period
+    shadow_sample_rate: float = 0.2  # share of real asks a release in shadow is also run on
+    shadow_min_compared: int = 30
+    shadow_min_agreement: float = 0.99
+    shadow_queue: int = 200  # comparisons waiting; more are dropped and counted
     # Free text (docs/adr/0040, 0080). Nothing set means free text is withheld from every model.
     free_text_pipeline: str = ""  # a name from ella_vault.freetext_eval.build_pipelines
     free_text_qualification: Path | None = None  # the file `freetext_eval --qualify` wrote
@@ -69,6 +75,11 @@ class Settings:
             as_of=env("ELLA_AS_OF"),
             handle_ttl_s=int(env("ELLA_HANDLE_TTL_S", str(24 * 3600))),
             demo_concepts=env("ELLA_DEMO_CONCEPTS") == "1",
+            shadow_required=env("ELLA_SHADOW_REQUIRED") == "1",
+            shadow_sample_rate=float(env("ELLA_SHADOW_SAMPLE_RATE", "0.2")),
+            shadow_min_compared=int(env("ELLA_SHADOW_MIN_COMPARED", "30")),
+            shadow_min_agreement=float(env("ELLA_SHADOW_MIN_AGREEMENT", "0.99")),
+            shadow_queue=int(env("ELLA_SHADOW_QUEUE", "200")),
             free_text_pipeline=env("ELLA_FREE_TEXT_PIPELINE", ""),
             free_text_qualification=Path(qual) if qual else None,
             free_text_ner_models=tuple(

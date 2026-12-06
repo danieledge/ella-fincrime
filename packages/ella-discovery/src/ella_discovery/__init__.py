@@ -20,24 +20,32 @@ from .mapping import (
 from .model import RunResult, SamplingLimits, ScopeSpec
 from .pipeline import PipelineInput, run_pipeline
 from .service import DiscoveryError, DiscoveryService
+from .shadow import Gates, Reference, ShadowError, ShadowService, sampled
+from .shadow_store import ShadowStore
 from .store import DiscoveryStore
 
 __all__ = [
     "DiscoveryError",
     "DiscoveryService",
     "DiscoveryStore",
+    "Gates",
     "MappedConnector",
     "MappingDiff",
     "MappingDoc",
     "PipelineInput",
+    "Reference",
     "RunResult",
     "SamplingLimits",
     "ScopeSpec",
+    "ShadowError",
+    "ShadowService",
+    "ShadowStore",
     "build_doc",
     "calibrate",
     "diff_mappings",
     "from_yaml",
     "run_pipeline",
+    "sampled",
     "semantic_from_mapping",
     "to_yaml",
 ]

@@ -1,4 +1,6 @@
 import { ApiError, type ApiClient, type MappingReview } from '../types';
+import { createMockShadow } from './shadow';
+import { adminWho, isAdmin, type WhoFn } from './who';
 import type {
   ActivationResult,
   CoverageItem,
@@ -124,7 +126,7 @@ interface Rec {
 }
 
 /** Stateful stand-in for the discovery routes. The rules are the server's: critical mappings need a decision, a bulk accept needs its QA sample confirmed. */
-export function createMockDiscovery(): Pick<
+export function createMockDiscovery(who: WhoFn = adminWho): Pick<
   ApiClient,
   | 'discoveryRuns'
   | 'discoveryStart'
@@ -140,10 +142,30 @@ export function createMockDiscovery(): Pick<
   | 'discoveryVersions'
   | 'discoveryActivate'
   | 'discoveryDeactivate'
+  | 'shadowPolicy'
+  | 'shadowReleases'
+  | 'shadowRelease'
+  | 'shadowCreate'
+  | 'shadowStart'
+  | 'shadowRate'
+  | 'shadowReport'
+  | 'shadowComparisons'
+  | 'shadowPromote'
+  | 'shadowRetire'
 > {
   const runs = new Map<string, Rec>();
   const versions = new Map<string, MappingVersion[]>();
   let n = 0;
+  const policy = { required: false };
+  const shadow = createMockShadow(
+    who,
+    versions,
+    {
+      creator: (runId) => runs.get(runId)?.run.created_by ?? 'mock-admin',
+      reviewers: (runId) => [...new Set((runs.get(runId)?.proposals ?? []).map((p) => p.decided_by).filter((x): x is string => Boolean(x)))].sort(),
+    },
+    policy,
+  );
 
   const get = (id: string) => {
     const r = runs.get(id);
@@ -303,19 +325,35 @@ export function createMockDiscovery(): Pick<
       return [...(versions.get(cid) ?? [])];
     },
     async discoveryActivate(cid, version): Promise<ActivationResult> {
+      if (!isAdmin(who())) throw new ApiError('Your role does not allow this.', 403);
+      if (policy.required) throw new ApiError('this deployment requires a shadow period: create a release for this version, start shadow, and promote it once its report passes', 409);
       const list = versions.get(cid) ?? [];
       const v = list.find((x) => x.version === version);
       if (!v) throw new ApiError('no such version', 404);
       const prev = list.find((x) => x.state === 'active');
       if (prev) prev.state = 'superseded';
       v.state = 'active';
-      return { connector_id: cid, version, state: 'active', previous: prev?.version ?? null, ask_bound: true };
+      const res = { connector_id: cid, version, state: 'active', previous: prev?.version ?? null, ask_bound: true };
+      shadow.recordDirect(cid, version, res);
+      return res;
     },
     async discoveryDeactivate(cid) {
+      if (!isAdmin(who())) throw new ApiError('Your role does not allow this.', 403);
       const v = (versions.get(cid) ?? []).find((x) => x.state === 'active');
       if (!v) throw new ApiError('nothing is active for this connector', 404);
+      shadow.recordDirectOff(cid);
       v.state = 'approved';
       return { connector_id: cid, state: 'inactive' };
     },
+    shadowPolicy: shadow.shadowPolicy,
+    shadowReleases: shadow.shadowReleases,
+    shadowRelease: shadow.shadowRelease,
+    shadowCreate: shadow.shadowCreate,
+    shadowStart: shadow.shadowStart,
+    shadowRate: shadow.shadowRate,
+    shadowReport: shadow.shadowReport,
+    shadowComparisons: shadow.shadowComparisons,
+    shadowPromote: shadow.shadowPromote,
+    shadowRetire: shadow.shadowRetire,
   };
 }

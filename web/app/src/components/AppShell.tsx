@@ -26,7 +26,7 @@ const NAV = [
 export function AppShell() {
   const api = useApi();
   const navigate = useNavigate();
-  const { token, theme, toggleTheme, density, toggleDensity } = useSession();
+  const { token, theme, toggleTheme, density, toggleDensity, mockRole } = useSession();
   const [help, setHelp] = useState(false);
   const [signIn, setSignIn] = useState(false);
   const [connOpen, setConnOpen] = useState(false);
@@ -76,7 +76,7 @@ export function AppShell() {
   // A source with an acknowledged write-access warning still works, so it counts as reachable here
   // and is called out separately in the strip.
   const health = list ? { healthy: list.filter((c) => c.state !== 'blocked').length, total: list.length } : null;
-  const writeWarnings = (list ?? []).filter((c) => c.write_access).map((c) => ({ id: c.id, state: c.state, banner: c.banner ?? '' }));
+  const writeWarnings = (list ?? []).filter((c) => c.write_access).map((c) => ({ id: c.id, state: c.state, banner: c.banner ?? '', until: c.expires_at ? c.expires_at.slice(0, 10) : null }));
   const asOf = st?.as_of ?? (config.mode === 'mock' ? config.mockAsOf : 'not reported');
 
   return (
@@ -116,7 +116,7 @@ export function AppShell() {
               Keys <kbd>?</kbd>
             </button>
             <button type="button" className="btn" onClick={() => setSignIn(true)}>
-              {config.mode === 'mock' ? 'Mock user' : token ? 'Signed in' : 'Sign in'}
+              {config.mode === 'mock' ? `Mock user: ${mockRole}` : token ? 'Signed in' : 'Sign in'}
             </button>
           </div>
         </header>
@@ -132,6 +132,7 @@ export function AppShell() {
           connectors={health}
           mode={config.mode}
           onConnectorsClick={() => setConnOpen(true)}
+          onWarningClick={(id) => void navigate({ to: '/sources', search: { connector: id } })}
         />
         <Overlay title="Keyboard shortcuts" isOpen={help} onClose={() => setHelp(false)}>
           <ShortcutHelp />

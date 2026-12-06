@@ -57,6 +57,7 @@ class Acknowledgement(_Frozen):
 class AckStore(Protocol):
     def get(self, connector_id: str) -> Acknowledgement | None: ...
     def put(self, ack: Acknowledgement) -> None: ...
+    def delete(self, connector_id: str) -> None: ...
 
 
 class MemoryAckStore:
@@ -69,6 +70,9 @@ class MemoryAckStore:
     def put(self, ack: Acknowledgement) -> None:
         self._acks[ack.connector_id] = ack
 
+    def delete(self, connector_id: str) -> None:
+        self._acks.pop(connector_id, None)
+
 
 class PrivilegeStatus(_Frozen):
     """What the connector-health API and the UI status strip show."""
@@ -76,6 +80,7 @@ class PrivilegeStatus(_Frozen):
     state: Literal["ok", "acknowledged", "blocked"] = "ok"
     write_access: bool = False
     privileges: tuple[str, ...] = ()
+    fingerprint: str | None = None  # of the privilege set an acknowledgement is bound to
     acknowledged_by: str | None = None
     acknowledged_at: datetime | None = None
     expires_at: datetime | None = None
@@ -149,6 +154,41 @@ class PrivilegeGate:
         )
         return ack
 
+    def revoke(
+        self, connector_id: str, *, actor: str, roles: Iterable[str], reason: str
+    ) -> Acknowledgement:
+        """Withdraw the current acknowledgement. The connector is blocked again at its next check.
+
+        Administrator only, and a reason is required, as for acknowledging. The withdrawn
+        record is written to the audit log in full, since the store keeps no history.
+        """
+        if ADMIN_ROLE not in set(roles):
+            self._audit.record(
+                "connector.privilege_revoke_denied",
+                {"connector": connector_id, "by": actor, "reason": "not an administrator"},
+            )
+            raise PermissionDenied("only an administrator can revoke an acknowledgement")
+        if not reason.strip():
+            raise ValueError("a reason is required")
+        ack = self.store.get(connector_id)
+        if ack is None:
+            raise LookupError("there is no acknowledgement to revoke")
+        self.store.delete(connector_id)
+        self._audit.record(
+            "connector.privilege_ack_revoked",
+            {
+                "connector": connector_id,
+                "by": actor,
+                "at": self._clock().isoformat(),
+                "reason": reason.strip(),
+                "was_acknowledged_by": ack.acknowledged_by,
+                "was_acknowledged_at": ack.acknowledged_at.isoformat(),
+                "fingerprint": ack.fingerprint,
+                "privileges": list(ack.privileges),
+            },
+        )
+        return ack
+
     def admit(self, connector_id: str, finding: PrivilegeFinding | None) -> PrivilegeStatus:
         """Return the status, or raise WriteCapabilityDetected if the account may not be used."""
         if finding is None:
@@ -171,6 +211,7 @@ class PrivilegeGate:
                 state="acknowledged",
                 write_access=True,
                 privileges=finding.privileges,
+                fingerprint=finding.fingerprint,
                 acknowledged_by=ack.acknowledged_by,
                 acknowledged_at=ack.acknowledged_at,
                 expires_at=ack.expires_at,
@@ -193,6 +234,7 @@ def blocked_status(finding: PrivilegeFinding) -> PrivilegeStatus:
         state="blocked",
         write_access=True,
         privileges=finding.privileges,
+        fingerprint=finding.fingerprint,
         banner="account has write access and is not acknowledged",
     )
 

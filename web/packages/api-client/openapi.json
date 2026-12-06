@@ -836,6 +836,36 @@
             ],
             "title": "Expires At"
           },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "grant_count": {
+            "default": 0,
+            "title": "Grant Count",
+            "type": "integer"
+          },
+          "grants": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GrantView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grants"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2038,6 +2068,25 @@
         "title": "GovernanceSummary",
         "type": "object"
       },
+      "GrantView": {
+        "additionalProperties": true,
+        "properties": {
+          "object": {
+            "title": "Object",
+            "type": "string"
+          },
+          "privilege": {
+            "title": "Privilege",
+            "type": "string"
+          }
+        },
+        "required": [
+          "privilege",
+          "object"
+        ],
+        "title": "GrantView",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3076,6 +3125,19 @@
         "title": "OutcomeFeedback",
         "type": "object"
       },
+      "PromoteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "PromoteBody",
+        "type": "object"
+      },
       "PromoteResult": {
         "additionalProperties": true,
         "properties": {
@@ -3174,6 +3236,22 @@
           "text"
         ],
         "title": "QuerySummary",
+        "type": "object"
+      },
+      "RateBody": {
+        "additionalProperties": false,
+        "properties": {
+          "sample_rate": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sample Rate",
+            "type": "number"
+          }
+        },
+        "required": [
+          "sample_rate"
+        ],
+        "title": "RateBody",
         "type": "object"
       },
       "RationaleBody": {
@@ -3357,6 +3435,35 @@
         "title": "RejectBody",
         "type": "object"
       },
+      "ReleaseCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "connector_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connector_id",
+          "version"
+        ],
+        "title": "ReleaseCreate",
+        "type": "object"
+      },
       "ResolveBody": {
         "additionalProperties": false,
         "properties": {
@@ -3421,6 +3528,38 @@
           "interrupt_id"
         ],
         "title": "RespondBody",
+        "type": "object"
+      },
+      "RetireBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RetireBody",
+        "type": "object"
+      },
+      "RevokeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RevokeBody",
         "type": "object"
       },
       "RunCreate": {
@@ -3739,6 +3878,36 @@
             ],
             "title": "Expires At"
           },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "grant_count": {
+            "default": 0,
+            "title": "Grant Count",
+            "type": "integer"
+          },
+          "grants": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/GrantView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grants"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -3796,6 +3965,91 @@
           "classification"
         ],
         "title": "SourceStatus",
+        "type": "object"
+      },
+      "StartBody": {
+        "additionalProperties": false,
+        "properties": {
+          "max_cost_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cost Ratio"
+          },
+          "max_latency_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1000.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Latency Ratio"
+          },
+          "max_shadow_error_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Shadow Error Rate"
+          },
+          "min_agreement": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Agreement"
+          },
+          "min_compared": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Compared"
+          },
+          "sample_rate": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample Rate"
+          }
+        },
+        "title": "StartBody",
         "type": "object"
       },
       "StatusView": {
@@ -4261,6 +4515,48 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WhoAmI": {
+        "additionalProperties": true,
+        "properties": {
+          "ack_default_days": {
+            "title": "Ack Default Days",
+            "type": "integer"
+          },
+          "ack_max_days": {
+            "title": "Ack Max Days",
+            "type": "integer"
+          },
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "is_approver": {
+            "title": "Is Approver",
+            "type": "boolean"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "roles",
+          "is_admin",
+          "is_approver",
+          "ack_default_days",
+          "ack_max_days"
+        ],
+        "title": "WhoAmI",
         "type": "object"
       }
     }
@@ -5053,6 +5349,58 @@
         "summary": "Acknowledge"
       }
     },
+    "/connectors/{connector_id}/privilege-acknowledgement/revoke": {
+      "post": {
+        "description": "Withdraw an acknowledgement. The connector is blocked again straight away.",
+        "operationId": "revoke_acknowledgement_connectors__connector_id__privilege_acknowledgement_revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Revoke Acknowledgement Connectors  Connector Id  Privilege Acknowledgement Revoke Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Acknowledgement"
+      }
+    },
     "/discovery/connectors/{connector_id}/deactivate": {
       "post": {
         "operationId": "deactivate_discovery_connectors__connector_id__deactivate_post",
@@ -5269,6 +5617,7 @@
     },
     "/discovery/connectors/{connector_id}/versions/{version}/activate": {
       "post": {
+        "description": "Bind a version straight to the ask path, with no shadow period. Refused when the\ndeployment requires shadow (ELLA_SHADOW_REQUIRED); the release routes are the way in.",
         "operationId": "activate_discovery_connectors__connector_id__versions__version__activate_post",
         "parameters": [
           {
@@ -7773,6 +8122,562 @@
         "summary": "Replay"
       }
     },
+    "/shadow/policy": {
+      "get": {
+        "operationId": "policy_shadow_policy_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Policy Shadow Policy Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Policy",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases": {
+      "get": {
+        "operationId": "releases_shadow_releases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "connector_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Connector Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Releases Shadow Releases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Releases",
+        "tags": [
+          "shadow"
+        ]
+      },
+      "post": {
+        "operationId": "create_shadow_releases_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Shadow Releases Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}": {
+      "get": {
+        "operationId": "release_shadow_releases__release_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Release Shadow Releases  Release Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/comparisons": {
+      "get": {
+        "operationId": "comparisons_shadow_releases__release_id__comparisons_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(agree|disagree|reference_error)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Comparisons Shadow Releases  Release Id  Comparisons Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Comparisons",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/promote": {
+      "post": {
+        "operationId": "promote_shadow_releases__release_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Promote Shadow Releases  Release Id  Promote Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/rate": {
+      "post": {
+        "operationId": "rate_shadow_releases__release_id__rate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Rate Shadow Releases  Release Id  Rate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rate",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/report": {
+      "get": {
+        "operationId": "report_shadow_releases__release_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Report Shadow Releases  Release Id  Report Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/reports": {
+      "get": {
+        "operationId": "stored_reports_shadow_releases__release_id__reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Stored Reports Shadow Releases  Release Id  Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stored Reports",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/retire": {
+      "post": {
+        "operationId": "retire_shadow_releases__release_id__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetireBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Retire Shadow Releases  Release Id  Retire Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
+    "/shadow/releases/{release_id}/start": {
+      "post": {
+        "operationId": "start_shadow_releases__release_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "release_id",
+            "required": true,
+            "schema": {
+              "title": "Release Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Start Shadow Releases  Release Id  Start Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "shadow"
+        ]
+      }
+    },
     "/status": {
       "get": {
         "description": "What the status strip shows: mode, data date, model, masking and source health.",
@@ -8345,6 +9250,28 @@
         "summary": "Get Workspace",
         "tags": [
           "triage"
+        ]
+      }
+    },
+    "/whoami": {
+      "get": {
+        "description": "Who the token belongs to and what that person may do. The screens use it to show an\naction as unavailable; the server still refuses it.",
+        "operationId": "whoami_whoami_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoAmI"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whoami",
+        "tags": [
+          "sources"
         ]
       }
     }

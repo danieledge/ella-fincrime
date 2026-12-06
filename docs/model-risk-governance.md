@@ -925,6 +925,10 @@ In the UK, responsibility for the overall MRM framework is allocated to a Senior
 4. **A duty-to-act protocol exists before shadow starts.** If the assistant recommends ESCALATE or SAR_CONSIDERATION with high confidence on an alert a human has closed, a firm that now holds that information may have obligations. Proposed protocol: such discordant cases are routed within a fixed service level to a senior reviewer outside the study team, who assesses the alert on its merits in the normal process. This slightly contaminates the study (those cases are removed from the uplift analysis or analysed separately) and is the right trade. The legal position on knowledge and suspicion arising from shadow output needs professional review in each jurisdiction.
 5. **Pre-registration.** Hypotheses, metrics, margins, sample sizes and stopping rules are written down and approved at G4 before data is seen.
 
+### 20.1a Shadow mode for source mappings
+
+The same rule applies to a discovered source mapping before it serves analysts (ADRs 0131, 0132). An approved version is released in shadow: for a configurable share of real asks it answers in parallel with the current path, or with the oracle when nothing is live, and the results are compared and stored as a shadow report (agreement, disagreements as masked shapes, source query cost, latency). Nobody sees the shadow answer. Promotion to live needs the approver role in a person who neither wrote nor reviewed the mapping, a passing report and an unchanged source-privilege fingerprint, and each step is in the hash-chained audit log. Set `ELLA_SHADOW_REQUIRED=1` to remove the direct route.
+
 ### 20.2 Phases
 
 ```mermaid

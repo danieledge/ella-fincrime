@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from typing import Any
 
 from ella_audit import AuditLog
 from ella_concepts import (
@@ -73,6 +74,7 @@ class Services:
     as_of: str = ""
     work: WorkStore | None = None
     free_text: FreeTextSetup | None = None
+    shadow: Any | None = None  # ella_discovery.ShadowService, set when discovery is installed
 
     def new_triage_vault(self) -> TokenVault:
         """A triage vault under this deployment's free-text gate."""

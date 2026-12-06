@@ -7,8 +7,10 @@ export interface StatusStripProps {
   connectors: { healthy: number; total: number } | null;
   mode: 'mock' | 'real';
   /** Sources whose account can write. Each stays on screen for as long as it is true. */
-  writeWarnings?: { id: string; state: string; banner: string }[];
+  writeWarnings?: { id: string; state: string; banner: string; /** Date the acknowledgement runs out. */ until?: string | null }[];
   onConnectorsClick?: () => void;
+  /** Opens the write-access panel for one source. */
+  onWarningClick?: (id: string) => void;
 }
 
 /** Persistent bottom strip. The read-only marker is always the first item. */
@@ -35,6 +37,15 @@ export function StatusStrip(p: StatusStripProps) {
       {(p.writeWarnings ?? []).map((w) => (
         <span key={w.id} data-testid="write-warning" data-state={w.state} className="strip-warn">
           <strong>Write access on {w.id}</strong>: {w.state === 'blocked' ? 'blocked' : 'acknowledged by an administrator'}. {w.banner}
+          {w.until && w.state !== 'blocked' ? ` Expires ${w.until}.` : ''}
+          {p.onWarningClick ? (
+            <>
+              {' '}
+              <button type="button" className="btn btn-quiet" style={{ minHeight: 22, padding: '0 4px' }} onClick={() => p.onWarningClick?.(w.id)} aria-label={`Review write access on ${w.id}`}>
+                Review
+              </button>
+            </>
+          ) : null}
         </span>
       ))}
       <span>{p.mode === 'mock' ? 'Mock data (offline fixtures)' : 'Live API'}</span>

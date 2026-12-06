@@ -27,7 +27,10 @@ advisory: nothing here writes to a source system or closes an alert. The design 
   Every graph has a table twin, and every node is reachable by keyboard. "Expand links" on a
   selected node runs a read-only query on the server and adds what it finds.
 - **Sources.** The connected sources, and the declared fields compared with what each source
-  reports. It is read only: the API does not propose or save mappings.
+  reports. A source whose account can write gets a warning panel: masked grants, what ELLA does and
+  does not do, and for administrators an acknowledge form (reason, expiry, bound to the privilege
+  set) and revoke (ADR 0140). Mapping review is a six-step wizard; step 6 starts shadow, and
+  Releases and shadow shows the report and promotes (ADR 0141).
 
 A status strip is always on screen: read-only and advisory, data as-of time, the model in use,
 masking state and connector health. A source whose account can write keeps its warning in the
@@ -94,5 +97,4 @@ shapes as the real one (ADR 0105).
 - The tipping-off check on narrative export is a stub (short phrase list), and says so.
 - Model admission is not shown for real models: no registry is connected.
 - Concept edit in chat handles one-condition definitions only.
-- No mapping approval or save. The API compares and reports; it does not store decisions.
 - The graph is SVG and suits a few hundred nodes (ADR 0101).

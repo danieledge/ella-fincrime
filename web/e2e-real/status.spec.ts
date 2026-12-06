@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import { PORTS } from './ports';
 import { signedIn } from './helpers';
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test('a write-capable source shows the acknowledged warning in the status strip', async ({ page }) => {
   await signedIn(page);
@@ -45,4 +48,42 @@ test('the status strip says free text is withheld when no redactor is qualified'
   await signedIn(page);
   await page.goto('/');
   await expect(page.getByTestId('free-text-strip')).toContainText(/withheld/i);
+});
+
+test('an administrator revokes and re-acknowledges write access, and a viewer only sees it', async ({ page, browser }) => {
+  await signedIn(page);
+  await page.goto(`http://127.0.0.1:${PORTS.webWritable}/`);
+  await page.getByTestId('write-warning').getByRole('button', { name: /^Review write access/ }).click();
+  const panel = page.getByTestId('write-access-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByTestId('write-state')).toContainText('Acknowledged');
+  await expect(panel.getByTestId('grant-object').first()).not.toBeEmpty();
+  await expect(panel.getByTestId('ack-record')).toContainText(/fingerprint/);
+  const scan = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  expect(scan.violations.map((v) => v.id)).toEqual([]);
+
+  // A viewer sees the state and no controls.
+  const ctx = await browser.newContext();
+  const v = await ctx.newPage();
+  await signedIn(v, process.env.ELLA_E2E_VIEWER_TOKEN as string);
+  await v.goto(`http://127.0.0.1:${PORTS.webWritable}/sources`);
+  await expect(v.getByTestId('write-access-panel')).toContainText(/Only an administrator can acknowledge or revoke/);
+  await expect(v.getByRole('button', { name: /Revoke acknowledgement|Acknowledge write access/ })).toHaveCount(0);
+  await ctx.close();
+
+  // Revoke: the source is blocked at once and the strip says so.
+  await panel.getByRole('button', { name: 'Revoke acknowledgement' }).click();
+  await panel.getByLabel('Reason for revoking').fill('rotating the account');
+  await panel.getByRole('button', { name: 'Revoke acknowledgement' }).click();
+  await expect(panel).toHaveAttribute('data-state', 'blocked');
+  await expect(page.getByTestId('write-warning')).toHaveAttribute('data-state', 'blocked');
+
+  // Acknowledge again, by keyboard, with a reason and a short expiry. The record is restored for the other tests.
+  await panel.getByLabel('Reason', { exact: true }).fill('the e2e warehouse file is writable on purpose');
+  await panel.getByLabel(/Expires after/).fill('30');
+  await panel.getByRole('checkbox').check();
+  await panel.getByRole('button', { name: 'Acknowledge write access' }).press('Enter');
+  await expect(panel).toHaveAttribute('data-state', 'acknowledged');
+  await expect(page.getByTestId('write-warning')).toHaveAttribute('data-state', 'acknowledged');
+  await expect(panel.getByTestId('ack-record')).toContainText(/Acknowledged by/);
 });

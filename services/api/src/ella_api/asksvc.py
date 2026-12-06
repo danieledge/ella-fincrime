@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import uuid
@@ -17,6 +18,8 @@ from .auth import Principal
 from .deps import Services
 from .freetext import FREE_TEXT_CHANGED, notice_view, policy_changed
 from .scrub import VaultScrubber
+
+log = logging.getLogger("ella.ask")
 
 
 class AskUnavailable(Exception):
@@ -172,6 +175,13 @@ class AskService:
             {"run_id": run_id, "status": out["status"], "assumption": out["assumption"],
              "output_sha256": rec["output_sha256"], "handles": [h["handle"] for h in out["handles"]]},
         )  # fmt: skip
+        if s.shadow is not None and out["status"] == "done" and out["queries"]:
+            # A copy of the planned queries goes to the shadow comparison, which runs on its own
+            # thread. Nothing comes back from it, and a failure there is not this run's failure.
+            try:
+                s.shadow.observe(run_id, out["queries"])
+            except Exception:
+                log.exception("shadow hook failed for %s", run_id)
         return {**out, "events": events, "free_text_notice": notice_view(out.get("free_text"))}
 
     def start(

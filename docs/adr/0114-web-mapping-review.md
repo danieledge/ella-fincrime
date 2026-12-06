@@ -19,4 +19,4 @@ The first Sources screen listed declared fields against a source and nothing els
 
 ## Consequences
 
-There is no shadow period in the service. Activation says so, and the gap is listed in the report. The real-mode end-to-end test needs two people, so global-setup creates a second token with investigator and approver roles.
+Step 6 was first written with no shadow period. ADR 0141 replaces it with a shadow start; the direct button remains unless the deployment forbids it (ADR 0132). The real-mode end-to-end test needs two people, so global-setup creates a second token with investigator and approver roles.

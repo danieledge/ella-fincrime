@@ -6,13 +6,16 @@ import {
   type Assessment,
   type EvidenceSnapshot,
   type RespondBody,
+  type Connector,
   type SourceStatus,
+  type WhoAmI,
   type Workspace,
 } from '../types';
 import { ALERTS, mockTriage, ruleText } from './alerts';
 import { EV, EVIDENCE_TOOLS, mockHandleRows } from './data';
 import { MAPPING, createMockDiscovery } from './discovery';
 import { createMockKnowledge } from './knowledge';
+import { adminWho, isAdmin, isApprover, type WhoFn } from './who';
 import { MockInvestigations, mockChallenge, mockConcept, mockGovernance, mockPanel, mockRationale, mockViews } from './extras';
 import {
   specComparison,
@@ -28,6 +31,8 @@ import {
 export interface MockOptions {
   /** Pause between stream events, in milliseconds. 0 in tests. */
   delayMs?: number;
+  /** Who is acting, asked at each call, so a screen can be tried as each role. Default: an administrator. */
+  who?: WhoFn;
 }
 
 type Body = Record<string, unknown>;
@@ -200,11 +205,23 @@ const src = (id: string, datasets: string[], extra: Partial<SourceStatus> = {}):
   acknowledged_by: null,
   acknowledged_at: null,
   expires_at: null,
+  grant_count: 0,
+  fingerprint: null,
   datasets,
   connector_class: 'sql',
   classification: 'synthetic',
   ...extra,
 });
+
+/** The grants the mock write-capable source reports, as the connector wrote them. */
+const GRANTS = ['DELETE on screening.watchlist', 'INSERT on screening.watchlist', 'UPDATE on screening.watchlist'];
+const MASKED_GRANTS = [
+  { privilege: 'DELETE', object: 'sc*****.wa*****' },
+  { privilege: 'INSERT', object: 'sc*****.wa*****' },
+  { privilege: 'UPDATE', object: 'sc*****.wa*****' },
+];
+const FINGERPRINT = 'a41c9e07d2b35f68c1e0a7b94d3f2e86';
+const MOCK_NOW = Date.parse('2026-03-14T10:42:00+00:00');
 
 const SOURCES: SourceStatus[] = [
   src('payments-store', ['transactions', 'accounts']),
@@ -217,6 +234,9 @@ const SOURCES: SourceStatus[] = [
     banner: 'account has write access, acknowledged by an administrator on 2026-03-01',
     acknowledged_by: 'admin',
     acknowledged_at: '2026-03-01T09:00:00+00:00',
+    expires_at: '2026-05-30T09:00:00+00:00',
+    fingerprint: FINGERPRINT,
+    grant_count: 3,
   }),
 ];
 
@@ -237,6 +257,16 @@ function evidenceRows(id: string): { columns: string[]; rows: Row[] } {
 
 export function createMockClient(opts: MockOptions = {}): ApiClient {
   const delay = opts.delayMs ?? 120;
+  const who: WhoFn = opts.who ?? adminWho;
+  // Per client, so an acknowledgement made on one screen shows on the others and a fresh page starts clean.
+  const sources: SourceStatus[] = SOURCES.map((s) => ({ ...s }));
+  const reasons = new Map<string, string>([['screening-index', 'Legacy service account; the owner is rotating it next quarter.']]);
+  /** Administrators also get the privilege list, masked and unmasked, and the reason. Everyone else gets the count. */
+  const seen = (s: SourceStatus): SourceStatus => {
+    if (!s.write_access) return { ...s };
+    return isAdmin(who()) ? { ...s, privileges: GRANTS, grants: MASKED_GRANTS, reason: reasons.get(s.id) ?? null } : { ...s };
+  };
+  const denied = () => new ApiError('Your role does not allow this.', 403);
   let n = 0;
   const pending = new Map<string, { question: string; nextSeq: number }>(); // runs waiting on a reply
   const ran = new Set<string>();
@@ -407,9 +437,42 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
           gate: { min_recall: { NAME: 0.95 }, min_samples: 300, bound: 'wilson_lower', instruction_text: 'scrub' },
           components: [],
         },
-        connectors: SOURCES,
-        attention: SOURCES.filter((c) => c.state !== 'ok').map((c) => `${c.id}: ${c.banner}`),
+        connectors: sources.map(seen),
+        attention: sources.filter((c) => c.state !== 'ok').map((c) => `${c.id}: ${c.banner}`),
       };
+    },
+    async whoami(): Promise<WhoAmI> {
+      const w = who();
+      return { subject: w.subject, roles: w.roles, is_admin: isAdmin(w), is_approver: isApprover(w), ack_default_days: 90, ack_max_days: 365 };
+    },
+    async acknowledgePrivilege(cid, input): Promise<Connector> {
+      if (!isAdmin(who())) throw denied();
+      const s = sources.find((x) => x.id === cid);
+      if (!s) throw new ApiError('connector not found', 404);
+      if (!s.write_access) throw new ApiError('the account has no write access; nothing to acknowledge', 409);
+      if (input.reason.trim().length < 3) throw new ApiError('give a reason of at least three characters', 422);
+      const days = input.ttl_days ?? 90;
+      if (days < 1 || days > 365) throw new ApiError('the expiry is between 1 and 365 days', 422);
+      if ([...input.privileges].sort().join('\n') !== [...GRANTS].sort().join('\n')) throw new ApiError('privileges differ from the current finding', 409);
+      Object.assign(s, {
+        state: 'acknowledged',
+        acknowledged_by: who().subject,
+        acknowledged_at: new Date(MOCK_NOW).toISOString(),
+        expires_at: new Date(MOCK_NOW + days * 86_400_000).toISOString(),
+        banner: 'account has write access',
+      });
+      reasons.set(cid, input.reason.trim());
+      return seen(s);
+    },
+    async revokePrivilege(cid, reason): Promise<Connector> {
+      if (!isAdmin(who())) throw denied();
+      const s = sources.find((x) => x.id === cid);
+      if (!s) throw new ApiError('connector not found', 404);
+      if (s.state !== 'acknowledged') throw new ApiError('there is no acknowledgement to revoke', 409);
+      if (reason.trim().length < 3) throw new ApiError('give a reason of at least three characters', 422);
+      Object.assign(s, { state: 'blocked', acknowledged_by: null, acknowledged_at: null, expires_at: null, banner: 'account has write access and is not acknowledged' });
+      reasons.delete(cid);
+      return seen(s);
     },
     async mapping() {
       return MAPPING;
@@ -504,7 +567,7 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
     async fieldsByEntity() {
       return { customers: ['customer_id', 'segment_code', 'risk_rating', 'country'], transactions: ['amount', 'channel', 'counterparty_country', 'direction'], accounts: ['account_id', 'status'] };
     },
-    ...createMockDiscovery(),
+    ...createMockDiscovery(who),
     ...createMockKnowledge(),
   };
 }

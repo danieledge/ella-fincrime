@@ -34,6 +34,13 @@ def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
     assert {p for m, p in methods if m == "POST"} == {
         "/triage/{alert_id}",
         "/connectors/{connector_id}/privilege-acknowledgement",
+        "/connectors/{connector_id}/privilege-acknowledgement/revoke",
+        # releases of an approved mapping: draft, shadow, live, retired (own store only)
+        "/shadow/releases",
+        "/shadow/releases/{release_id}/start",
+        "/shadow/releases/{release_id}/rate",
+        "/shadow/releases/{release_id}/promote",
+        "/shadow/releases/{release_id}/retire",
         # the ask path and concept governance write only to the assistant's own stores
         "/ask",
         "/ask/{run_id}/respond",

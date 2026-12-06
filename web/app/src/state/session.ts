@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { initialMockRole, type MockRole } from '../config';
 
 const TOKEN_KEY = 'ella.token';
 
@@ -17,6 +18,9 @@ interface Session {
   toggleTheme(): void;
   density: 'comfortable' | 'compact';
   toggleDensity(): void;
+  /** Offline mock only: which person the fixtures act as. Real mode asks the server who the token belongs to. */
+  mockRole: MockRole;
+  setMockRole(r: MockRole): void;
 }
 
 /**
@@ -33,6 +37,10 @@ export const useSession = create<Session>((set, get) => ({
       /* storage blocked: keep it in memory only */
     }
     set({ token: t });
+  },
+  mockRole: initialMockRole(),
+  setMockRole(r) {
+    set({ mockRole: r });
   },
   theme: 'light',
   toggleTheme() {

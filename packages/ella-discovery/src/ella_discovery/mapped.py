@@ -317,6 +317,11 @@ class MappedConnector:
             )
         return out
 
+    @property
+    def inner(self) -> ReadOnlyConnector:
+        """The source connector this one translates for. Cost accounting wraps it."""
+        return self._inner
+
     def search(self, request: SearchRequest) -> ConnectorResult:
         ds = self._dataset(request.dataset)
         names = list(request.fields or ds.fields)

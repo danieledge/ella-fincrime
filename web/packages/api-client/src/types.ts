@@ -2,6 +2,7 @@ import type { StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
 import type { components } from './generated/schema';
 import type {
+  AcknowledgeInput,
   ActivationResult,
   ApprovalResult,
   BulkAcceptResult,
@@ -27,6 +28,11 @@ import type {
   QaRecord,
   QaReviewInput,
   ReportKind,
+  ShadowComparison,
+  ShadowPolicy,
+  ShadowRelease,
+  ShadowReport,
+  ShadowStartInput,
 } from './sources';
 
 /**
@@ -40,6 +46,7 @@ export type Alert = S['AlertRow'];
 export type Connector = S['ConnectorView'];
 export type SourceStatus = S['SourceStatus'];
 export type Status = S['StatusView'];
+export type WhoAmI = S['WhoAmI'];
 export type MappingReview = S['MappingReview'];
 export type MappingRow = S['MappingRow'];
 export type EvidenceSnapshot = S['EvidenceSnapshot'];
@@ -180,6 +187,12 @@ export interface ApiClient {
   note(alertId: string, text: string): Promise<Workspace>;
   evidence(evidenceId: string, opts?: { offset?: number; limit?: number }): Promise<EvidenceSnapshot>;
   status(): Promise<Status>;
+  /** Who the token belongs to and what that person may do. The screens use it to show an action as unavailable; the server still refuses it. */
+  whoami(): Promise<WhoAmI>;
+  /** Administrator. Acknowledges exactly the write privileges listed, with a reason and an expiry in days. */
+  acknowledgePrivilege(connectorId: string, input: AcknowledgeInput): Promise<Connector>;
+  /** Administrator. The source is blocked again at once. */
+  revokePrivilege(connectorId: string, reason: string): Promise<Connector>;
   mapping(): Promise<MappingReview>;
   /** Edges and nodes around one node of a graph, as two new handles. */
   neighbours(edgesHandle: string, node: string): Promise<Neighbours>;
@@ -234,6 +247,22 @@ export interface ApiClient {
   /** Administrator. */
   discoveryActivate(connectorId: string, version: string): Promise<ActivationResult>;
   discoveryDeactivate(connectorId: string): Promise<{ connector_id: string; state: string }>;
+
+  // ---- releases and shadow mode (docs/adr/0130, 0131) -------------------------------------------
+  shadowPolicy(): Promise<ShadowPolicy>;
+  shadowReleases(connectorId?: string): Promise<ShadowRelease[]>;
+  shadowRelease(releaseId: string): Promise<ShadowRelease>;
+  /** Administrator. A draft release of an approved version. */
+  shadowCreate(connectorId: string, version: string, note?: string): Promise<ShadowRelease>;
+  /** Administrator. Starts answering a sample of real asks with the mapping, next to the current path. */
+  shadowStart(releaseId: string, input: ShadowStartInput): Promise<ShadowRelease>;
+  shadowRate(releaseId: string, sampleRate: number): Promise<ShadowRelease>;
+  shadowReport(releaseId: string): Promise<ShadowReport>;
+  shadowComparisons(releaseId: string, outcome?: 'agree' | 'disagree' | 'reference_error'): Promise<ShadowComparison[]>;
+  /** Approver, and not the author of the mapping or anyone who reviewed it. */
+  shadowPromote(releaseId: string, note?: string): Promise<ShadowRelease>;
+  /** Administrator. A live release is unbound. */
+  shadowRetire(releaseId: string, reason: string): Promise<ShadowRelease>;
 
   // ---- knowledge bootstrap (docs/adr/0050 to 0053) ----------------------------------------------
   knowledgeRuns(): Promise<KnowledgeRunLine[]>;

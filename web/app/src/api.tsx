@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { createClient, type ApiClient } from '@ella/api-client';
+import { createClient, MOCK_WHO, type ApiClient } from '@ella/api-client';
 import type { HandleRows, RowSource, RowsResult } from '@ella/view-registry';
 import { config } from './config';
 import { useSession } from './state/session';
@@ -15,6 +15,7 @@ export function ApiProvider({ client, children }: { client?: ApiClient; children
         mode: config.mode,
         baseUrl: config.baseUrl,
         getToken: () => useSession.getState().token,
+        mockWho: () => MOCK_WHO[useSession.getState().mockRole],
       }),
     [client],
   );

@@ -522,12 +522,22 @@ Decisions needed from the product owner, in priority order:
 | 2 | May third parties charge for connectors they write (SDK under Apache-2.0)? | Yes |
 | 3 | Is analyst feedback capture in scope? | Yes, in the assistant's own store only |
 | 4 | Name | ELLA, subject to trade mark clearance |
-| 5 | Model tiers for the MVP | One local open-weight model and one bounded-retention cloud model |
-| 6 | MVP scope | Triage, core workbench panes and self-discovery; TM onboarding and other graphs in beta |
+| 5 | Model tiers for the MVP | **Decided 2026-12-06: cloud only, through an LLM gateway.** Supersedes the earlier default of a local model plus a cloud model. The local tier stays a supported provider but is not an MVP requirement. See the note below this table |
+| 6 | MVP scope | **Decided 2026-12-06: triage, core workbench panes, self-discovery and TM knowledge onboarding.** Other graphs stay in beta. The roadmap needs resizing to match |
 | 7 | Read-only wording and server-side cursors | "No writes to source data"; cursors off by default |
 | 8 | Public repository from the start, or private until MVP? | Private until licence and name are cleared |
-| 9 | Jurisdiction order for indicator packs | UK, then EU, then US |
-| 10 | Is there a design-partner firm for shadow mode? | Find one during the MVP phase |
+| 9 | Jurisdiction order for indicator packs | **Decided 2026-12-06: UK, then EU, then US** |
+| 10 | Is there a design-partner firm for shadow mode? | **Decided 2026-12-06: find one during the MVP phase**; build against synthetic data first |
+
+Consequences of decisions 5 and 6 (to work through before the roadmap is rebaselined):
+
+- Cloud-only removes the local model that the privacy design uses for free text (narratives, adverse media, emails).
+  Until that is resolved, free text must be redacted and tokenised before it reaches the gateway, or left out of the
+  MVP. This raises the weight of the tokenisation layer and its leakage testing, and some firms will not accept it.
+- The gateway becomes a single path for every model call, so retention, residency and logging terms need to be fixed
+  at the gateway, not per provider.
+- Adding TM knowledge onboarding to the MVP adds document parsing, the TM profile review UI and alert-to-data lineage.
+  The roadmap phases and estimates in docs/roadmap.md were sized without it.
 
 ## 17. What is not verified
 

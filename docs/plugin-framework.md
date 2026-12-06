@@ -165,7 +165,10 @@ The proof has four parts, each reproducible by a customer's own security team.
    positive evidence that the controls are live.
 4. **Credential attestation.** For each connector instance, the platform records a periodic attestation of the
    effective privileges of the credential in use (for example the granted roles returned by the source's
-   "who am I / my privileges" API), and raises an alert if any write privilege appears. The source system's own
+   "who am I / my privileges" API), and raises a warning if any write privilege appears. The connector does not proceed until an administrator has
+   acknowledged exactly that set of privileges, with a reason and an expiry (default 90 days); a new write
+   privilege voids the acknowledgement, and the check re-runs on a schedule and at every reconnect. The warning
+   stays visible in connector status for as long as it is true (ADR 0006). The source system's own
    audit log remains the authoritative external evidence; the documentation pack tells the deploying firm how to
    reconcile it against the platform's audit chain.
 
@@ -747,7 +750,8 @@ flowchart TB
 protected and is outside this project's code. It is also the one the project cannot guarantee, because the
 deploying firm creates the credential. The project therefore (a) ships a documented least-privilege role recipe for
 each connector class, (b) implements privilege attestation that fails closed when a write privilege is detected and
-the instance is not explicitly waived, and (c) assumes in its threat model that L1 will sometimes be wrong, which
+no administrator has acknowledged it (ADR 0006: the warning is never hidden, and the request layer is the primary
+control while it stands), and (c) assumes in its threat model that L1 will sometimes be wrong, which
 is why L4 and L5 exist.
 
 ### 11.1 L1 in practice: read-only credentials and roles
@@ -920,7 +924,7 @@ deploying firm's risk acceptance.
 | R3 | **Transient server-side state** (cursors, scroll contexts, temp tables created by the engine, query caches) | Required for consistent paging on some sources | `sideEffect` declaration, caps, janitor, prefer stateless paging |
 | R4 | **Load and availability impact.** Heavy reads can degrade a production TM platform or search cluster | Reads consume shared resources | Section 15; replicas; off-peak scheduling for hunting jobs |
 | R5 | **Behavioural side effects in adaptive systems.** Reads may feed the source's usage analytics, relevance tuning or licence metering | Source product design | Disclose; check vendor terms (needs professional review) |
-| R6 | **Over-privileged credentials.** The firm issues a credential with write rights | Outside project control | Privilege attestation fails closed; L4 and L5 still deny |
+| R6 | **Over-privileged credentials.** The firm issues a credential with write rights | Outside project control | Privilege attestation warns and blocks until an administrator acknowledges it (ADR 0006); L4 and L5 still deny, and are the primary control while the warning stands |
 | R7 | **Non-HTTP protocols** cannot be method-filtered at the proxy | Wire-protocol limits | L1, L3, L4; optional protocol-aware proxy |
 | R8 | **Validator gaps and parser differentials** | Vendor grammars are large and evolve | AST regeneration, fail-closed parsing, fuzzing, function allow-lists, L1 |
 | R9 | **Data exfiltration via permitted reads** (not a write, but a harm): a malicious connector encodes data into queries sent to an allowed host | The allowed host is by definition reachable | Allowed hosts are the firm's own sources; no third-party hosts for internal-data connectors; adverse-media and public-data connectors run in a separate trust zone that receives only tokenised or public query terms |
@@ -1362,7 +1366,9 @@ or when the source is upgraded; CI fails if a fixture is older than a configured
 - **Validators**: grammar-based and mutation fuzzing of SQL, DSL, Cypher and GraphQL inputs with the oracle "if
   the validator accepts, executing the regenerated query against an instrumented mock under a *write-capable*
   credential must change nothing". Differential tests compare validator verdicts with the mock engine's own
-  read-only classification where available.
+  read-only classification where available. Since ADR 0006 every connector's suite also runs an evasion battery
+  (case, comment, encoding, stacked-statement and Unicode tricks, write endpoints, unlisted tools) against an
+  acknowledged write-capable account and asserts that nothing reaches the wire.
 - **Connectors**: property-based generation of canonical queries (boundary dates, Unicode, huge `in` lists, deep
   nesting) and of malformed source responses (truncated pages, wrong types, oversized fields, injected
   instructions in text fields) to check that the connector fails cleanly and that untrusted text is never interpreted.

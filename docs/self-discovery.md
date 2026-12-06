@@ -60,7 +60,7 @@ the model's input-data assumptions.
 
 **Why it is the riskiest phase.** It is the first contact with systems the platform knows nothing about, with
 credentials whose privileges are unknown, and with raw client data in the samples. So the design is deliberately
-conservative: verify the credential is read-only *without attempting a write*, refuse to proceed if it is not, sample
+conservative: inspect the credential *without attempting a write*, warn loudly and stay blocked until an administrator acknowledges any write capability (ADR 0006), sample
 rather than scan, throttle, prefer replicas, and keep raw values away from any LLM.
 
 **Honest limits (Judgement).**
@@ -78,7 +78,7 @@ rather than scan, throttle, prefer replicas, and keep raw values away from any L
 | # | Principle | Consequence |
 |---|---|---|
 | P1 | Read-only by construction | Discovery uses only the SDK read verbs (`discover`, `describe`, `search`, `get`, `aggregate`, `stream`). No write verb exists. No temp tables, no `EXPLAIN ANALYZE`, no stored procedures. |
-| P2 | Verify before touching data | The first action on any new connection is privilege inspection. Detected write capability blocks the run. |
+| P2 | Verify before touching data | The first action on any new connection is privilege inspection. Detected write capability raises a warning and blocks the run until an administrator acknowledges it (ADR 0006). |
 | P3 | Sample, never scan | Bounded samples and approximate sketches. Every query carries a timeout, a row cap and a byte cap. |
 | P4 | Deterministic first, LLM second | Profilers, detectors and validators are deterministic code. The LLM only proposes semantics over their compact output. |
 | P5 | The LLM never sees raw client values | Schema, statistics, format masks and vault tokens only, enforced by a gate that fails closed. |
@@ -95,7 +95,7 @@ activation; any tuning of or write-back to the source or the TM platform.
 | ID | Feature | Phase |
 |---|---|---|
 | SD-01 | Connection wizard using secret references only | MVP |
-| SD-02 | Attempt-free read-only verification with refuse/warn outcomes and least-privilege guidance | MVP |
+| SD-02 | Attempt-free read-only verification with warn/acknowledge outcomes and least-privilege guidance | MVP |
 | SD-03 | Scope selection (schemas, tables, index patterns, API resources) with volume preview | MVP |
 | SD-04 | Schema introspection (information schema, index mappings, OpenAPI) | MVP |
 | SD-05 | Bounded sampling and statistical profiling | MVP |
@@ -130,7 +130,7 @@ connector, behind the query gate described in section 5.
 ```mermaid
 flowchart TD
     A[register_connection<br/>secret reference only] --> B[verify_read_only<br/>attempt-free privilege inspection]
-    B -->|write capability found| X[BLOCKED<br/>guidance for least-privilege role]
+    B -->|write capability found| X[WARNING, blocked until<br/>an administrator acknowledges]
     B -->|inconclusive| H0{{human: administrator attestation}}
     B -->|read-only confirmed| C[scope_selection]
     H0 --> C
@@ -163,7 +163,7 @@ flowchart TD
 | Node | Kind | Purpose | Inputs | Outputs | Failure handling |
 |---|---|---|---|---|---|
 | register_connection | Deterministic | Record source type, endpoint, secret *reference*, connector class | Wizard form | Connection draft | Reject inline secrets; reference must resolve connector-side |
-| verify_read_only | Deterministic | Inspect grants, roles, scopes (section 5.2) | Connection | `CONFIRMED_READ_ONLY`, `WRITE_CAPABLE`, `INCONCLUSIVE` + findings | `WRITE_CAPABLE` ends the run |
+| verify_read_only | Deterministic | Inspect grants, roles, scopes (section 5.2) | Connection | `CONFIRMED_READ_ONLY`, `WRITE_CAPABLE`, `INCONCLUSIVE` + findings | `WRITE_CAPABLE` blocks the run until acknowledged (ADR 0006) |
 | scope_selection | Deterministic | List visible objects; person selects | Catalogue listing | Scope | Unreadable objects listed as "no permission" |
 | confirm scope (interrupt) | Human | Approve scope, load budget, sampling window, replica choice | Scope, estimates | Signed scope | Run does not start without it |
 | introspect_schema | Deterministic | Columns, types, constraints, mappings, aliases, API schemas | Scope | Physical schema model | Partial results kept; gaps recorded |
@@ -205,7 +205,7 @@ egress proxy, validators) are specified in plugin-framework.md; this section add
 | Layer | Control | Stops |
 |---|---|---|
 | L0 Credential | A dedicated least-privilege read-only role, issued by the source owner | Everything, if done properly |
-| L1 Connection-time verification | Attempt-free privilege inspection; refuse on write capability | Over-privileged credentials |
+| L1 Connection-time verification | Attempt-free privilege inspection; warn and block on write capability until acknowledged | Over-privileged credentials |
 | L2 Session | Read-only session/transaction settings, timeouts | Accidental writes, runaway queries |
 | L3 Query templates | Fixed, reviewed templates; no LLM-authored queries in discovery | Creative or injected queries |
 | L4 Parser/allow-list | Parse every statement or request; allow-list of statement types, functions, endpoints | DDL/DML, side-effecting functions, scripts |
@@ -218,14 +218,16 @@ egress proxy, validators) are specified in plugin-framework.md; this section add
 | Outcome | Meaning | Behaviour |
 |---|---|---|
 | `CONFIRMED_READ_ONLY` | Inspection shows no write, DDL, admin or ownership capability on any reachable object | Proceed |
-| `WRITE_CAPABLE` | Any write, DDL, ownership, superuser or admin capability detected | **Refuse.** Loud banner, findings listed, generated least-privilege role script offered. No override in the UI. |
+| `WRITE_CAPABLE` | Any write, DDL, ownership, superuser or admin capability detected | **Warn and block.** Loud banner, findings listed, generated least-privilege role script offered. An administrator can acknowledge the exact privilege set with a mandatory reason; the acknowledgement expires (default 90 days), is voided by any new write privilege, and the banner stays visible while it is true (ADR 0006). |
 | `INCONCLUSIVE` | Privileges cannot be fully read by this credential | Blocked until an administrator attestation is recorded: the role definition export is attached, a named source-system owner attests it is read-only, and the platform parses the export where the format is known. |
 | `BROADER_THAN_SCOPE` | Read-only, but can read more than the selected scope | Warn; recommend narrowing; proceed only inside scope (enforced by L4) |
 
-**Judgement on the override question.** There is no "proceed anyway" for `WRITE_CAPABLE`. A break-glass would be used
-routinely and would end up in an audit finding. The correct remedy is a new credential, and the platform makes that
-easy by generating the role script. A deploying firm that truly needs an exception can change the policy file under
-its own change control; the default ships closed.
+**Judgement on the override question (changed by ADR 0006).** This document first ruled that there is no "proceed
+anyway" for `WRITE_CAPABLE`. The owner reversed that: real accounts are often over-privileged and cannot always be
+fixed quickly. The acknowledgement is admin-only, per connector instance, bound to the exact privilege set, has a
+mandatory reason and an expiry, and is written to the audit log. It does not hide the warning. The better remedy is
+still a new credential, and the platform still generates the role script. Safety while an acknowledgement stands
+rests on the request layer, which is tested with an evasion battery under a write-capable account.
 
 **Why attempt-free.** Probing by attempting a write (even one expected to fail, or one rolled back) is itself a write
 attempt against a production system, may trip security monitoring, and in the worst case succeeds. Verification is
@@ -654,7 +656,7 @@ as an evidence bundle for the source-system owner, internal audit and model vali
 | Code-list: new enumeration value | Daily top-k comparison on recent window | Alert; unmapped value counted; dependent indicators marked degraded above a threshold share |
 | Statistical: null-rate, distribution or volume shift | Weekly bounded profile vs baseline (population stability index, null-rate delta, volume z-score) | Alert with DQ delta; no automatic change |
 | Freshness: feed stalled | Max event time vs expected cadence | Alert; assistant shows "data as of" banner |
-| Privilege: credential gains rights | Re-run verification on every scheduled drift check and at every connector start | `WRITE_CAPABLE` suspends the connector immediately |
+| Privilege: credential gains rights | Re-run verification on every scheduled drift check and at every connector start | `WRITE_CAPABLE` blocks the connector immediately unless an acknowledgement covers exactly that privilege set |
 | Semantic: same field, changed meaning | Not reliably detectable; partially by distribution shift | Relies on change notification from data owners (firm's responsibility) |
 
 Drift never changes the active mapping. It opens a re-discovery proposal that goes through the same review and
@@ -739,14 +741,15 @@ Design intent: a dense, keyboard-first wizard that always shows what the system 
 |      Upload role export for parsing, and record owner attestation:   [ Upload ] [ Attest ] |
 |  [ ] No write, admin or scripting privileges (pending)                                     |
 |                                                                                            |
-|  If a write privilege is found this source is BLOCKED. See: Create a least-privilege role  |
+|  If a write privilege is found this source is BLOCKED until an administrator acknowledges  |
 |--------------------------------------------------------------------------------------------|
 |                                                         [ Cancel ]   [ Next: Scope ] (off) |
 +--------------------------------------------------------------------------------------------+
 ```
 
 A `WRITE_CAPABLE` result replaces the panel with a full-width red block listing each offending privilege and a
-copyable role script; there is no continue button.
+copyable role script. Only an administrator sees an acknowledge button, which asks for a reason and an expiry; after
+it is used the red block shrinks to a persistent strip, "account has write access, acknowledged by X on date".
 
 **Step 2 - Scope**: tree of visible schemas/tables or index patterns with metadata-only row counts and sizes;
 unreadable objects greyed with the missing privilege; time-window and sampling budget sliders showing predicted
@@ -1021,7 +1024,7 @@ ML/evaluation engineer, half a front-end engineer, part-time data-governance SME
 | R7 | Side-effecting read endpoints in third-party APIs | Per-connector documentation and tests; named POST allow-list; vendor confirmation (kept in private notes) |
 | R8 | Semantic drift goes unnoticed | Distribution monitoring catches some; firm's change-notification duty stated explicitly |
 
-Open questions for the product owner: (1) confirm no UI override for `WRITE_CAPABLE` (recommended: none);
+Open questions for the product owner: (1) `WRITE_CAPABLE` override: decided, an admin acknowledgement with reason and expiry (ADR 0006);
 (2) confirm T0-only as the shipped default for discovery, with firms opting in to other tiers by policy
 (recommended: yes); (3) whether temp-table privilege should block or only warn (recommended: block);
 (4) who may hold the mapping-approver role in small firms where four-eyes is hard (recommended: keep four-eyes,

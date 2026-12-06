@@ -187,7 +187,7 @@ The sub-documents were written against a shared baseline. Research changed some 
 | 16 | SAR-restricted class | SAR existence, law-enforcement requests and consent/DAML status form their own data class with a separate key. It never leaves tier T0 | [regulatory map](docs/regulatory-map.md), [security](docs/security-secrets.md) |
 | 17 | Policy engine | OPA behind a swappable port. Cedar and OpenFGA reviewed again before v1 | [security](docs/security-secrets.md) |
 | 18 | Tenancy | One deployment per legal entity by default. Logical multi-tenancy is opt-in | [security](docs/security-secrets.md) |
-| 19 | Discovery credentials | Separate from, and narrower than, run-time credentials. A detected write privilege blocks discovery with no override in the UI | [self-discovery](docs/self-discovery.md) |
+| 19 | Discovery credentials | Separate from, and narrower than, run-time credentials. A detected write privilege is a loud warning that blocks discovery until an administrator acknowledges it, with a reason, an expiry and a record in the audit log (ADR 0006); the request layer is then the control | [self-discovery](docs/self-discovery.md) |
 | 20 | TM feed without underlying data | A deterministic rule removes the "close" recommendation in that topology | [TM onboarding](docs/tm-knowledge-onboarding.md) |
 | 21 | Streaming | SSE carrying AG-UI 1.0 event types from our own endpoint. Factual text is released per claim after the citation checker and tipping-off linter pass, never as a raw token stream | [agent graphs](docs/agent-graphs.md) |
 | 22 | Docs site | Docusaurus (MIT) | [architecture](docs/architecture.md) |
@@ -256,7 +256,7 @@ Prompts are not a control. The layers, outermost first:
 
 | Layer | Control | Where it runs |
 |---|---|---|
-| Source credential | Read-only role or scope, verified at connection time by inspecting grants without attempting a write. A write privilege blocks the connection | Source system |
+| Source credential | Read-only role or scope, checked at connection time by inspecting grants without attempting a write. A write privilege raises a warning that blocks the connection until an administrator acknowledges it (ADR 0006). The warning stays visible while it is true | Source system |
 | Network | Egress proxy with host allow-list and HTTP method allow-list; Kubernetes network policy; no outbound path from the agent process itself | Platform |
 | Protocol | Seven verbs: discover, describe, search, get, aggregate, traverse, stream. No verb carries a payload destined for the source's data | Connector protocol |
 | Query validation | SQL parsed with sqlglot and rejected unless a single read statement; search DSL checked against an endpoint and body allow-list (no scripts, no update-by-query, no delete-by-query); GraphQL queries only; raw Cypher and Gremlin disabled | Core, outside the connector |

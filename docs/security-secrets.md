@@ -217,7 +217,7 @@ Properties:
 
 ### 3.5 Scoped, read-only, short-lived credentials
 
-The read-only guarantee has to hold **at the source** as well as in the SDK. Onboarding a connector instance requires evidence of a read-only grant; the testing kit includes a "write probe" that attempts a harmless write in a pre-production environment and must be refused by the source.
+The read-only guarantee has to hold **at the source** as well as in the SDK. Onboarding a connector instance should start from a read-only grant; if the account turns out to be write-capable the connector shows a warning and stays blocked until an administrator acknowledges it with a reason and an expiry (ADR 0006), and the request layer (validators and egress guard) is then the primary control; the testing kit includes a "write probe" that attempts a harmless write in a pre-production environment and must be refused by the source.
 
 | Source class | Preferred credential | Read-only scoping at source | Lifetime target |
 |---|---|---|---|

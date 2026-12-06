@@ -26,6 +26,7 @@ from ella_connector_sdk import (
 from ella_connector_sql_warehouse import SqlWarehouseConnector
 from ella_domain import MemoryAudit
 from ella_llm import ChatModelPort, FakeChatModel, ScriptedAskModel
+from ella_orchestration.tokens import TokenVault
 from ella_synth import generate
 from ella_tools import Budget, SqliteEvidenceLedger, ToolRuntime, build_triage_tools
 from ella_tools.catalogue import TRIAGE_TOOLS
@@ -41,6 +42,7 @@ from ella_tools.query import (
 from . import registry
 from .acks import SqliteAckStore
 from .askstore import AskStore
+from .freetext import FreeTextSetup, build_free_text
 from .managed import ManagedConnector
 from .runstore import RunStore
 from .settings import Settings
@@ -70,11 +72,20 @@ class Services:
     ask_replay: ToolRuntime | None = None
     as_of: str = ""
     work: WorkStore | None = None
+    free_text: FreeTextSetup | None = None
+
+    def new_triage_vault(self) -> TokenVault:
+        """A triage vault under this deployment's free-text gate."""
+        v = TokenVault()
+        if self.free_text is not None:
+            v.free_text_gate = self.free_text.gate
+        return v
 
 
 def build_services(
     settings: Settings, model: ChatModelPort | None = None, ask_model: ChatModelPort | None = None
 ) -> Services:
+    free_text = build_free_text(settings)  # before anything is created: a bad file stops here
     settings.store_dir.mkdir(parents=True, exist_ok=True)
     if not (settings.synth_dir / "warehouse.sqlite").exists():
         generate(settings.synth_dir, settings.synth_seed)
@@ -120,6 +131,7 @@ def build_services(
         ),
         ask_model=ask_model or ScriptedAskModel(),
         work=work,
+        free_text=free_text,
     )
     _build_ask(svc)
     return svc
@@ -143,6 +155,8 @@ def _build_ask(svc: Services) -> None:
         return
     store_dir = s.store_dir
     vault = PersistentTokenVault(store_dir / "tokens.sqlite")
+    if svc.free_text is not None:
+        vault.free_text_gate = svc.free_text.gate
     _register_tokens(sql, vault)
 
     def counter(entity: str, pred: Predicate) -> int:

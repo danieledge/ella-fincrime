@@ -30,6 +30,14 @@ class Settings:
     demo_concepts: bool = (
         False  # seed two approved 'gold' concepts so the ambiguity prompt can be tried
     )
+    # Free text (docs/adr/0040, 0080). Nothing set means free text is withheld from every model.
+    free_text_pipeline: str = ""  # a name from ella_vault.freetext_eval.build_pipelines
+    free_text_qualification: Path | None = None  # the file `freetext_eval --qualify` wrote
+    free_text_ner_models: tuple[str, ...] = ()  # spaCy models the pipeline needs, if any
+    free_text_min_recall: float = 0.95
+    free_text_min_samples: int = 300
+    free_text_bound: str = "wilson_lower"  # or "point"
+    free_text_instruction: str = "scrub"  # or "gate": withhold the typed question as well
 
     @property
     def synth_dir(self) -> Path:
@@ -43,6 +51,7 @@ class Settings:
     def from_env(cls) -> Settings:
         env = os.environ.get
         cfg = env("ELLA_SEARCH_INDEX_CONFIG")
+        qual = env("ELLA_FREE_TEXT_QUALIFICATION")
         return cls(
             data_dir=Path(env("ELLA_DATA_DIR", "data")),
             synth_seed=int(env("ELLA_SYNTH_SEED", "7")),
@@ -60,4 +69,13 @@ class Settings:
             as_of=env("ELLA_AS_OF"),
             handle_ttl_s=int(env("ELLA_HANDLE_TTL_S", str(24 * 3600))),
             demo_concepts=env("ELLA_DEMO_CONCEPTS") == "1",
+            free_text_pipeline=env("ELLA_FREE_TEXT_PIPELINE", ""),
+            free_text_qualification=Path(qual) if qual else None,
+            free_text_ner_models=tuple(
+                m.strip() for m in env("ELLA_FREE_TEXT_NER_MODELS", "").split(",") if m.strip()
+            ),
+            free_text_min_recall=float(env("ELLA_FREE_TEXT_MIN_RECALL", "0.95")),
+            free_text_min_samples=int(env("ELLA_FREE_TEXT_MIN_SAMPLES", "300")),
+            free_text_bound=env("ELLA_FREE_TEXT_BOUND", "wilson_lower"),
+            free_text_instruction=env("ELLA_FREE_TEXT_INSTRUCTION", "scrub"),
         )

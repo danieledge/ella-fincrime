@@ -98,7 +98,9 @@ def test_triage_run_replay_roundtrip(client: TestClient) -> None:
     stored = client.get(f"/runs/{out['run_id']}")
     assert stored.status_code == 200
     body = stored.json()
+    notice = out.pop("free_text_notice")  # added to the response, not part of the stored record
     assert body["output"] == out and len(body["output_sha256"]) == 64
+    assert body["free_text_notice"] == notice
     assert body["inputs"]["model_id"] == "fake-chat/1"
 
     rep = client.get(f"/runs/{out['run_id']}/replay")
@@ -107,6 +109,7 @@ def test_triage_run_replay_roundtrip(client: TestClient) -> None:
         "run_id": out["run_id"],
         "match": True,
         "output_sha256": body["output_sha256"],
+        "free_text_notice": notice,
     }
 
 

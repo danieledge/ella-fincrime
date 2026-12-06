@@ -18,6 +18,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from .auth import Principal
 from .deps import Services
+from .freetext import gate_view, notice_view
 from .graphsvc import NodeRefused, expand_node
 from .schemas import (
     AssessmentBody,
@@ -120,7 +121,9 @@ def install(
             "alert": facts, "explain": explain, "run": None, "evidence": [], "claims": [],
             "indicator_hits": [], "not_evaluated": [], "coverage": {}, "assessment": None,
             "revealed": False, "recommendation": None, "feedback": None,
-            "notes": store.notes(alert_id, who.subject),
+            "notes": store.notes(alert_id, who.subject), "free_text_notice": notice_view(
+                {"status": svc.free_text.gate.status("T1"), "notices": []} if svc.free_text else None
+            ),
         }  # fmt: skip
         if rec is None:
             return ws
@@ -134,6 +137,7 @@ def install(
             for e in out["evidence"]
         ]
         ws["claims"] = out["claims"]
+        ws["free_text_notice"] = notice_view(out.get("free_text"))
         ws["indicator_hits"] = out["indicator_hits"]
         ws["not_evaluated"] = out["not_evaluated"]
         ws["coverage"] = out["coverage"]
@@ -300,6 +304,8 @@ def install(
             "read_only": True, "advisory": True, "as_of": svc.as_of,
             "model": {"id": mid, "tier": model_tier(mid)},
             "masking": {"default": "masked", "raw_allowed": may_see_raw(who)},
+            "free_text": gate_view(svc.free_text.gate, detail=who.is_admin)
+            if svc.free_text else None,
             "connectors": conns, "attention": health_notes(conns),
         }  # fmt: skip
 

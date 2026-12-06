@@ -12,6 +12,7 @@ from .freetext import (
     Qualification,
     ReleaseGate,
     is_free_text_key,
+    is_instruction_key,
 )
 from .generalise import AmountBands
 from .policy import Action, DataClass, FieldPolicy, Tier
@@ -72,5 +73,6 @@ __all__ = [
     "VaultError",
     "detect",
     "is_free_text_key",
+    "is_instruction_key",
     "new_kek_secret",
 ]

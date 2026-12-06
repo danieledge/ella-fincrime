@@ -79,6 +79,36 @@ class MaskingInfo(_Out):
     raw_allowed: bool
 
 
+class FreeTextNoticeItem(_Out):
+    code: Literal["free_text_withheld", "free_text_redacted", "free_text_redactor_failed"]
+    source: str
+    chars: int
+    occurrences: int
+    reason: str
+    replaced: dict[str, int] | None = None
+
+
+class FreeTextNotice(_Out):
+    """What the free-text policy did in one run. Codes, field names and counts, never the text."""
+
+    state: Literal["none", "redacted", "withheld", "redactor_failed"]
+    qualified: bool
+    gate_reason: str
+    instruction_text: Literal["scrub", "gate"]
+    pipeline: str | None = None
+    notices: list[FreeTextNoticeItem]
+
+
+class FreeTextGateView(_Out):
+    qualified: bool
+    reason: str
+    instruction_text: Literal["scrub", "gate"]
+    pipeline: str | None = None
+    gate: dict[str, Any] | None = None  # administrators only
+    components: list[dict[str, Any]] | None = None  # administrators only
+    measured: dict[str, Any] | None = None  # administrators only
+
+
 class StatusView(_Out):
     read_only: Literal[True]
     advisory: Literal[True]
@@ -87,6 +117,7 @@ class StatusView(_Out):
     masking: MaskingInfo
     connectors: list[SourceStatus]
     attention: list[str]
+    free_text: FreeTextGateView | None = None
 
 
 # ---- mapping review --------------------------------------------------------------------------
@@ -237,6 +268,7 @@ class TriageWorkspace(_Out):
     recommendation: dict[str, Any] | None
     feedback: OutcomeFeedback | None
     notes: list[NoteEntry]
+    free_text_notice: FreeTextNotice | None = None
 
 
 class AssessmentBody(_In):
@@ -530,6 +562,7 @@ class AskResult(_Out):
     queries: list[dict[str, Any]] = []
     interrupt: dict[str, Any] | None = None
     events: list[dict[str, Any]] = []
+    free_text_notice: FreeTextNotice | None = None
 
 
 # ---- the stream: documented here so the client types are generated, not guessed ---------------
@@ -633,6 +666,7 @@ class EvRunFinished(_Ev):
     queries: list[QuerySummary] = []
     evidence: list[HandleEvidence] = []
     concepts: list[ConceptPin] = []
+    free_text_notice: FreeTextNotice | None = None
 
 
 class EvError(_Ev):

@@ -51,6 +51,7 @@ from .auth import (
 from .csvsafe import to_csv
 from .deps import Services, build_services
 from .discovery_routes import install_discovery
+from .freetext import FREE_TEXT_CHANGED, notice_view, policy_changed
 from .governance import install_governance
 from .inv_routes import install_investigations
 from .invstore import InvestigationStore
@@ -257,7 +258,7 @@ def create_app(
             "prompt_version": tcfg.prompt_version,
         }
         svc.audit.record("triage.started", {"run_id": run_id, "by": who.subject, **inputs})
-        vault = TokenVault()
+        vault = svc.new_triage_vault()
         try:
             out = run_triage(
                 alert_id,
@@ -294,7 +295,8 @@ def create_app(
         who: Principal = AS_INVESTIGATOR,
     ) -> dict[str, Any]:
         """The full triage record, recommendation included. The web app uses `/run` instead."""
-        return do_triage(alert_id, who, from_handle)
+        out = do_triage(alert_id, who, from_handle)
+        return {**out, "free_text_notice": notice_view(out.get("free_text"))}
 
     def own_run(run_id: str, who: Principal) -> dict[str, Any]:
         rec = svc.runs.get(run_id)
@@ -311,6 +313,7 @@ def create_app(
     def get_run(run_id: str, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
         rec = own_run(run_id, who)
         rec.pop("output_text")
+        rec["free_text_notice"] = notice_view(rec["output"].get("free_text"))
         return rec
 
     @app.get("/runs/{run_id}/replay")
@@ -334,6 +337,7 @@ def create_app(
                     max_repair_rounds=inputs["max_repair_rounds"],
                     prompt_version=inputs["prompt_version"],
                 ),
+                vault=svc.new_triage_vault(),  # today's gate, so a changed policy shows
             )
         except TriageError as e:
             svc.audit.record("run.replay_failed", {"run_id": run_id, "error": str(e)})
@@ -350,16 +354,18 @@ def create_app(
             },
         )
         if not match:
-            raise HTTPException(
-                409,
-                {
-                    "run_id": run_id,
-                    "match": False,
-                    "stored": rec["output_sha256"],
-                    "replayed": sha256_hex(text),
-                },
-            )
-        return {"run_id": run_id, "match": True, "output_sha256": rec["output_sha256"]}
+            detail: dict[str, Any] = {
+                "run_id": run_id, "match": False, "stored": rec["output_sha256"],
+                "replayed": sha256_hex(text),
+            }  # fmt: skip
+            if svc.free_text and policy_changed(rec["output"].get("free_text"), svc.free_text.gate):
+                detail["code"] = "free_text_policy_changed"
+                detail["why"] = FREE_TEXT_CHANGED
+            raise HTTPException(409, detail)
+        return {
+            "run_id": run_id, "match": True, "output_sha256": rec["output_sha256"],
+            "free_text_notice": notice_view(rec["output"].get("free_text")),
+        }  # fmt: skip
 
     @app.get(
         "/connectors",
@@ -481,6 +487,7 @@ def create_app(
             "inputs": {k: v for k, v in rec["inputs"].items() if k != "previous"},
             "output": rec["output"], "output_sha256": rec["output_sha256"],
             "events": rec["events"], "view": "raw" if raw else "masked",
+            "free_text_notice": notice_view(rec["output"].get("free_text")),
         }  # fmt: skip
         if not raw:
             return dict(scrubber.scrub(body))

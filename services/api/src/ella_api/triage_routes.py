@@ -123,6 +123,7 @@ def install_triage_extras(
                     max_repair_rounds=inputs["max_repair_rounds"],
                     prompt_version=CHALLENGE_PROMPT_VERSION, challenge_against=original,
                 ),
+                vault=svc.new_triage_vault(),
             )  # fmt: skip
         except TriageError as e:
             raise HTTPException(422, f"the challenge could not run: {e}") from e

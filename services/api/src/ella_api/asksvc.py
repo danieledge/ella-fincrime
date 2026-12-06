@@ -15,6 +15,7 @@ from ella_tools.query import TokenLeak
 
 from .auth import Principal
 from .deps import Services
+from .freetext import FREE_TEXT_CHANGED, notice_view, policy_changed
 from .scrub import VaultScrubber
 
 
@@ -63,7 +64,10 @@ def closing_extras(out: dict[str, Any]) -> dict[str, Any]:
         {"concept_id": cid, "scope": str(pin[0]), "version": int(pin[1])}
         for cid, pin in sorted((out.get("pins") or {}).items())
     ]
-    return {"queries": queries, "followups": followups, "evidence": evidence, "concepts": concepts}
+    return {
+        "queries": queries, "followups": followups, "evidence": evidence, "concepts": concepts,
+        "free_text_notice": notice_view(out.get("free_text")),
+    }  # fmt: skip
 
 
 def actor_of(who: Principal) -> Actor:
@@ -168,7 +172,7 @@ class AskService:
             {"run_id": run_id, "status": out["status"], "assumption": out["assumption"],
              "output_sha256": rec["output_sha256"], "handles": [h["handle"] for h in out["handles"]]},
         )  # fmt: skip
-        return {**out, "events": events}
+        return {**out, "events": events, "free_text_notice": notice_view(out.get("free_text"))}
 
     def start(
         self,
@@ -228,8 +232,13 @@ class AskService:
                 "output_sha256": sha256_hex(text),
             },
         )
-        return {"run_id": run_id, "match": match, "output_sha256": sha256_hex(text),
-                "stored": rec["output_sha256"]}  # fmt: skip
+        res = {"run_id": run_id, "match": match, "output_sha256": sha256_hex(text),
+               "stored": rec["output_sha256"],
+               "free_text_notice": notice_view(out.get("free_text"))}  # fmt: skip
+        gate = self.svc.free_text
+        if not match and gate and policy_changed(out.get("free_text"), gate.gate):
+            res["code"], res["why"] = "free_text_policy_changed", FREE_TEXT_CHANGED
+        return res
 
     # ---- streaming ----------------------------------------------------------------------
     def stream(

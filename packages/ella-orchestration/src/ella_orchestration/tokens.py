@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from ella_vault import FreeTextMixin, LeakBlocked, is_free_text_key
+from ella_vault import FreeTextMixin, LeakBlocked, is_free_text_key, is_instruction_key
 
 # field name -> token kind
 FIELD_KINDS: dict[str, str] = {
@@ -78,13 +78,17 @@ class TokenVault(FreeTextMixin):
         if isinstance(obj, list):
             return [self.scrub(x) for x in obj]
         if isinstance(obj, dict):
-            return {
-                k: self.free_text(v, source=str(k))
-                if isinstance(v, str) and is_free_text_key(str(k))
-                else self.scrub(v)
-                for k, v in obj.items()
-            }
+            return {k: self._scrub_value(k, v) for k, v in obj.items()}
         return obj
+
+    def _scrub_value(self, key: Any, value: Any) -> Any:
+        k = str(key)
+        if isinstance(value, str):
+            if is_free_text_key(k):
+                return self.free_text(value, source=k)
+            if is_instruction_key(k):
+                return self.instruction_text(value, source=k)
+        return self.scrub(value)
 
     def assert_clean(self, text: str) -> None:
         for raw in self._fwd:

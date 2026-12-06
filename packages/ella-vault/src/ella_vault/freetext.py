@@ -362,6 +362,32 @@ class FreeTextMixin:
             tier,
         )
 
+    def instruction_text(self, text: str, *, source: str = "question") -> str:
+        """What a person typed to ask something. Known values and name-shaped pairs are
+        tokenised (the strict scrub of docs/adr/0033), then the pipeline runs if the gate is
+        open. With `ReleaseGate(instruction_text="gate")` it is withheld like any free text.
+        The same call as `CaseVault.instruction_text`, for the stand-in vaults."""
+        from .detectors import TOKEN_TYPE, detect
+
+        gate = self.free_text_gate or DEFAULT_GATE
+        if gate.release.instruction_text == "gate":
+            return self.free_text(text, source=source)
+        if not text or not text.strip():
+            return text
+        out = str(self.scrub(text))  # type: ignore[attr-defined]  # a Tokeniser has scrub
+        for d in reversed([d for d in detect(out, pairs=True) if d.confidence >= 0.5]):
+            tok = self.token(TOKEN_TYPE[d.kind], out[d.start : d.end])  # type: ignore[attr-defined]
+            out = out[: d.start] + tok + out[d.end :]
+        if gate.pipeline is not None and gate.is_open():
+            try:
+                out, _ = gate.pipeline.apply(
+                    out,
+                    lambda kind, raw: self.token(kind, raw),  # type: ignore[attr-defined]
+                )
+            except RedactorError:
+                return self.free_text(text, source=source)
+        return out
+
     def free_text_mark(self) -> int:
         return self.free_text_log.mark()
 

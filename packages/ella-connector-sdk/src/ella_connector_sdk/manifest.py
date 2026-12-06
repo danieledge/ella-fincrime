@@ -24,6 +24,7 @@ class _Strict(BaseModel):
 class SideEffect(_Strict):
     id: str
     description: str
+    default_enabled: Literal[False] = False  # an administrator turns it on per instance
 
 
 class EgressRule(_Strict):
@@ -32,11 +33,14 @@ class EgressRule(_Strict):
     methods: list[Literal["GET", "HEAD", "POST"]]
     path: str  # anchored regular expression
     read_endpoint: bool = False  # required for POST
+    reason: str = ""  # required for POST: why this POST has read semantics
 
     @model_validator(mode="after")
     def _post_needs_read_endpoint(self) -> EgressRule:
         if "POST" in self.methods and not self.read_endpoint:
             raise ValueError("POST is allowed only on a declared read endpoint")
+        if "POST" in self.methods and not self.reason.strip():
+            raise ValueError("POST needs a written reason for its read semantics")
         return self
 
 
@@ -61,8 +65,8 @@ class Manifest(_Strict):
     api_version: Literal["ella.connector/v1"] = "ella.connector/v1"
     id: str
     version: str
-    connector_class: Literal["sql", "file-drop"]
-    protocol: Literal["sqlite", "file"]
+    connector_class: Literal["sql", "file-drop", "search-index", "rest-json", "mcp-bridge"]
+    protocol: Literal["sqlite", "file", "elasticsearch", "tds", "http-json", "mcp"]
     capabilities: Capabilities
     side_effects: list[SideEffect] = []
     egress: list[EgressRule] = []
@@ -72,6 +76,12 @@ class Manifest(_Strict):
     @classmethod
     def load(cls, path: str | Path) -> Manifest:
         return cls.model_validate(json.loads(Path(path).read_text(encoding="utf-8")))
+
+    def with_egress(self, rules: list[EgressRule]) -> Manifest:
+        """Copy with the deployment's own hosts filled in. Re-validated, so POST rules still need reasons."""
+        data = self.model_dump()
+        data["egress"] = [r.model_dump() for r in rules]
+        return Manifest.model_validate(data)
 
 
 if set(get_args(Verb)) != set(VERBS):

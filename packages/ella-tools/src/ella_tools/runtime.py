@@ -10,7 +10,9 @@ choose the dataset, a field name or a query string.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -34,6 +36,11 @@ from ella_domain import (
 from pydantic import BaseModel, ValidationError
 
 Request = SearchRequest | GetRequest | AggregateRequest
+
+# The call budget belongs to one invocation of a triage or a replay, not to a run id and not
+# to the process. Each invocation opens its own counter and drops it on exit, so a replay or
+# a retry of the same run id starts at zero.
+_invocation: ContextVar[dict[str, int] | None] = ContextVar("ella_tool_invocation", default=None)
 
 
 @dataclass(frozen=True)
@@ -99,7 +106,23 @@ class ToolRuntime:
         self._audit = audit
         self._budget = budget
         self._replay = replay
-        self._calls: dict[str, int] = {}
+        self._unscoped: dict[str, int] = {}  # direct calls made outside any invocation
+
+    @contextmanager
+    def invocation(self, run_id: str) -> Iterator[None]:
+        """Open a fresh call budget for one triage or replay. Closed, and discarded, on exit."""
+        token = _invocation.set({run_id: 0})
+        try:
+            yield
+        finally:
+            _invocation.reset(token)
+
+    def _count(self, run_id: str) -> int:
+        counts = _invocation.get()
+        if counts is None:
+            counts = self._unscoped
+        counts[run_id] = counts.get(run_id, 0) + 1
+        return counts[run_id]
 
     def call(self, run_id: str, tool: str, args: dict[str, Any], purpose: str = "") -> ToolResult:
         spec = self._tools.get(tool)
@@ -108,9 +131,7 @@ class ToolRuntime:
                 "tool.denied", {"run_id": run_id, "tool": tool, "reason": "not on allow-list"}
             )
             return ToolResult("denied", error_code="DENIED_POLICY")
-        n = self._calls.get(run_id, 0) + 1
-        self._calls[run_id] = n
-        if n > self._budget.max_calls:
+        if self._count(run_id) > self._budget.max_calls:
             self._audit.record(
                 "tool.denied", {"run_id": run_id, "tool": tool, "reason": "call budget"}
             )

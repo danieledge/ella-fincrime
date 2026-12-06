@@ -45,9 +45,9 @@ def check_interface(cls: type) -> list[str]:
             problems.append(f"raw handle {n!r} is public")
         if WRITE_WORDS.search(n):
             problems.append(f"member {n!r} reads like a write")
-    for verb in VERBS:
+    for verb in (*VERBS, *LIFECYCLE):
         if verb not in names:
-            problems.append(f"missing verb {verb!r}")
+            problems.append(f"missing member {verb!r}")
     return problems
 
 
@@ -56,4 +56,27 @@ def check_instance(obj: Any) -> list[str]:
     for n in vars(obj):
         if not n.startswith("_") and n in RAW_HANDLES:
             problems.append(f"instance exposes raw handle {n!r}")
+    return problems
+
+
+def check_manifest(manifest: Any) -> list[str]:
+    """Declaration-level checks that the schema does not already enforce."""
+    problems: list[str] = []
+    for rule in manifest.egress:
+        if "POST" in rule.methods and not (rule.read_endpoint and rule.reason.strip()):
+            problems.append(f"egress rule {rule.id!r}: POST without read justification")
+    for effect in manifest.side_effects:
+        if effect.default_enabled:
+            problems.append(f"side effect {effect.id!r} is on by default")
+    if set(manifest.capabilities.verbs) - set(VERBS):
+        problems.append("capabilities name a verb outside the protocol")
+    return problems
+
+
+def check_connector(obj: Any) -> list[str]:
+    """Interface plus manifest. The one call every connector's contract test makes."""
+    problems = check_instance(obj)
+    if not isinstance(obj, ReadOnlyConnector):
+        problems.append("does not satisfy the ReadOnlyConnector protocol")
+    problems += check_manifest(obj.manifest)
     return problems

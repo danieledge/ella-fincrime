@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Read-only connector protocol, manifest model, SQL validator and egress guard."
 requires-python = ">=3.12"
 classifiers = ["Private :: Do Not Upload"]
-dependencies = ["ella-domain", "pydantic>=2.12,<3", "sqlglot>=30,<31"]
+dependencies = ["ella-domain", "pydantic>=2.12,<3", "sqlglot>=30,<31", "httpx>=0.27,<1"]
 
 [build-system]
 requires = ["hatchling"]

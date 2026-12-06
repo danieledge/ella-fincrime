@@ -21,6 +21,7 @@ from urllib.parse import quote
 from ella_domain import AuditSink, sha256_hex
 
 from .errors import ReadOnlyViolation, SourceTimeout, WriteCapabilityDetected
+from .privileges import PrivilegeGate, PrivilegeMonitor
 from .sqlguard import validate_select
 
 _ALLOWED_ACTIONS = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_RECURSIVE}
@@ -58,22 +59,47 @@ def write_capability_findings(path: str | Path, conn: sqlite3.Connection) -> lis
     """Look for ways this connection could write, without trying to write."""
     findings: list[str] = []
     if Path(path).stat().st_mode & 0o222:
-        findings.append("data file has write permission bits set")
-    row = conn.execute("PRAGMA query_only").fetchone()
+        findings.append(f"write permission bits set on {Path(path).name}")
+    try:
+        row = conn.execute("PRAGMA query_only").fetchone()
+    except sqlite3.DatabaseError:
+        row = (1,)  # the authorizer refuses PRAGMA, so it is already installed
     if not row or row[0] != 1:
         findings.append("query_only is not enabled")
     return findings
 
 
-def connect_checked(path: str | Path, *, audit: AuditSink, connector_id: str) -> sqlite3.Connection:
+def connect_checked(
+    path: str | Path,
+    *,
+    audit: AuditSink,
+    connector_id: str,
+    gate: PrivilegeGate | None = None,
+) -> sqlite3.Connection:
+    """Open read-only and run the privilege check. Raises unless clean or acknowledged."""
+    return connect_with_monitor(path, audit=audit, connector_id=connector_id, gate=gate)[0]
+
+
+def connect_with_monitor(
+    path: str | Path,
+    *,
+    audit: AuditSink,
+    connector_id: str,
+    gate: PrivilegeGate | None = None,
+) -> tuple[sqlite3.Connection, PrivilegeMonitor]:
     conn = open_readonly_sqlite(path)
-    findings = write_capability_findings(path, conn)
-    if findings:
+    monitor = PrivilegeMonitor(
+        connector_id,
+        gate or PrivilegeGate(audit=audit),
+        lambda: write_capability_findings(path, conn),
+    )
+    try:
+        monitor.check()
+    except WriteCapabilityDetected:
         conn.close()
-        audit.record("connector.refused", {"connector": connector_id, "findings": findings})
-        raise WriteCapabilityDetected(findings)
+        raise
     conn.set_authorizer(_authorizer)
-    return conn
+    return conn, monitor
 
 
 Validator = Callable[..., str]

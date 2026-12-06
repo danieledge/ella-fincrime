@@ -58,10 +58,11 @@ def run_triage(
     """Run the graph once and return the output record. Same inputs give the same output."""
     cfg = config or TriageConfig()
     ctx = TriageContext(tools=tools, model=model, audit=audit, vault=TokenVault(), config=cfg)
-    final = build_triage_graph().invoke(
-        {"run_id": run_id, "alert_id": alert_id, "guard_events": [], "evidence_refs": []},
-        context=ctx,
-        config={"recursion_limit": 6 + 2 * (cfg.max_repair_rounds + 1)},
-    )
+    with tools.invocation(run_id):  # fresh call budget for this triage or replay only
+        final = build_triage_graph().invoke(
+            {"run_id": run_id, "alert_id": alert_id, "guard_events": [], "evidence_refs": []},
+            context=ctx,
+            config={"recursion_limit": 6 + 2 * (cfg.max_repair_rounds + 1)},
+        )
     out: dict[str, Any] = final["output"]
     return out

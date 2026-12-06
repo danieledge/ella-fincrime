@@ -366,6 +366,8 @@ def generate(out_dir: str | Path, seed: int = 7) -> World:
     (out / "labels.json").write_text(
         json.dumps(labels, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
+    for f in (feed / "tm_alerts.json", feed / "watchlist.csv"):
+        os.chmod(f, 0o444)  # read-only on disk, so the connector's privilege check is clean
     return World(out, wh, feed, labels, [a["alert_id"] for a in alerts])
 
 

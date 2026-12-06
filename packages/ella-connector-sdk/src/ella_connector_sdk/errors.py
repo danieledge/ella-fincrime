@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 
 class ConnectorError(Exception):
     """Base class for connector failures."""
@@ -23,11 +25,12 @@ class EgressDenied(ReadOnlyViolation):
 
 
 class WriteCapabilityDetected(ReadOnlyViolation):
-    """The credential or file can write. The connector refuses to start."""
+    """The account can write and no valid acknowledgement covers it. The connector does not start."""
 
-    def __init__(self, findings: list[str]) -> None:
+    def __init__(self, findings: list[str], finding: Any = None) -> None:
         super().__init__("write capability detected: " + "; ".join(findings))
         self.findings = findings
+        self.finding = finding  # a PrivilegeFinding when raised by the privilege gate
 
 
 class InvalidRequest(ConnectorError):
@@ -40,3 +43,7 @@ class UnknownDataset(InvalidRequest):
 
 class SourceTimeout(ConnectorError):
     pass
+
+
+class PermissionDenied(ConnectorError):
+    """The caller lacks the role for an administrative action."""

@@ -1,18 +1,42 @@
 """Read-only connector SDK: protocol, manifest, SQL validator, read-only sessions, egress guard."""
 
-from .conformance import check_instance, check_interface, protocol_members, public_interface
+from .auth import HttpAuth, build_auth_headers
+from .conformance import (
+    check_connector,
+    check_instance,
+    check_interface,
+    check_manifest,
+    protocol_members,
+    public_interface,
+)
 from .egress import EgressPolicy, HttpRequest, HttpResponse, ReadOnlyHttpClient
 from .errors import (
     ConnectorError,
     EgressDenied,
     InvalidRequest,
+    PermissionDenied,
     ReadOnlyViolation,
     SourceTimeout,
     SqlRejected,
     UnknownDataset,
     WriteCapabilityDetected,
 )
-from .manifest import EgressRule, Limits, Manifest
+from .manifest import EgressRule, Limits, Manifest, SideEffect
+from .netguard import SsrfPolicy
+from .privileges import (
+    ADMIN_ROLE,
+    CLEAN,
+    DEFAULT_TTL_DAYS,
+    Acknowledgement,
+    AckStore,
+    MemoryAckStore,
+    PrivilegeFinding,
+    PrivilegeGate,
+    PrivilegeMonitor,
+    PrivilegeStatus,
+    blocked_status,
+    make_finding,
+)
 from .protocol import (
     LIFECYCLE,
     VERBS,
@@ -26,17 +50,36 @@ from .protocol import (
     ReadOnlyConnector,
     SearchRequest,
 )
+from .secretrefs import (
+    MASK,
+    EnvFileSecretResolver,
+    Secret,
+    SecretError,
+    SecretRefStr,
+    SecretResolver,
+)
 from .sqlguard import validate_select
 from .sqlsession import (
     ReadOnlySqlSession,
     connect_checked,
+    connect_with_monitor,
     open_readonly_sqlite,
     write_capability_findings,
 )
+from .testkit import HTTP_WRITE_ATTEMPTS, SQL_EVASION, check_privilege_contract
+from .transport import HttpxTransport, ResponseTooLarge
 
 __all__ = [
+    "ADMIN_ROLE",
+    "CLEAN",
+    "DEFAULT_TTL_DAYS",
+    "HTTP_WRITE_ATTEMPTS",
     "LIFECYCLE",
+    "MASK",
+    "SQL_EVASION",
     "VERBS",
+    "AckStore",
+    "Acknowledgement",
     "AggregateRequest",
     "Column",
     "ConnectorError",
@@ -45,26 +88,49 @@ __all__ = [
     "EgressDenied",
     "EgressPolicy",
     "EgressRule",
+    "EnvFileSecretResolver",
     "Filter",
     "GetRequest",
+    "HttpAuth",
     "HttpRequest",
     "HttpResponse",
+    "HttpxTransport",
     "InvalidRequest",
     "Limits",
     "Manifest",
+    "MemoryAckStore",
     "Metric",
+    "PermissionDenied",
+    "PrivilegeFinding",
+    "PrivilegeGate",
+    "PrivilegeMonitor",
+    "PrivilegeStatus",
     "ReadOnlyConnector",
     "ReadOnlyHttpClient",
     "ReadOnlySqlSession",
     "ReadOnlyViolation",
+    "ResponseTooLarge",
     "SearchRequest",
+    "Secret",
+    "SecretError",
+    "SecretRefStr",
+    "SecretResolver",
+    "SideEffect",
     "SourceTimeout",
     "SqlRejected",
+    "SsrfPolicy",
     "UnknownDataset",
     "WriteCapabilityDetected",
+    "blocked_status",
+    "build_auth_headers",
+    "check_connector",
     "check_instance",
     "check_interface",
+    "check_manifest",
+    "check_privilege_contract",
     "connect_checked",
+    "connect_with_monitor",
+    "make_finding",
     "open_readonly_sqlite",
     "protocol_members",
     "public_interface",

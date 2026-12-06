@@ -107,7 +107,9 @@ def test_a_authorizer_blocks_dangerous_functions_with_the_validator_removed(worl
     assert audit.kinds() == ["driver.write_blocked"]
 
 
-def test_a_write_capable_file_is_refused_and_logged(world: World, tmp_path: Path) -> None:
+def test_a_write_capable_file_is_not_admitted_until_acknowledged(
+    world: World, tmp_path: Path
+) -> None:
     writable = tmp_path / "copy.sqlite"
     shutil.copy(world.warehouse, writable)
     writable.chmod(0o644)
@@ -115,7 +117,7 @@ def test_a_write_capable_file_is_refused_and_logged(world: World, tmp_path: Path
     with pytest.raises(WriteCapabilityDetected) as e:
         SqlWarehouseConnector(writable, audit=audit)
     assert "write permission" in str(e.value)
-    assert audit.kinds() == ["connector.refused"]
+    assert audit.kinds() == ["connector.privilege_warning"]
 
 
 def test_a_read_only_file_is_accepted(world: World) -> None:
@@ -205,7 +207,16 @@ def test_c_connectors_expose_only_read_verbs(world: World) -> None:
     for obj in (sql, files):
         assert check_instance(obj) == []
         public = sorted(n for n in dir(obj) if not n.startswith("_"))
-        assert public == ["aggregate", "describe", "dispose", "get", "manifest", "search"]
+        assert public == [
+            "aggregate",
+            "describe",
+            "dispose",
+            "get",
+            "manifest",
+            "recheck",
+            "search",
+            "status",
+        ]
 
 
 def test_c_no_write_verb_exists_anywhere_in_the_sdk() -> None:

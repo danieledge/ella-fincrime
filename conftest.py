@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 from pathlib import Path
+from typing import Any
 
 import pytest
 from ella_synth import World, generate
@@ -51,3 +52,31 @@ class Rig:
 @pytest.fixture
 def rig(world: World, tmp_path: Path) -> Rig:
     return Rig(world, tmp_path)
+
+
+# ---- API test helpers: bearer tokens for four principals ------------------------------------
+
+TOKENS = {"viewer": "tok-viewer", "ann": "tok-ann", "bob": "tok-bob", "root": "tok-root"}
+ROLE = {"viewer": "viewer", "ann": "investigator", "bob": "investigator", "root": "admin"}
+
+
+def _spec() -> str:
+    from ella_api.auth import hash_token
+
+    return ",".join(f"{n}:{ROLE[n]}:{hash_token(t)}" for n, t in TOKENS.items())
+
+
+SPEC = _spec()
+
+
+def hdr(who: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {TOKENS[who]}"}
+
+
+def make_client(tmp_path: Path, who: str = "ann", **kw: object) -> Any:
+    from ella_api import Settings, create_app
+    from fastapi.testclient import TestClient
+
+    c = TestClient(create_app(Settings(data_dir=tmp_path, auth_tokens=SPEC, **kw)))  # type: ignore[arg-type]
+    c.headers.update(hdr(who))
+    return c

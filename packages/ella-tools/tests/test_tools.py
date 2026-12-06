@@ -170,3 +170,30 @@ def test_replay_mode_serves_the_stored_snapshot_without_the_connector(tmp_path: 
     again = replay.call("r", "find", {"q": "x"})
     assert again.evidence_id == first.evidence_id and again.summary == first.summary
     assert replay.call("r", "find", {"q": "never-called"}).error_code == "NO_SNAPSHOT"
+
+
+def test_budget_is_per_invocation_not_per_run_id(tmp_path: Path) -> None:
+    rt, _, _, _ = make([{"a": 1}], tmp_path, Budget(max_calls=2))
+    for _ in range(3):  # a replay or a retry of the same run id is not starved
+        with rt.invocation("r"):
+            assert rt.call("r", "find", {"q": "1"}).status == "ok"
+            assert rt.call("r", "find", {"q": "2"}).status == "ok"
+            assert rt.call("r", "find", {"q": "3"}).error_code == "BUDGET_EXCEEDED"
+
+
+def test_budget_is_dropped_when_the_invocation_fails(tmp_path: Path) -> None:
+    rt, _, _, _ = make([{"a": 1}], tmp_path, Budget(max_calls=1))
+    with pytest.raises(RuntimeError), rt.invocation("r"):
+        assert rt.call("r", "find", {"q": "1"}).status == "ok"
+        raise RuntimeError("run failed")
+    with rt.invocation("r"):
+        assert rt.call("r", "find", {"q": "2"}).status == "ok"
+
+
+def test_invocations_do_not_share_a_counter(tmp_path: Path) -> None:
+    rt, _, _, _ = make([{"a": 1}], tmp_path, Budget(max_calls=1))
+    with rt.invocation("r"):
+        assert rt.call("r", "find", {"q": "1"}).status == "ok"
+        with rt.invocation("r"):  # a nested or concurrent invocation has its own budget
+            assert rt.call("r", "find", {"q": "2"}).status == "ok"
+        assert rt.call("r", "find", {"q": "3"}).error_code == "BUDGET_EXCEEDED"

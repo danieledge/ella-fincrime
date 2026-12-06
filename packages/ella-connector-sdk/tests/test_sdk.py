@@ -123,7 +123,9 @@ def test_manifest_rejects_put_patch_delete_and_unjustified_post() -> None:
             Manifest.model_validate(rule(methods=[m]))
     with pytest.raises(ValidationError):
         Manifest.model_validate(rule(methods=["POST"]))
-    assert Manifest.model_validate(rule(methods=["POST"], read_endpoint=True))
+    with pytest.raises(ValidationError):
+        Manifest.model_validate(rule(methods=["POST"], read_endpoint=True))
+    assert Manifest.model_validate(rule(methods=["POST"], read_endpoint=True, reason="search"))
 
 
 def test_manifest_rejects_unknown_keys_and_side_effects_default_to_none() -> None:
@@ -134,7 +136,16 @@ def test_manifest_rejects_unknown_keys_and_side_effects_default_to_none() -> Non
 
 def test_protocol_has_exactly_four_read_verbs() -> None:
     assert VERBS == ("describe", "search", "get", "aggregate")
-    assert protocol_members() == ["aggregate", "describe", "dispose", "get", "manifest", "search"]
+    assert protocol_members() == [
+        "aggregate",
+        "describe",
+        "dispose",
+        "get",
+        "manifest",
+        "recheck",
+        "search",
+        "status",
+    ]
 
 
 def test_conformance_flags_a_connector_with_a_write_method() -> None:
@@ -167,6 +178,7 @@ RULES = [
         methods=["POST"],
         path=r"/api/alerts/search",
         read_endpoint=True,
+        reason="named search; the body is a filter",
     ),
 ]
 

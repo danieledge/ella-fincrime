@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -28,14 +28,15 @@ _OVERRIDE_HEADERS = {"x-http-method-override", "x-method-override", "x-http-meth
 class HttpRequest:
     method: str
     url: str
-    headers: Mapping[str, str]
-    body: Any = None
+    headers: Mapping[str, str] = field(repr=False)  # may carry credentials
+    body: Any = field(default=None, repr=False)  # a token request carries a client secret
 
 
 @dataclass(frozen=True)
 class HttpResponse:
     status: int
     body: Any = None
+    headers: Mapping[str, str] = field(default_factory=dict)
 
 
 Transport = Callable[[HttpRequest], HttpResponse]

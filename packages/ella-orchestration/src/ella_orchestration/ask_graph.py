@@ -24,6 +24,7 @@ from .ask_nodes import (
     validate_and_run,
 )
 from .ask_state import AskContext, AskState
+from .tokens import free_text_report
 
 
 def _route_after_teach(state: AskState) -> str:
@@ -111,9 +112,11 @@ def run_ask(
         "assumed": list((previous or {}).get("assumed", [])),
         "repair_rounds": 0,
     }
+    mark = ctx.vault.free_text_mark()
     with ctx.tools.invocation(run_id):
         final = build_ask_graph().invoke(init, context=ctx, config={"recursion_limit": 40})
     out = build_output(final, ctx)
+    out["free_text"] = free_text_report(ctx.vault, mark)
     out["carry"] = {"understood": final.get("understood")} if final.get("understood") else {}
     ctx.emit(
         "run_finished",

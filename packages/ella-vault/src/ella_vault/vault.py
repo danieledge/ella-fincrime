@@ -36,7 +36,15 @@ from ella_domain import AuditSink, MemoryAudit
 
 from .crypto import KeyProvider, hmac_tag, seal, unseal
 from .errors import CaseShredded, KeyError_, LeakBlocked, RehydrationDenied
+from .freetext import (
+    DEFAULT_GATE,
+    FreeTextGate,
+    FreeTextMixin,
+    is_free_text_key,
+    is_instruction_key,
+)
 from .known import KnownMatcher
+from .redact import RedactorError
 from .textnorm import fold_value
 
 TOKEN_RE = re.compile(r"\b([A-Z]{2,12})_(\d{3,})\b")
@@ -113,8 +121,11 @@ class Vault:
         clock: Callable[[], float] = time.monotonic,
         deny_patterns: tuple[re.Pattern[str], ...] = (SYNTHETIC_ID_SHAPE,),
         durable: bool = True,
+        free_text: FreeTextGate | None = None,
     ) -> None:
         self._lock = threading.RLock()
+        # Free text is withheld unless a gate with a qualified pipeline is given (freetext.py).
+        self.free_text_gate: FreeTextGate = free_text or DEFAULT_GATE
         p = Path(path)
         new = not p.exists()
         self._db = sqlite3.connect(str(p), check_same_thread=False, isolation_level=None)
@@ -301,12 +312,13 @@ USER_TEXT_KEYS = frozenset(
 )
 
 
-class CaseVault:
+class CaseVault(FreeTextMixin):
     """The vault as one case sees it. Satisfies `Tokeniser`, `TriageVault` and `AskVault`."""
 
     def __init__(self, vault: Vault, case_id: str) -> None:
         self._v = vault
         self.case_id = case_id
+        self.free_text_gate: FreeTextGate = vault.free_text_gate
 
     @property
     def _st(self) -> _State:
@@ -354,32 +366,68 @@ class CaseVault:
 
     # ---- text -----------------------------------------------------------------------------
     def scrub(self, obj: Any) -> Any:
-        """Every string in `obj` with known values and detected identifiers replaced by tokens."""
+        """Every string in `obj` with known values and detected identifiers replaced by tokens.
+
+        A string under a free-text key (`narrative`, `note`, `comment`, ...) goes through the
+        free-text gate: redacted by a qualified pipeline, or replaced by a placeholder. A string
+        under an instruction key (`question`) takes the strict scrub. Both are in freetext.py."""
+        return self._scrub(obj, "")
+
+    def _scrub(self, obj: Any, path: str) -> Any:
         if isinstance(obj, str):
             from .scrub import FreeTextScrubber
 
             return FreeTextScrubber(self).scrub(obj, withhold_when_risky=False).text
         if isinstance(obj, list):
-            return [self.scrub(x) for x in obj]
+            return [self._scrub_item(x, path) for x in obj]
         if isinstance(obj, tuple):
-            return tuple(self.scrub(x) for x in obj)
+            return tuple(self._scrub_item(x, path) for x in obj)
         if isinstance(obj, dict):
-            from .scrub import FreeTextScrubber
-
             return {
-                k: FreeTextScrubber(self, strict=True).scrub(v, withhold_when_risky=False).text
-                if isinstance(v, str) and k in USER_TEXT_KEYS
-                else self.scrub(v)
+                k: self._scrub_value(k, v, f"{path}.{k}" if path else str(k))
                 for k, v in obj.items()
             }
         return obj
 
-    def scrub_free_text(self, text: str) -> str:
-        """Strategy S for a long free-text field: replace, and withhold the whole text if what
-        is left still looks like it holds names."""
+    def _scrub_value(self, key: Any, value: Any, path: str) -> Any:
+        k = str(key)
+        if isinstance(value, str):
+            if is_free_text_key(k):
+                return self.free_text(value, source=path)
+            if is_instruction_key(k) or k in USER_TEXT_KEYS:
+                return self.instruction_text(value, source=path)
+        elif isinstance(value, list | tuple) and (is_free_text_key(k) or k in USER_TEXT_KEYS):
+            kept = [
+                self.free_text(x, source=path) if isinstance(x, str) else self._scrub(x, path)
+                for x in value
+            ]
+            return kept if isinstance(value, list) else tuple(kept)
+        return self._scrub(value, path)
+
+    def _scrub_item(self, item: Any, path: str) -> Any:
+        return self._scrub(item, path)
+
+    def instruction_text(self, text: str, *, source: str = "question") -> str:
+        """What a person typed to ask something. Strict scrub, plus the pipeline when it is
+        qualified. Withheld like free text only if the deployment's gate says so."""
         from .scrub import FreeTextScrubber
 
-        return FreeTextScrubber(self).scrub(text, withhold_when_risky=True).text
+        gate = self.free_text_gate
+        if gate.release.instruction_text == "gate":
+            return self.free_text(text, source=source)
+        out = FreeTextScrubber(self, strict=True).scrub(text, withhold_when_risky=False).text
+        if gate.pipeline is not None and gate.is_open():
+            try:
+                out, _ = gate.pipeline.apply(
+                    out, lambda kind, raw: self.token(kind, raw, tool="scrub")
+                )
+            except RedactorError:
+                return self.free_text(text, source=source)
+        return out
+
+    def scrub_free_text(self, text: str, tier: str = "T1") -> str:
+        """A long free-text field of a structured row: the same gate as any other free text."""
+        return self.free_text(text, source="row", tier=tier)
 
     def assert_clean(self, text: str) -> None:
         """Raise `LeakBlocked` if known values or identifier patterns remain in `text`."""

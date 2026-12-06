@@ -29,7 +29,7 @@ DENY = re.compile(
 )
 ALLOW = re.compile(
     r"\bMIT\b|\bBSD\b|Apache|\bISC\b|\bPSF\b|Python Software Foundation|Python-2\.0|"
-    r"Unlicense|\bCC0|public domain|\bZlib\b|\bHPND\b|\b0BSD\b",
+    r"Unlicense|\bCC0|public domain|\bZlib\b|\bHPND\b|\b0BSD\b|\bCNRI-Python\b",
     re.IGNORECASE,
 )
 WEAK = re.compile(r"\bMPL\b|MPL-|Mozilla Public", re.IGNORECASE)

@@ -23,7 +23,7 @@ from .nodes import (
     route_after_check,
 )
 from .state import TriageConfig, TriageContext, TriageState
-from .tokens import TokenVault
+from .tokens import TokenVault, free_text_report
 
 
 @lru_cache(maxsize=1)
@@ -73,6 +73,7 @@ def run_triage(
     ctx = TriageContext(
         tools=tools, model=model, audit=audit, vault=vault or TokenVault(), config=cfg
     )
+    mark = ctx.vault.free_text_mark()
     with tools.invocation(run_id):  # fresh call budget for this triage or replay only
         final = build_triage_graph().invoke(
             {"run_id": run_id, "alert_id": alert_id, "guard_events": [], "evidence_refs": []},
@@ -80,4 +81,5 @@ def run_triage(
             config={"recursion_limit": 6 + 2 * (cfg.max_repair_rounds + 1)},
         )
     out: dict[str, Any] = final["output"]
+    out["free_text"] = free_text_report(ctx.vault, mark)
     return out

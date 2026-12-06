@@ -12,6 +12,9 @@ Each call gets a decision, and the decision's reason is stored in the run record
       tokenised          -> T0, T1
       generalised        -> T0, T1, T2
       an unknown label is treated as raw, an unknown tier as T2
+  * label freetext_scrubbed to T1 or T2 and the free-text gate is not
+    open (no pipeline, a pipeline that changed since it was measured,
+    or a measured recall below the deployment's release gate)          -> deny
   * T1 with retention that is not zero or bounded                      -> deny
   * region not in the permitted list                                   -> deny
   * no stored, signed, approved, passing admission report for this
@@ -27,7 +30,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-POLICY_VERSION = "route/v1"
+from ella_vault import FreeTextGate
+from ella_vault.freetext import PLACEHOLDER_REASON
+
+POLICY_VERSION = "route/v2"
 Tier = Literal["T0", "T1", "T2"]
 _RANK = {"T0": 0, "T1": 1, "T2": 2}
 _ALLOWED_TIERS = {
@@ -81,6 +87,8 @@ class AdmissionView(Protocol):
 class RoutePolicy:
     permitted_regions: frozenset[str] = frozenset()  # empty: any region
     perimeter_hosts: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
+    # The free-text gate of this deployment. None means closed: free text goes nowhere outside.
+    free_text: FreeTextGate | None = None
 
 
 class Router:
@@ -97,6 +105,11 @@ class Router:
         allowed = _ALLOWED_TIERS.get(label, {"T0"})
         if tier not in allowed:
             return verdict(False, f"{note}payload label {label!r} may not go to {tier}")
+        if label == "freetext_scrubbed" and tier != "T0":
+            gate = self._policy.free_text or FreeTextGate.closed()
+            open_, why = gate.decision(tier)
+            if not open_:
+                return verdict(False, f"{PLACEHOLDER_REASON} ({why})")
         if tier == "T0" and d.endpoint_host not in self._policy.perimeter_hosts:
             return verdict(False, "T0 deployment endpoint is not inside the perimeter")
         if tier == "T1" and d.retention not in ("zero", "bounded"):

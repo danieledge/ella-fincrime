@@ -6,7 +6,7 @@ from .ask_state import GRAPH_VERSION as ASK_GRAPH_VERSION
 from .ask_state import AskConfig, AskContext
 from .graph import build_triage_graph, run_triage
 from .nodes import GRAPH_VERSION, TriageError
-from .prompts import PROMPT_VERSION
+from .prompts import CHALLENGE_PROMPT_VERSION, PROMPT_VERSION
 from .state import TriageConfig
 from .tokens import LeakError, TokenVault
 from .viewspec import KINDS as VIEW_KINDS
@@ -15,6 +15,7 @@ from .viewspec import degrade_to_table, validate_view_spec
 __all__ = [
     "ASK_GRAPH_VERSION",
     "ASK_PROMPT_VERSION",
+    "CHALLENGE_PROMPT_VERSION",
     "GRAPH_VERSION",
     "PROMPT_VERSION",
     "VIEW_KINDS",

@@ -14,7 +14,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from ella_vault import LeakBlocked
+from ella_vault import FreeTextMixin, LeakBlocked, is_free_text_key
 
 _RAW_ID_SHAPE = re.compile(r"\b(?:CUST|ACC|CP)-\d{4}\b")
 TOKEN_SHAPE = re.compile(r"\b(?:PERSON|ACCT|MERCHANT|NAME)_\d+\b")
@@ -25,7 +25,7 @@ class TokenLeak(LeakBlocked):
     LeakBlocked, so `except LeakBlocked` catches both."""
 
 
-class PersistentTokenVault:
+class PersistentTokenVault(FreeTextMixin):
     def __init__(self, path: str | Path) -> None:
         self._lock = threading.RLock()
         self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
@@ -89,7 +89,12 @@ class PersistentTokenVault:
         if isinstance(obj, list):
             return [self.scrub(x) for x in obj]
         if isinstance(obj, dict):
-            return {k: self.scrub(v) for k, v in obj.items()}
+            return {
+                k: self.free_text(v, source=str(k))
+                if isinstance(v, str) and is_free_text_key(str(k))
+                else self.scrub(v)
+                for k, v in obj.items()
+            }
         return obj
 
     def assert_clean(self, text: str) -> None:

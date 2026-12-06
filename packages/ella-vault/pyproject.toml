@@ -4,7 +4,12 @@ version = "0.0.1"
 description = "Tokenisation vault, field classification, free-text scrubber and outbound leak scanner."
 requires-python = ">=3.12"
 classifiers = ["Private :: Do Not Upload"]
-dependencies = ["ella-domain", "ella-connector-sdk", "cryptography>=44"]
+dependencies = ["ella-domain", "ella-connector-sdk", "cryptography>=44", "httpx>=0.27"]
+
+[project.optional-dependencies]
+# Local NER redactor (docs/adr/0042). Heavy: spaCy and its numeric stack. The model is a
+# separate wheel, installed on its own: pip install the en_core_web_sm wheel (MIT).
+ner = ["spacy>=3.8,<3.9", "presidio-analyzer>=2.2,<3"]
 
 [build-system]
 requires = ["hatchling"]

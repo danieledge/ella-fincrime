@@ -30,6 +30,7 @@ from langgraph.runtime import Runtime
 from . import prompts
 from .citations import check_claims
 from .state import TriageContext, TriageState
+from .tokens import payload_label
 
 GRAPH_VERSION = "triage-graph/0.1.0"
 MANDATORY = ("alert", "kyc", "transactions", "screening")
@@ -190,7 +191,9 @@ def gather_evidence(state: TriageState, runtime: Runtime[TriageContext]) -> dict
         "customer_token": vault.token("CUST", alert["customer_id"]),
         "window_start": ws,
         "window_end": we,
-        "narrative": vault.scrub(ledger.snapshot(all_roles["alert"])[0].get("narrative", "")),
+        "narrative": vault.free_text(
+            ledger.snapshot(all_roles["alert"])[0].get("narrative", ""), source="alert.narrative"
+        ),
     }
     return {
         "roles": roles,
@@ -241,12 +244,15 @@ def draft_recommendation(state: TriageState, runtime: Runtime[TriageContext]) ->
         not_evaluated=state["not_evaluated"],
         coverage=state["coverage"],
         feedback=state.get("feedback", []),
+        argue_against=ctx.config.challenge_against,
     )
-    ctx.vault.assert_clean(prompts.SYSTEM + body)  # fails closed; nothing leaves on a leak
+    system = prompts.CHALLENGE_SYSTEM if ctx.config.challenge_against else prompts.SYSTEM
+    ctx.vault.assert_clean(system + body)  # fails closed; nothing leaves on a leak
     resp = ctx.model.complete(
         ChatRequest(
-            messages=(ChatMessage("system", prompts.SYSTEM), ChatMessage("user", body)),
+            messages=(ChatMessage("system", system), ChatMessage("user", body)),
             prompt_version=ctx.config.prompt_version,
+            label=payload_label(ctx.vault),
         )
     )
     rounds = state.get("rounds", 0) + 1

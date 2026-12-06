@@ -116,6 +116,9 @@ class RunRecord:
     policy_version: str = ""
     record_version: str = RECORD_VERSION
     note: str = ""
+    # The free-text policy in force for the run: gate status (policy, pipeline, measured recall)
+    # and the notices the run produced. See ella_vault.freetext. Empty on records made before it.
+    free_text: dict[str, Any] = field(default_factory=dict)
 
     @property
     def total_cost_usd(self) -> float:
@@ -183,6 +186,11 @@ class RunRecorder:
             if route:
                 self.record.policy_version = route.policy_version
 
+    def set_free_text(self, report: dict[str, Any]) -> None:
+        """Store the run's `free_text` report (`status` and `notices`)."""
+        with self._lock:
+            self.record.free_text = dict(report)
+
     def add_tool_result(self, tool: str, args: dict[str, Any], result: dict[str, Any], evidence_id: str = "",
                         snapshot_sha256: str = "") -> None:  # fmt: skip
         with self._lock:
@@ -219,8 +227,9 @@ class RecordingChatModel:
 class ReplayChatModel:
     """Serves a stored record's outputs in order. Never calls a model."""
 
-    def __init__(self, record: RunRecord) -> None:
+    def __init__(self, record: RunRecord, free_text_status: dict[str, Any] | None = None) -> None:
         self._rec = record
+        self._ft_now = free_text_status
         self._i = 0
         self.model_id = record.calls[0].model_alias if record.calls else "replay"
 
@@ -229,6 +238,11 @@ class ReplayChatModel:
             raise ReplayMismatch("the run made more model calls than were recorded")
         call = self._rec.calls[self._i]
         if request_hash(request) != call.request_sha256:
+            if self._free_text_changed():
+                raise ReplayMismatch(
+                    f"model request {self._i + 1} differs from the recorded one: the free-text "
+                    "pipeline or its qualification is not the one the run used"
+                )
             raise ReplayMismatch(
                 f"model request {self._i + 1} differs from the recorded one: the code, the prompt "
                 "version or the stored evidence changed since this run"
@@ -241,6 +255,16 @@ class ReplayChatModel:
             finish_reason=r["finish_reason"], provider_model=call.provider_model,
             provider_request_id=r["provider_request_id"], latency_ms=0, cost_usd=0.0,
         )  # fmt: skip
+
+    def _free_text_changed(self) -> bool:
+        then = (self._rec.free_text or {}).get("status") or {}
+        now = self._ft_now
+        if not then or now is None:
+            return False
+        return (then.get("pipeline"), then.get("qualified")) != (
+            now.get("pipeline"),
+            now.get("qualified"),
+        )
 
     def finished(self) -> bool:
         """True when every recorded call was served. A shorter replay is also a mismatch."""

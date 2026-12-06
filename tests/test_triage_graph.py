@@ -324,17 +324,23 @@ def test_raw_names_and_ids_never_appear_in_the_prompt(rig: Rig, world: World) ->
         assert not re.search(r"\b(CUST|ACC|CP)-\d{4}\b", prompt)
 
 
-def test_the_alert_narrative_is_scrubbed_before_it_is_sent(rig: Rig, world: World) -> None:
+def test_the_alert_narrative_is_withheld_when_no_redactor_is_approved(
+    rig: Rig, world: World
+) -> None:
+    """Free text is withheld by default (docs/adr/0040); tests/test_free_text_policy.py covers
+    the qualified case."""
     aid = alert_of(world, "true_positive", "STRUCT-CASH")
     model = FakeChatModel()
-    run(rig, aid, model)
+    out = run(rig, aid, model)
     from ella_connector_sdk import GetRequest
 
     a = rig.files.get(GetRequest(dataset="alerts", key=aid)).rows[0]
     name = rig.sql.get(GetRequest(dataset="customers", key=a["customer_id"])).rows[0]["name"]
     assert name in a["narrative"]  # the source narrative does carry the name
     payload = json.loads(model.requests[0].messages[-1].content)
-    assert name not in payload["alert"]["narrative"] and "PERSON_1" in payload["alert"]["narrative"]
+    assert name not in payload["alert"]["narrative"]
+    assert "free text withheld: no approved redactor" in payload["alert"]["narrative"]
+    assert out["free_text"]["notices"][0]["code"] == "free_text_withheld"
 
 
 def test_leak_scanner_fails_closed_and_the_model_is_never_called(rig: Rig, world: World) -> None:

@@ -51,6 +51,7 @@ from .ask_state import (
     Understood,
     ViewsOut,
 )
+from .tokens import payload_label
 
 Rt = Runtime[AskContext]
 
@@ -71,6 +72,7 @@ def _json(ctx: AskContext, task: str, **body: Any) -> dict[str, Any]:
         ChatRequest(
             messages=(ChatMessage("system", P.SYSTEM), ChatMessage("user", text)),
             prompt_version=ctx.config.prompt_version,
+            label=payload_label(ctx.vault),
         )
     )
     try:

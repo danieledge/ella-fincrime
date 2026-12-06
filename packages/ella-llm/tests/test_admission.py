@@ -194,7 +194,7 @@ def test_router_consults_the_registry_and_records_a_reason(reg: AdmissionRegistr
     reg.approve(rep.report_id, "risk-owner")
     reg.enable(DEP, "owner")
     ok = router.decide(DEP, "tokenised", "ask.compose_answer")
-    assert ok.allowed and ok.policy_version == "route/v1" and "T1" in ok.reason
+    assert ok.allowed and ok.policy_version == "route/v2" and "T1" in ok.reason
 
 
 def test_tier_rules(reg: AdmissionRegistry) -> None:

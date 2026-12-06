@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ella_domain import canonical_json, sha256_hex
+from ella_vault import PLACEHOLDER_REASON, is_free_text_key
 
 from .semantic import SemanticModel
 from .tokens import PersistentTokenVault
@@ -95,15 +96,31 @@ def infer_schema(
     return out
 
 
+def _is_text_column(col: dict[str, str]) -> bool:
+    return col["role"] == "text" or is_free_text_key(col["name"])
+
+
+def _free_text(vault: Tokeniser, value: str, source: str) -> str:
+    """A free-text cell goes through the vault's free-text gate. A vault without one cannot
+    redact, so the cell is withheld."""
+    gate = getattr(vault, "free_text", None)
+    if gate is not None:
+        return str(gate(value, source=source))
+    return f"{vault.token('TEXT', value)} [{PLACEHOLDER_REASON}]"
+
+
 def mask_rows(
     rows: list[dict[str, Any]], schema: list[dict[str, str]], vault: Tokeniser
 ) -> list[dict[str, Any]]:
     kinds = {c["name"]: c["surrogate"] for c in schema if c["surrogate"]}
+    text_cols = {c["name"] for c in schema if _is_text_column(c) and not c["surrogate"]}
     out = []
     for r in rows:
         m: dict[str, Any] = {}
         for k, v in r.items():
-            if k in kinds and isinstance(v, str) and v:
+            if k in text_cols and isinstance(v, str) and v.strip():
+                m[k] = _free_text(vault, v, f"rows.{k}")
+            elif k in kinds and isinstance(v, str) and v:
                 kind = kinds[k]
                 if kind.startswith("by:"):  # the family is named by another column of the row
                     kind = str(r.get(kind[3:]) or "").upper()
@@ -130,6 +147,10 @@ def summarise(
                 "sum": round(sum(vals), 2),
                 "n": len(vals),
             }
+        elif _is_text_column(c):
+            cats[name] = {
+                "distinct": len({str(v) for v in vals})
+            }  # values are free text: not listed
         elif c["role"] in ("dimension", "time") and vals:
             tally: dict[str, int] = {}
             for v in vals:

@@ -9,9 +9,9 @@ control on its own (see docs/adr/0003).
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Literal
 
-from ella_vault import LeakBlocked
+from ella_vault import FreeTextMixin, LeakBlocked, is_free_text_key
 
 # field name -> token kind
 FIELD_KINDS: dict[str, str] = {
@@ -29,7 +29,7 @@ class LeakError(LeakBlocked):
     A subclass of the vault's LeakBlocked, so `except LeakBlocked` catches both."""
 
 
-class TokenVault:
+class TokenVault(FreeTextMixin):
     def __init__(self) -> None:
         self._fwd: dict[str, str] = {}
         self._rev: dict[str, str] = {}
@@ -78,7 +78,12 @@ class TokenVault:
         if isinstance(obj, list):
             return [self.scrub(x) for x in obj]
         if isinstance(obj, dict):
-            return {k: self.scrub(v) for k, v in obj.items()}
+            return {
+                k: self.free_text(v, source=str(k))
+                if isinstance(v, str) and is_free_text_key(str(k))
+                else self.scrub(v)
+                for k, v in obj.items()
+            }
         return obj
 
     def assert_clean(self, text: str) -> None:
@@ -91,3 +96,18 @@ class TokenVault:
     def rehydrate(self, text: str) -> str:
         """Token to raw. For authorised display only; never on the path to a model."""
         return TOKEN_SHAPE.sub(lambda m: self._rev.get(m.group(0), m.group(0)), text)
+
+
+def free_text_report(vault: TokenVault | Any, mark: int) -> dict[str, Any]:
+    """What the free-text policy did during one run: the gate's status (policy, pipeline, the
+    measured recall it rests on) and the notices of this run. Plain data for the API and the
+    run record; it holds no text from the case."""
+    return {"status": vault.free_text_status(), "notices": vault.free_text_notices(mark)}
+
+
+def payload_label(vault: Any) -> Literal["freetext_scrubbed", "tokenised"]:
+    """The routing label for a request built from this vault's text. A prompt that carries text
+    a pipeline redacted is `freetext_scrubbed`, which the router lets through only while the
+    free-text gate is open; anything else is `tokenised`."""
+    redacted = any(n.get("code") == "free_text_redacted" for n in vault.free_text_notices())
+    return "freetext_scrubbed" if redacted else "tokenised"

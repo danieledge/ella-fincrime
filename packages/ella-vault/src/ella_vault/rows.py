@@ -161,7 +161,7 @@ class RowTransformer:
                 elif act is Action.AGE_BAND:
                     new[fname] = age_band(str(value), self._as_of, self._policy.age_band_years)
                 elif act is Action.SCRUB:
-                    new[fname] = self._case.scrub_free_text(str(value))
+                    new[fname] = self._case.scrub_free_text(str(value), tier)
                 elif act is Action.DROP:
                     if fname not in rep.dropped:
                         rep.dropped.append(fname)

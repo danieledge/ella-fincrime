@@ -41,6 +41,9 @@ class TriageState(TypedDict, total=False):
 class TriageConfig:
     max_repair_rounds: int = 2
     prompt_version: str = PROMPT_VERSION
+    # Set for a devil's-advocate pass: the disposition the model is asked to argue against. The pass
+    # reads the same evidence, goes through the same citation checker and floor, and writes nothing.
+    challenge_against: str | None = None
 
 
 @dataclass

@@ -1,0 +1,12 @@
+{
+  "api_version": "ella.connector/v1",
+  "id": "sql-server",
+  "version": "0.0.1",
+  "connector_class": "sql",
+  "protocol": "tds",
+  "capabilities": { "verbs": ["describe", "search", "get", "aggregate"] },
+  "side_effects": [],
+  "egress": [],
+  "limits": { "max_rows": 1000, "timeout_s": 15, "max_bytes": 5000000 },
+  "classification": "confidential"
+}

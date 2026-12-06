@@ -1,0 +1,180 @@
+{
+  "api_version": "ella.connector/v1",
+  "id": "search-index",
+  "version": "0.0.1",
+  "connector_class": "search-index",
+  "protocol": "elasticsearch",
+  "capabilities": {
+    "verbs": [
+      "describe",
+      "search",
+      "get",
+      "aggregate"
+    ]
+  },
+  "side_effects": [
+    {
+      "id": "pit",
+      "description": "Opens a point in time (server-side snapshot) for stable paging. It is released when its keep-alive of at most one minute expires; no delete call is ever sent. Off unless an administrator enables it for the instance."
+    }
+  ],
+  "egress": [
+    {
+      "id": "info",
+      "host": "{host}",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "path": "/"
+    },
+    {
+      "id": "cat_indices",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_cat/indices(/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254})?"
+    },
+    {
+      "id": "alias",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_alias(/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254})?"
+    },
+    {
+      "id": "resolve_index",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_resolve/index/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}"
+    },
+    {
+      "id": "data_stream",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_data_stream/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}"
+    },
+    {
+      "id": "mapping",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_mapping"
+    },
+    {
+      "id": "field_caps",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_field_caps"
+    },
+    {
+      "id": "os_account",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_plugins/_security/api/account"
+    },
+    {
+      "id": "os_authinfo",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_plugins/_security/authinfo"
+    },
+    {
+      "id": "os_role",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/_plugins/_security/api/roles/[A-Za-z0-9_.-]{1,100}"
+    },
+    {
+      "id": "search",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_search",
+      "read_endpoint": true,
+      "reason": "_search runs a query and returns hits; the body is checked by the DSL validator and carries no script"
+    },
+    {
+      "id": "count",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_count",
+      "read_endpoint": true,
+      "reason": "_count returns a number for a validated query"
+    },
+    {
+      "id": "msearch",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/(_msearch|[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_msearch)",
+      "read_endpoint": true,
+      "reason": "_msearch is several validated searches in one request"
+    },
+    {
+      "id": "es_has_privileges",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/_security/user/_has_privileges",
+      "read_endpoint": true,
+      "reason": "reports the caller's own privileges; the body is a fixed template and nothing is changed"
+    },
+    {
+      "id": "pit_search",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/_search",
+      "read_endpoint": true,
+      "reason": "search inside a point in time this instance opened; only present when the pit side effect is enabled"
+    },
+    {
+      "id": "pit_open_es",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_pit",
+      "read_endpoint": true,
+      "reason": "opens a point in time, which holds segments on the server until its keep-alive ends; side effect pit"
+    },
+    {
+      "id": "pit_open_os",
+      "host": "{host}",
+      "methods": [
+        "POST"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_search/point_in_time",
+      "read_endpoint": true,
+      "reason": "opens a point in time on OpenSearch; side effect pit"
+    }
+  ],
+  "limits": {
+    "max_rows": 1000,
+    "timeout_s": 10,
+    "max_bytes": 5000000
+  },
+  "classification": "internal"
+}

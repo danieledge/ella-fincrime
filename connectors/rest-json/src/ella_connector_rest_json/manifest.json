@@ -1,0 +1,12 @@
+{
+  "api_version": "ella.connector/v1",
+  "id": "rest-json",
+  "version": "0.0.1",
+  "connector_class": "rest-json",
+  "protocol": "http-json",
+  "capabilities": { "verbs": ["describe", "search", "get", "aggregate"] },
+  "side_effects": [],
+  "egress": [],
+  "limits": { "max_rows": 1000, "timeout_s": 10, "max_bytes": 2000000 },
+  "classification": "internal"
+}

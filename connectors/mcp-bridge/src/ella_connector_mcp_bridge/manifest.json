@@ -1,0 +1,17 @@
+{
+  "api_version": "ella.connector/v1",
+  "id": "mcp-bridge",
+  "version": "0.0.1",
+  "connector_class": "mcp-bridge",
+  "protocol": "mcp",
+  "capabilities": { "verbs": ["describe", "search", "get"] },
+  "side_effects": [
+    {
+      "id": "approved-tool-calls",
+      "description": "Calls tools an operator has allow-listed and attested as read-only. The bridge cannot verify the attestation."
+    }
+  ],
+  "egress": [],
+  "limits": { "max_rows": 10, "timeout_s": 30, "max_bytes": 1000000 },
+  "classification": "internal"
+}

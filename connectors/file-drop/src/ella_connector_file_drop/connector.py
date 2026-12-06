@@ -22,6 +22,9 @@ from ella_connector_sdk import (
     GetRequest,
     InvalidRequest,
     Manifest,
+    PrivilegeGate,
+    PrivilegeMonitor,
+    PrivilegeStatus,
     ReadOnlyViolation,
     SearchRequest,
     UnknownDataset,
@@ -67,17 +70,39 @@ class FileDropConnector:
         *,
         audit: AuditSink,
         datasets: dict[str, tuple[str, str]] | None = None,
+        gate: PrivilegeGate | None = None,
     ) -> None:
         self._manifest = Manifest.load(_MANIFEST)
         self._root = Path(root).resolve()
         self._datasets = dict(datasets or DEFAULT_DATASETS)
         self._audit = audit
+        self._monitor = PrivilegeMonitor(
+            self._manifest.id, gate or PrivilegeGate(audit=audit), self._writable
+        )
+        self._monitor.check()
+
+    def _writable(self) -> list[str]:
+        """Files the connector reads that the process could also write. Looks at mode bits only."""
+        out = []
+        for _, (name, _) in sorted(self._datasets.items()):
+            path = self._root / name
+            if path.is_file() and path.stat().st_mode & 0o222:
+                out.append(f"write permission bits set on {name}")
+        return out
+
+    @property
+    def status(self) -> PrivilegeStatus:
+        return self._monitor.status
+
+    def recheck(self) -> PrivilegeStatus:
+        return self._monitor.check()
 
     @property
     def manifest(self) -> Manifest:
         return self._manifest
 
     def _load(self, dataset: str) -> list[dict[str, Any]]:
+        self._monitor.require_usable()
         if dataset not in self._datasets:
             raise UnknownDataset(dataset)
         name, _ = self._datasets[dataset]

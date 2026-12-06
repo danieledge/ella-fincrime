@@ -1,0 +1,24 @@
+[project]
+name = "ella-connector-sql-server"
+version = "0.0.1"
+description = "Read-only Microsoft SQL Server connector."
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["ella-domain", "ella-connector-sdk", "python-tds>=1.15", "pyopenssl>=24"]
+
+[project.optional-dependencies]
+odbc = ["pyodbc>=5"]
+
+[project.entry-points."ella.connectors"]
+sql-server = "ella_connector_sql_server:create_connector"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ella_connector_sql_server"]
+
+[tool.uv.sources]
+ella-domain = { workspace = true }
+ella-connector-sdk = { workspace = true }

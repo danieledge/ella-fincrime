@@ -34,6 +34,8 @@ def drop(tmp_path: Path) -> FileDropConnector:
         ),
         encoding="utf-8",
     )
+    for f in tmp_path.iterdir():
+        f.chmod(0o444)
     return FileDropConnector(
         tmp_path,
         audit=MemoryAudit(),
@@ -93,6 +95,7 @@ def test_errors(drop: FileDropConnector) -> None:
 
 def test_unsupported_type_and_size_limit(tmp_path: Path) -> None:
     (tmp_path / "x.txt").write_text("hi", encoding="utf-8")
+    (tmp_path / "x.txt").chmod(0o444)
     c = FileDropConnector(tmp_path, audit=MemoryAudit(), datasets={"x": ("x.txt", "id")})
     with pytest.raises(InvalidRequest):
         c.search(SearchRequest(dataset="x"))

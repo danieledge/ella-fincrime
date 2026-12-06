@@ -19,10 +19,12 @@ from ella_connector_sdk import (
     GetRequest,
     InvalidRequest,
     Manifest,
+    PrivilegeGate,
+    PrivilegeStatus,
     ReadOnlySqlSession,
     SearchRequest,
     UnknownDataset,
-    connect_checked,
+    connect_with_monitor,
     validate_select,
 )
 from ella_connector_sdk.sqlsession import Validator
@@ -50,10 +52,13 @@ class SqlWarehouseConnector:
         audit: AuditSink,
         datasets: dict[str, str] | None = None,
         validator: Validator = validate_select,
+        gate: PrivilegeGate | None = None,
     ) -> None:
         self._manifest = Manifest.load(_MANIFEST)
         self._datasets = dict(datasets or DEFAULT_DATASETS)
-        conn = connect_checked(db_path, audit=audit, connector_id=self._manifest.id)
+        conn, self._monitor = connect_with_monitor(
+            db_path, audit=audit, connector_id=self._manifest.id, gate=gate
+        )
         self._session = ReadOnlySqlSession(
             conn,
             connector_id=self._manifest.id,
@@ -69,7 +74,15 @@ class SqlWarehouseConnector:
     def manifest(self) -> Manifest:
         return self._manifest
 
+    @property
+    def status(self) -> PrivilegeStatus:
+        return self._monitor.status
+
+    def recheck(self) -> PrivilegeStatus:
+        return self._monitor.check()
+
     def _cols(self, dataset: str) -> set[str]:
+        self._monitor.require_usable()
         if dataset not in self._datasets:
             raise UnknownDataset(dataset)
         return {c for c, _ in self._columns[dataset]}
@@ -105,6 +118,7 @@ class SqlWarehouseConnector:
         return (" WHERE " + " AND ".join(parts)) if parts else "", params
 
     def _run(self, sql: str, params: list[Any], limit: int) -> ConnectorResult:
+        self._monitor.require_usable()
         cols, rows, fp = self._session.query(sql, params)
         out = [dict(zip(cols, r, strict=True)) for r in rows]
         return ConnectorResult(rows=out[:limit], truncated=len(out) > limit, fingerprint=fp)

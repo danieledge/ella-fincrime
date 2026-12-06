@@ -1,0 +1,18 @@
+{
+  "name": "@ella/view-registry",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ella/ui": "*",
+    "ajv": "8.20.0",
+    "echarts": "6.1.0",
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@ella/api-client",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@ella/stream-client": "*",
+    "@ella/view-registry": "*"
+  }
+}

@@ -1,0 +1,39 @@
+const ROWS: [string, string][] = [
+  ['g then a / h / i / e / s / d', 'Go to alerts, ask (home), investigations, explore, sources, governance'],
+  ['/', 'Focus the filter or the question box'],
+  ['j / k, Enter', 'Next or previous row in a list, open the row'],
+  ['r', 'Reveal the assistant view (triage, after your own view is recorded)'],
+  ['e', 'Open the evidence list (triage)'],
+  ['g, t', 'Triage: network tab, timeline tab. Graph: t toggles the list'],
+  ['n', 'Add a note (triage)'],
+  ['c', 'Copy the rationale as plain text (triage)'],
+  ['+ / - / f', 'Zoom and fit while the graph has focus'],
+  ['Ctrl+Enter', 'Send the question'],
+  ['Ctrl+Shift+L', 'Switch light and dark'],
+  ['Esc', 'Close a dialog'],
+  ['?', 'This list'],
+];
+
+export function ShortcutHelp() {
+  return (
+    <div>
+      <p className="small muted">Single keys are off while you type in a field or while a dialog has focus.</p>
+      <table className="data" aria-label="Keyboard shortcuts">
+        <thead>
+          <tr>
+            <th scope="col">Keys</th>
+            <th scope="col">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ROWS.map(([k, v]) => (
+            <tr key={k}>
+              <td className="mono">{k}</td>
+              <td>{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

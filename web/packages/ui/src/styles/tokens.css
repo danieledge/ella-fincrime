@@ -1,0 +1,74 @@
+/* Design tokens: "the working paper". Hex values; contrast ratios are noted where they matter. */
+:root {
+  --paper: #faf8f4;
+  --paper-sunk: #f2efe7;      /* rails, table headers */
+  --ink: #1c1b19;             /* 16.6:1 on paper */
+  --muted: #5e5a50;           /* 6.3:1 on paper */
+  --hairline: #d9d4c7;        /* structure only, never the only boundary of a control */
+  --rule-strong: #8a8576;     /* control borders, 3.4:1 on paper */
+  --accent: #0f6b66;          /* 5.9:1 on paper */
+  --accent-ink: #faf8f4;      /* text on accent */
+  --machine: #edf2f0;
+  --human: #0f6b66;
+  --notice-bg: #f5ecd5;
+  --notice-rule: #8a6a1a;
+  --focus: #0f6b66;
+
+  /* Okabe-Ito. Black is left out of the cycle; ink is used where black would be. */
+  --oi-orange: #e69f00;
+  --oi-sky: #56b4e9;
+  --oi-green: #009e73;
+  --oi-yellow: #f0e442;
+  --oi-blue: #0072b2;
+  --oi-vermillion: #d55e00;
+  --oi-purple: #cc79a7;
+
+  /* Teal ramp for magnitude. */
+  --ramp-1: #dcebe8;
+  --ramp-2: #a9cdc8;
+  --ramp-3: #5f9f98;
+  --ramp-4: #0f6b66;
+
+  --font-ui: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, 'Segoe UI', 'Noto Sans', sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --font-serif: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, 'Times New Roman', serif;
+
+  --text-base: 15px;
+  --text-small: 13px;
+  --text-tiny: 12px;
+  --row-h: 36px;
+  --radius: 2px;
+  --gap: 12px;
+  --shadow-float: 0 6px 20px rgba(28, 27, 25, 0.18);
+  --t-pane: 150ms;
+}
+
+:root[data-density='compact'] {
+  --text-base: 14px;
+  --row-h: 28px;
+}
+
+:root[data-theme='dark'] {
+  --paper: #16181b;
+  --paper-sunk: #1d2024;
+  --ink: #e8e4dc;
+  --muted: #a8a397;
+  --hairline: #33363b;
+  --rule-strong: #7d7a72;
+  --accent: #6cc4bd;
+  --accent-ink: #0d1514;
+  --machine: #1f2a29;
+  --human: #6cc4bd;
+  --notice-bg: #2c2615;
+  --notice-rule: #d6b25a;
+  --focus: #6cc4bd;
+  --ramp-1: #213533;
+  --ramp-2: #2f5a56;
+  --ramp-3: #4c8f88;
+  --ramp-4: #6cc4bd;
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-pane: 0ms; }
+}

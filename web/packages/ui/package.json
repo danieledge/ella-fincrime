@@ -1,0 +1,8 @@
+{
+  "name": "@ella/ui",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./styles.css": "./src/styles/index.css" },
+  "dependencies": { "@fontsource/atkinson-hyperlegible-mono": "5.3.1", "@fontsource/atkinson-hyperlegible-next": "5.3.1", "@fontsource-variable/source-serif-4": "5.3.2", "react": "19.3.1", "react-dom": "19.3.1", "react-aria-components": "1.23.0" }
+}

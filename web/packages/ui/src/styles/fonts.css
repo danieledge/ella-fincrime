@@ -1,0 +1,9 @@
+/* Self-hosted through the fontsource npm packages (SIL OFL 1.1). Vite copies the WOFF2 files into
+   the build, so nothing is fetched from a third party at run time. Latin subset only in v1. */
+@import '@fontsource/atkinson-hyperlegible-next/latin-400.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-400-italic.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-600.css';
+@import '@fontsource/atkinson-hyperlegible-next/latin-700.css';
+@import '@fontsource/atkinson-hyperlegible-mono/latin-400.css';
+@import '@fontsource/atkinson-hyperlegible-mono/latin-600.css';
+@import '@fontsource-variable/source-serif-4/index.css';

@@ -94,3 +94,29 @@ class RunStore:
         with self._lock:
             r = self._db.execute(sql + " ORDER BY rowid DESC LIMIT 1", args).fetchone()
         return self.get(r[0]) if r else None
+
+    def version_of(self, run_id: str) -> int:
+        """1 for the first run on an alert by that analyst, 2 for the next, and so on."""
+        with self._lock:
+            r = self._db.execute(
+                "SELECT COUNT(*) FROM runs WHERE rowid <= (SELECT rowid FROM runs WHERE run_id=?) "
+                "AND alert_id = (SELECT alert_id FROM runs WHERE run_id=?) "
+                "AND created_by = (SELECT created_by FROM runs WHERE run_id=?)",
+                (run_id, run_id, run_id),
+            ).fetchone()
+        return int(r[0])
+
+    def stats(self) -> list[dict[str, Any]]:
+        """One light row per run, for dashboards: no claims, no evidence."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT run_id, alert_id, created_at, status, output FROM runs ORDER BY rowid"
+            ).fetchall()
+        out = []
+        for r in rows:
+            rec = json.loads(r[4])["recommendation"]
+            out.append({
+                "run_id": r[0], "alert_id": r[1], "created_at": r[2], "status": r[3],
+                "disposition": rec["disposition"], "needs_human": rec["needs_human"],
+            })  # fmt: skip
+        return out

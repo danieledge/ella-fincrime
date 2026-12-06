@@ -77,3 +77,12 @@ class AskStore:
             "inputs": json.loads(r[4]), "output_text": r[5], "output": json.loads(r[5]),
             "output_sha256": r[6], "events": [e for (blob,) in ev for e in json.loads(blob)],
         }  # fmt: skip
+
+    def counts(self) -> dict[str, int]:
+        """Runs by their latest status. A run that paused for a question and finished later counts once."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT s.status, COUNT(*) FROM ask_segments s WHERE s.seq = "
+                "(SELECT MAX(seq) FROM ask_segments WHERE run_id = s.run_id) GROUP BY s.status"
+            ).fetchall()
+        return {str(k): int(v) for k, v in rows}

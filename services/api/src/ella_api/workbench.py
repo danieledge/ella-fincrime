@@ -69,7 +69,9 @@ def install(
     own_run: Callable[[str, Principal], dict[str, Any]],
     own_handle: Callable[[str, Principal], Any],
     triage_run: Callable[[str, Principal, list[str]], dict[str, Any]],
-) -> None:
+) -> tuple[Callable[[str, Principal], dict[str, Any]], Callable[[str], dict[str, Any]]]:
+    """Adds the routes. Returns the workspace builder and the alert lookup, for the modules that
+    add more triage routes (views, panel, challenge, rationale, promotion)."""
     r = app
     assert svc.work is not None  # noqa: S101
     store = svc.work
@@ -361,6 +363,8 @@ def install(
              "edges": res["edge_count"], "new_edges": res["edges"]},
         )  # fmt: skip
         return res
+
+    return workspace, alert_row
 
 
 def _datasets(c: Any) -> list[str]:

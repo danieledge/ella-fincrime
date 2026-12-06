@@ -50,6 +50,36 @@ def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
         "/triage/{alert_id}/feedback",
         "/triage/{alert_id}/notes",
         "/handles/{handle_id}/neighbours",
+        # triage extras and investigations write only to the assistant's own stores (or nothing, for
+        # challenge and rationale, which are POST because they run a graph or record an audit event)
+        "/triage/{alert_id}/challenge",
+        "/triage/{alert_id}/rationale",
+        "/triage/{alert_id}/promote",
+        "/investigations",
+        "/investigations/{inv_id}/items",
+        "/investigations/{inv_id}/items/{item_id}/remove",
+        "/investigations/{inv_id}/items/{item_id}/move",
+        "/investigations/{inv_id}/annotations",
+        "/investigations/{inv_id}/export",
+        # knowledge bootstrap: uploads and review decisions go to its own store and the concept registry
+        "/knowledge/runs",
+        "/knowledge/items/{item_id}/accept",
+        "/knowledge/items/{item_id}/edit",
+        "/knowledge/items/{item_id}/reject",
+        "/knowledge/batches/{batch_id}/sample",
+        "/knowledge/batches/{batch_id}/qa",
+        "/knowledge/batches/{batch_id}/accept",
+        "/knowledge/conflicts/{conflict_id}/resolve",
+        # source discovery: runs, review decisions and activation write only to its own store
+        "/discovery/runs",
+        "/discovery/runs/{run_id}/cancel",
+        "/discovery/runs/{run_id}/decisions",
+        "/discovery/runs/{run_id}/bulk-accept",
+        "/discovery/runs/{run_id}/qa/confirm",
+        "/discovery/runs/{run_id}/approve",
+        "/discovery/connectors/{connector_id}/versions/{version}/activate",
+        "/discovery/connectors/{connector_id}/deactivate",
+        "/discovery/connectors/{connector_id}/drift",
     }
     assert client.put("/alerts").status_code == 405 and client.delete("/alerts").status_code == 405
     assert client.post("/alerts").status_code == 405

@@ -132,3 +132,18 @@ class WorkStore:
                 "SELECT tokens FROM run_tokens WHERE run_id=?", (run_id,)
             ).fetchone()
         return dict(json.loads(r[0])) if r else {}
+
+    # ---- read-only aggregates for the governance screen -----------------------------------
+    def assessments_all(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT run_id, subject, view, recorded_at FROM assessments ORDER BY rowid"
+            ).fetchall()
+        return [{"run_id": a, "subject": b, "view": c, "recorded_at": d} for a, b, c, d in rows]
+
+    def outcomes_all(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT run_id, body, recorded_at FROM outcomes ORDER BY rowid"
+            ).fetchall()
+        return [{"run_id": a, **json.loads(b), "recorded_at": c} for a, b, c in rows]

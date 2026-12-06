@@ -50,6 +50,11 @@ from .auth import (
 )
 from .csvsafe import to_csv
 from .deps import Services, build_services
+from .discovery_routes import install_discovery
+from .governance import install_governance
+from .inv_routes import install_investigations
+from .invstore import InvestigationStore
+from .knowledge_routes import install as install_knowledge
 from .schemas import (
     STREAM_EVENT_ADAPTER,
     AlertRow,
@@ -60,7 +65,8 @@ from .schemas import (
 )
 from .scrub import VaultScrubber, may_see_raw
 from .settings import Settings
-from .workbench import install
+from .triage_routes import install_triage_extras
+from .workbench import install, model_tier
 
 log = logging.getLogger("ella.api")
 
@@ -709,11 +715,32 @@ def create_app(
     def retire_concept(cid: str, who: Principal = AS_VIEWER) -> list[dict[str, Any]]:
         return [concept_view(c) for c in governed(lambda: registry().retire(actor_of(who), cid))]
 
-    install(
+    workspace, alert_row = install(
             app, svc, scrubber, as_viewer=AS_VIEWER, as_investigator=AS_INVESTIGATOR,
             connector_view=_connector_view, own_run=own_run, own_handle=own_handle,
             triage_run=do_triage,
     )  # fmt: skip
+    invs = install_investigations(
+        app,
+        svc,
+        scrubber,
+        InvestigationStore(cfg.store_dir / "investigations.sqlite"),
+        as_investigator=AS_INVESTIGATOR,
+    )
+    install_triage_extras(
+        app,
+        svc,
+        scrubber,
+        invs,
+        as_investigator=AS_INVESTIGATOR,
+        own_run=own_run,
+        workspace=workspace,
+        alert_row=alert_row,
+        model_tier=model_tier,
+    )
+    install_knowledge(app, svc, scrubber, as_viewer=AS_VIEWER, as_investigator=AS_INVESTIGATOR)
+    install_governance(app, svc, as_investigator=AS_INVESTIGATOR, model_tier=model_tier)
+    install_discovery(app, svc, as_investigator=AS_INVESTIGATOR, as_admin=AS_ADMIN)
 
     def openapi() -> dict[str, Any]:
         """The generated schema, plus the stream events, which no route returns as JSON."""

@@ -259,6 +259,263 @@ class NoteBody(_In):
     text: str = Field(min_length=1, max_length=2000)
 
 
+# ---- triage views, recommendation panel, challenge, rationale ---------------------------------
+class TriageViewSlot(_Out):
+    """One evidence tab. `spec` is a view spec that names handles; the rows come from the handles."""
+
+    id: Literal["flows", "timeline", "network", "records"]
+    label: str
+    spec: dict[str, Any] | None
+    empty_reason: str | None = None
+
+
+class DocumentsTab(_Out):
+    connected: Literal[False]
+    note: str
+
+
+class TriageViews(_Out):
+    alert_id: str
+    run_id: str
+    views: list[TriageViewSlot]
+    documents: DocumentsTab
+
+
+class ConfidenceInfo(_Out):
+    band: Literal["low", "moderate", "high"]
+    reasons: list[str]
+    would_be_higher_if: list[str]
+    calibrated: Literal[False]
+    basis: str
+
+
+class IndicatorStatus(_Out):
+    indicator_id: str
+    title: str
+    status: Literal["met", "not_met", "could_not_evaluate"]
+    polarity: str | None = None
+    strength: str | None = None
+    detail: str
+    evidence_ids: list[str]
+
+
+class TraceStep(_Out):
+    step: str
+    label: str
+    tools: list[str]
+    evidence_ids: list[str]
+    detail: str
+
+
+class ClaimCheck(_Out):
+    claim_id: str
+    text: str
+    polarity: str
+    verification: str
+    reason: str
+    evidence_ids: list[str]
+    struck: bool
+
+
+class RunLine(_Out):
+    version: int
+    run_id: str
+    created_at: str
+    model_id: str
+    model_tier: Literal["scripted", "hosted"]
+    prompt_version: str
+    rubric_version: str
+    indicator_pack_version: str
+    graph_version: str
+
+
+class RecommendationPanel(_Out):
+    alert_id: str
+    run_id: str
+    evidence_reviewed: int
+    gaps: list[str]
+    confidence: ConfidenceInfo
+    indicators: list[IndicatorStatus]
+    human_checks: list[str]
+    disposition: Disposition
+    proposed_disposition: Disposition
+    floor_applied: list[str]
+    needs_human: bool
+    steps: list[TraceStep]
+    claims: list[ClaimCheck]
+    run: RunLine
+
+
+class ChallengeBody(_In):
+    run_id: str = Field(max_length=64)
+
+
+class ChallengeSide(_Out):
+    disposition: Disposition
+    proposed_disposition: Disposition
+    floor_applied: list[str]
+    needs_human: bool
+    gaps: list[str]
+    claims: list[ClaimCheck]
+    model_id: str
+    prompt_version: str
+
+
+class ChallengeResult(_Out):
+    alert_id: str
+    run_id: str
+    argued_against: Disposition
+    challenge: ChallengeSide
+    note: str
+    wrote_nothing: Literal[True]
+
+
+class RationaleBody(_In):
+    run_id: str | None = Field(default=None, max_length=64)
+
+
+class RationaleText(_Out):
+    alert_id: str
+    text: str
+    sha256: str
+    evidence_ids: list[str]
+    includes_recommendation: bool
+
+
+# ---- investigations -----------------------------------------------------------------------------
+class InvItem(_Out):
+    item_id: int
+    kind: Literal["evidence", "widget"]
+    position: int
+    title: str
+    evidence_id: str | None = None
+    spec: dict[str, Any] | None = None
+    tool: str | None = None
+    row_count: int | None = None
+    content_hash: str | None = None
+    source: str
+    added_by: str
+    added_at: str
+
+
+class InvAnnotation(_Out):
+    annotation_id: int
+    item_id: int | None
+    initials: str
+    author: str
+    text: str
+    at: str
+
+
+class InvSummary(_Out):
+    investigation_id: str
+    title: str
+    alert_id: str | None
+    created_at: str
+    items: int
+    annotations: int
+
+
+class Investigation(InvSummary):
+    owner: str
+    item_list: list[InvItem]
+    annotation_list: list[InvAnnotation]
+
+
+class InvCreate(_In):
+    title: str = Field(min_length=3, max_length=200)
+    alert_id: str | None = Field(default=None, max_length=64)
+
+
+class InvPin(_In):
+    kind: Literal["evidence", "widget"]
+    evidence_id: str | None = Field(default=None, max_length=64)
+    spec: dict[str, Any] | None = None
+    title: str | None = Field(default=None, max_length=200)
+
+
+class InvMove(_In):
+    direction: Literal["up", "down"]
+
+
+class InvAnnotate(_In):
+    text: str = Field(min_length=1, max_length=2000)
+    item_id: int | None = None
+
+
+class PromoteResult(_Out):
+    created: bool
+    investigation: Investigation
+
+
+class LintCheck(_Out):
+    id: str
+    status: Literal["ok", "warn"]
+    text: str
+
+
+class NarrativeExport(_Out):
+    investigation_id: str
+    filename: str
+    text: str
+    sha256: str
+    checks: list[LintCheck]
+    linter_is_stub: Literal[True]
+
+
+# ---- governance ---------------------------------------------------------------------------------
+class GovModel(_Out):
+    role: str
+    model_id: str
+    tier: Literal["scripted", "hosted"]
+    admission: Literal["not_required", "not_connected"]
+    note: str
+
+
+class GovConnector(_Out):
+    id: str
+    state: str
+    write_access: bool
+    acknowledged_at: str | None = None
+    expires_at: str | None = None
+    days_left: int | None = None
+
+
+class NotMeasured(_Out):
+    measure: str
+    why: str
+
+
+class GovDataset(_Out):
+    handle: str
+    columns: list[HandleColumn]
+    rows: list[dict[str, Any]]
+
+
+class GovChart(_Out):
+    spec: dict[str, Any]
+    datasets: list[GovDataset]
+
+
+class GovernanceSummary(_Out):
+    generated_at: str
+    freshness: str
+    models: list[GovModel]
+    connectors: list[GovConnector]
+    triage_runs: int
+    ask_runs: int
+    replays: int
+    assessed: int
+    overrides: int
+    override_rate: float | None
+    abstentions: int
+    abstention_rate: float | None
+    leak_blocks: int
+    divergence_note: str
+    charts: list[GovChart]
+    not_measured: list[NotMeasured]
+
+
 # ---- ask ---------------------------------------------------------------------------------------
 class AskResult(_Out):
     run_id: str

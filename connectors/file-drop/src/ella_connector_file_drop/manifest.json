@@ -1,0 +1,12 @@
+{
+  "api_version": "ella.connector/v1",
+  "id": "file-drop",
+  "version": "0.0.1",
+  "connector_class": "file-drop",
+  "protocol": "file",
+  "capabilities": { "verbs": ["describe", "search", "get", "aggregate"] },
+  "side_effects": [],
+  "egress": [],
+  "limits": { "max_rows": 2000, "timeout_s": 5, "max_bytes": 5000000 },
+  "classification": "synthetic"
+}

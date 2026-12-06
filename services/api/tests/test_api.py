@@ -1,0 +1,139 @@
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+from ella_api import Settings, create_app
+from ella_audit import AuditLog
+from ella_llm import FakeChatModel
+from fastapi.testclient import TestClient
+
+from conftest import file_sha256
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    return TestClient(create_app(Settings(data_dir=tmp_path)))
+
+
+def test_alerts_mirror_the_feed(client: TestClient) -> None:
+    r = client.get("/alerts")
+    assert r.status_code == 200 and len(r.json()) == 23
+    assert {"alert_id", "scenario", "customer_id", "window_start"} <= set(r.json()[0])
+
+
+def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
+    methods = {
+        (m, r.path)  # type: ignore[attr-defined]
+        for r in client.app.routes  # type: ignore[attr-defined]
+        for m in getattr(r, "methods", set())
+        if m not in {"HEAD", "OPTIONS"} and not r.path.startswith(("/docs", "/redoc", "/openapi"))  # type: ignore[attr-defined]
+    }
+    assert {m for m, _ in methods} == {"GET", "POST"}
+    assert {p for m, p in methods if m == "POST"} == {"/triage/{alert_id}"}
+    assert client.put("/alerts").status_code == 405 and client.delete("/alerts").status_code == 405
+    assert client.post("/alerts").status_code == 405
+
+
+def test_triage_run_replay_roundtrip(client: TestClient) -> None:
+    r = client.post("/triage/ALT-0001")
+    assert r.status_code == 200
+    out = r.json()
+    assert (
+        out["status"] == "completed"
+        and out["claims"]
+        and all(c["evidence_ids"] for c in out["claims"])
+    )
+
+    stored = client.get(f"/runs/{out['run_id']}")
+    assert stored.status_code == 200
+    body = stored.json()
+    assert body["output"] == out and len(body["output_sha256"]) == 64
+    assert body["inputs"]["model_id"] == "fake-chat/1"
+
+    rep = client.get(f"/runs/{out['run_id']}/replay")
+    assert rep.status_code == 200
+    assert rep.json() == {
+        "run_id": out["run_id"],
+        "match": True,
+        "output_sha256": body["output_sha256"],
+    }
+
+
+def test_unknown_alert_and_run(client: TestClient) -> None:
+    assert client.post("/triage/ALT-9999").status_code == 404
+    assert client.get("/runs/nope").status_code == 404
+    assert client.get("/runs/nope/replay").status_code == 404
+
+
+def test_all_alerts_triage_and_replay_over_http(client: TestClient) -> None:
+    ids = [a["alert_id"] for a in client.get("/alerts").json()]
+    runs = [client.post(f"/triage/{a}").json() for a in ids]
+    assert all(r["status"] == "completed" for r in runs)
+    assert all(client.get(f"/runs/{r['run_id']}/replay").json()["match"] for r in runs)
+
+
+def test_replay_refuses_when_the_pinned_model_is_gone(tmp_path: Path) -> None:
+    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    rid = c.post("/triage/ALT-0001").json()["run_id"]
+    c2 = TestClient(
+        create_app(Settings(data_dir=tmp_path), model=FakeChatModel(model_id="fake-chat/2"))
+    )
+    r = c2.get(f"/runs/{rid}/replay")
+    assert r.status_code == 409 and "pinned" in r.json()["detail"]
+
+
+def test_replay_detects_a_tampered_evidence_snapshot(tmp_path: Path) -> None:
+    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    rid = c.post("/triage/ALT-0001").json()["run_id"]
+    db = sqlite3.connect(tmp_path / "store" / "evidence.sqlite", isolation_level=None)
+    db.execute("DROP TRIGGER evidence_no_update")
+    db.execute("UPDATE evidence SET snapshot = '[]' WHERE tool = 'search_transactions'")
+    r = c.get(f"/runs/{rid}/replay")
+    assert r.status_code == 409 and r.json()["detail"]["match"] is False
+
+
+def test_runs_cannot_be_edited_in_the_store(tmp_path: Path) -> None:
+    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    c.post("/triage/ALT-0001")
+    db = sqlite3.connect(tmp_path / "store" / "runs.sqlite", isolation_level=None)
+    with pytest.raises(sqlite3.DatabaseError, match="immutable"):
+        db.execute("UPDATE runs SET status = 'x'")
+
+
+def test_sources_untouched_and_audit_chain_intact_after_triage(tmp_path: Path) -> None:
+    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    synth = tmp_path / "synth"
+    watched = [synth / "warehouse.sqlite", *sorted((synth / "feed").iterdir())]
+    before = [file_sha256(p) for p in watched]
+    rid = c.post("/triage/ALT-0002").json()["run_id"]
+    c.get(f"/runs/{rid}/replay")
+    assert [file_sha256(p) for p in watched] == before
+    log = AuditLog(tmp_path / "store" / "audit.sqlite")
+    assert log.verify().ok
+    kinds = [e["kind"] for e in log.events()]
+    assert (
+        kinds[0] == "triage.started" and "triage.finished" in kinds and kinds[-1] == "run.replayed"
+    )
+    assert log.events("run.replayed")[0]["payload"]["match"] is True
+
+
+def test_settings_come_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("ELLA_DATA_DIR", str(tmp_path / "d"))
+    monkeypatch.setenv("ELLA_SYNTH_SEED", "11")
+    monkeypatch.setenv("ELLA_MAX_REPAIR_ROUNDS", "4")
+    s = Settings.from_env()
+    assert (s.data_dir, s.synth_seed, s.max_repair_rounds) == (tmp_path / "d", 11, 4)
+
+
+def test_no_secrets_or_network_settings_exist() -> None:
+    import dataclasses
+
+    assert {f.name for f in dataclasses.fields(Settings)} == {
+        "data_dir",
+        "synth_seed",
+        "max_repair_rounds",
+    }

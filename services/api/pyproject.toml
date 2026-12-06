@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Read-only triage API."
 requires-python = ">=3.12"
 classifiers = ["Private :: Do Not Upload"]
-dependencies = ["ella-domain", "ella-audit", "ella-connector-sdk", "ella-tools", "ella-llm", "ella-orchestration", "ella-synth", "ella-connector-sql-warehouse", "ella-connector-file-drop", "fastapi>=0.115", "uvicorn>=0.30"]
+dependencies = ["ella-domain", "ella-audit", "ella-connector-sdk", "ella-tools", "ella-llm", "ella-orchestration", "ella-synth", "ella-connector-sql-warehouse", "ella-connector-file-drop", "ella-connector-search-index", "fastapi>=0.115", "uvicorn>=0.30", "pyjwt[crypto]>=2.8"]
 
 [build-system]
 requires = ["hatchling"]
@@ -23,3 +23,4 @@ ella-orchestration = { workspace = true }
 ella-synth = { workspace = true }
 ella-connector-sql-warehouse = { workspace = true }
 ella-connector-file-drop = { workspace = true }
+ella-connector-search-index = { workspace = true }

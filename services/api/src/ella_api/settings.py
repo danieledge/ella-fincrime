@@ -1,4 +1,7 @@
-"""Configuration from environment variables. No defaults that hold secrets; there are none."""
+"""Configuration from environment variables. No defaults that hold secrets; there are none.
+
+Authentication settings are hashes and URLs, never a token or a key.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,15 @@ class Settings:
     data_dir: Path
     synth_seed: int = 7
     max_repair_rounds: int = 2
+    insecure_dev: bool = False
+    auth_tokens: str = ""  # "subject:role:sha256hex,..."
+    jwt_issuer: str | None = None
+    jwt_audience: str | None = None
+    jwt_jwks_url: str | None = None
+    jwt_role_claim: str = "roles"
+    search_index_config: Path | None = None  # JSON file; sends triage reads to search-index
+    privilege_ttl_days: int = 90
+    privilege_recheck_s: int = 900  # 0 turns the scheduled recheck off
 
     @property
     def synth_dir(self) -> Path:
@@ -23,8 +35,19 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> Settings:
+        env = os.environ.get
+        cfg = env("ELLA_SEARCH_INDEX_CONFIG")
         return cls(
-            data_dir=Path(os.environ.get("ELLA_DATA_DIR", "data")),
-            synth_seed=int(os.environ.get("ELLA_SYNTH_SEED", "7")),
-            max_repair_rounds=int(os.environ.get("ELLA_MAX_REPAIR_ROUNDS", "2")),
+            data_dir=Path(env("ELLA_DATA_DIR", "data")),
+            synth_seed=int(env("ELLA_SYNTH_SEED", "7")),
+            max_repair_rounds=int(env("ELLA_MAX_REPAIR_ROUNDS", "2")),
+            insecure_dev=env("ELLA_INSECURE_DEV") == "1",
+            auth_tokens=env("ELLA_API_TOKENS", ""),
+            jwt_issuer=env("ELLA_JWT_ISSUER"),
+            jwt_audience=env("ELLA_JWT_AUDIENCE"),
+            jwt_jwks_url=env("ELLA_JWT_JWKS_URL"),
+            jwt_role_claim=env("ELLA_JWT_ROLE_CLAIM", "roles"),
+            search_index_config=Path(cfg) if cfg else None,
+            privilege_ttl_days=int(env("ELLA_PRIVILEGE_ACK_DAYS", "90")),
+            privilege_recheck_s=int(env("ELLA_PRIVILEGE_RECHECK_S", "900")),
         )

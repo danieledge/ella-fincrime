@@ -9,18 +9,18 @@ from ella_audit import AuditLog
 from ella_llm import FakeChatModel
 from fastapi.testclient import TestClient
 
-from conftest import file_sha256
+from conftest import SPEC, file_sha256, hdr, make_client
 
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
-    return TestClient(create_app(Settings(data_dir=tmp_path)))
+    return make_client(tmp_path)
 
 
 def test_alerts_mirror_the_feed(client: TestClient) -> None:
-    r = client.get("/alerts")
+    r = client.get("/alerts?view=raw")
     assert r.status_code == 200 and len(r.json()) == 23
-    assert {"alert_id", "scenario", "customer_id", "window_start"} <= set(r.json()[0])
+    assert {"alert_id", "scenario", "customer_id", "window_start", "narrative"} <= set(r.json()[0])
 
 
 def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
@@ -31,7 +31,10 @@ def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
         if m not in {"HEAD", "OPTIONS"} and not r.path.startswith(("/docs", "/redoc", "/openapi"))  # type: ignore[attr-defined]
     }
     assert {m for m, _ in methods} == {"GET", "POST"}
-    assert {p for m, p in methods if m == "POST"} == {"/triage/{alert_id}"}
+    assert {p for m, p in methods if m == "POST"} == {
+        "/triage/{alert_id}",
+        "/connectors/{connector_id}/privilege-acknowledgement",
+    }
     assert client.put("/alerts").status_code == 405 and client.delete("/alerts").status_code == 405
     assert client.post("/alerts").status_code == 405
 
@@ -75,17 +78,21 @@ def test_all_alerts_triage_and_replay_over_http(client: TestClient) -> None:
 
 
 def test_replay_refuses_when_the_pinned_model_is_gone(tmp_path: Path) -> None:
-    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    c = make_client(tmp_path)
     rid = c.post("/triage/ALT-0001").json()["run_id"]
     c2 = TestClient(
-        create_app(Settings(data_dir=tmp_path), model=FakeChatModel(model_id="fake-chat/2"))
+        create_app(
+            Settings(data_dir=tmp_path, auth_tokens=SPEC),
+            model=FakeChatModel(model_id="fake-chat/2"),
+        )
     )
+    c2.headers.update(hdr("ann"))
     r = c2.get(f"/runs/{rid}/replay")
     assert r.status_code == 409 and "pinned" in r.json()["detail"]
 
 
 def test_replay_detects_a_tampered_evidence_snapshot(tmp_path: Path) -> None:
-    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    c = make_client(tmp_path)
     rid = c.post("/triage/ALT-0001").json()["run_id"]
     db = sqlite3.connect(tmp_path / "store" / "evidence.sqlite", isolation_level=None)
     db.execute("DROP TRIGGER evidence_no_update")
@@ -95,7 +102,7 @@ def test_replay_detects_a_tampered_evidence_snapshot(tmp_path: Path) -> None:
 
 
 def test_runs_cannot_be_edited_in_the_store(tmp_path: Path) -> None:
-    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    c = make_client(tmp_path)
     c.post("/triage/ALT-0001")
     db = sqlite3.connect(tmp_path / "store" / "runs.sqlite", isolation_level=None)
     with pytest.raises(sqlite3.DatabaseError, match="immutable"):
@@ -103,7 +110,7 @@ def test_runs_cannot_be_edited_in_the_store(tmp_path: Path) -> None:
 
 
 def test_sources_untouched_and_audit_chain_intact_after_triage(tmp_path: Path) -> None:
-    c = TestClient(create_app(Settings(data_dir=tmp_path)))
+    c = make_client(tmp_path)
     synth = tmp_path / "synth"
     watched = [synth / "warehouse.sqlite", *sorted((synth / "feed").iterdir())]
     before = [file_sha256(p) for p in watched]
@@ -129,11 +136,9 @@ def test_settings_come_from_the_environment(
     assert (s.data_dir, s.synth_seed, s.max_repair_rounds) == (tmp_path / "d", 11, 4)
 
 
-def test_no_secrets_or_network_settings_exist() -> None:
+def test_settings_hold_hashes_and_urls_never_credentials() -> None:
     import dataclasses
 
-    assert {f.name for f in dataclasses.fields(Settings)} == {
-        "data_dir",
-        "synth_seed",
-        "max_repair_rounds",
-    }
+    names = {f.name for f in dataclasses.fields(Settings)}
+    assert not {n for n in names if "password" in n or n.endswith(("_key", "_secret"))}
+    assert {"data_dir", "auth_tokens", "jwt_jwks_url", "insecure_dev"} <= names

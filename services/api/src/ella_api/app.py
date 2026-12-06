@@ -12,8 +12,18 @@ import threading
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any
 
+from ella_concepts import (
+    AssumptionRefused,
+    ConceptDef,
+    ConceptError,
+    ConceptVersion,
+    GovernanceError,
+    concept_from_yaml,
+    refuse_assumptions,
+)
 from ella_connector_sdk import (
     GetRequest,
     PermissionDenied,
@@ -27,9 +37,10 @@ from ella_llm import ChatModelPort
 from ella_orchestration import LeakError, TriageConfig, TriageError, run_triage
 from ella_orchestration.tokens import FIELD_KINDS, TokenVault
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from .asksvc import AskConflict, AskNotFound, AskService, AskUnavailable, actor_of
 from .auth import (
     Authenticator,
     Principal,
@@ -55,6 +66,29 @@ class AckBody(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
     privileges: list[str]  # exactly what is being acknowledged, as shown by GET /connectors
     ttl_days: int | None = Field(default=None, ge=1, le=365)
+
+
+class AskBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=3, max_length=1000)
+    previous_run_id: str | None = Field(default=None, max_length=64)
+    allow_assumptions: bool = False
+    stream: bool = False
+
+
+class RespondBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    interrupt_id: str = Field(max_length=40)
+    choice: str | bool = ""
+    definition: dict[str, Any] | None = None
+    stream: bool = False
+
+
+class ConceptBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: str = Field(default="personal", pattern="^(personal|shared)$")
+    yaml: str | None = Field(default=None, max_length=20000)
+    definition: dict[str, Any] | None = None
 
 
 def _connector_view(cid: str, st: PrivilegeStatus, *, detail: bool) -> dict[str, Any]:
@@ -92,6 +126,7 @@ def create_app(
     settings: Settings | None = None,
     model: ChatModelPort | None = None,
     authenticator: Authenticator | None = None,
+    ask_model: ChatModelPort | None = None,
 ) -> FastAPI:
     cfg = settings or Settings.from_env()
     # Fail closed before anything else is built.
@@ -103,7 +138,7 @@ def create_app(
         jwt_role_claim=cfg.jwt_role_claim,
         insecure_dev=cfg.insecure_dev,
     )
-    svc: Services = build_services(cfg, model)
+    svc: Services = build_services(cfg, model, ask_model)
     stop = threading.Event()
 
     def recheck_loop() -> None:
@@ -169,7 +204,20 @@ def create_app(
         return rows
 
     @app.post("/triage/{alert_id}")
-    def triage(alert_id: str, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
+    def triage(
+        alert_id: str,
+        from_handle: list[str] = Query(default=[], max_length=10),  # noqa: B008
+        who: Principal = AS_INVESTIGATOR,
+    ) -> dict[str, Any]:
+        sources = [own_handle(h, who) for h in from_handle]
+        try:
+            refuse_assumptions(sources, use="a triage recommendation")
+        except AssumptionRefused as e:
+            svc.audit.record(
+                "triage.refused_assumption",
+                {"alert_id": alert_id, "by": who.subject, "handles": from_handle},
+            )
+            raise HTTPException(409, str(e)) from e
         if not svc.files.get(GetRequest(dataset="alerts", key=alert_id)).rows:
             raise HTTPException(404, "alert not found")
         run_id = uuid.uuid4().hex
@@ -189,6 +237,7 @@ def create_app(
                 model=svc.model,
                 audit=svc.audit,
                 config=tcfg,
+                inputs_from=sources,
             )
         except TriageError as e:
             raise HTTPException(422, str(e)) from e
@@ -311,6 +360,284 @@ def create_app(
         except WriteCapabilityDetected as e:
             raise HTTPException(409, "the finding changed while acknowledging") from e
         return _connector_view(connector_id, conn.status, detail=True)
+
+    # ---- ask, handles, concepts ----------------------------------------------------------
+    def ask_service() -> AskService:
+        try:
+            return AskService(svc)
+        except AskUnavailable as e:
+            raise HTTPException(503, str(e)) from e
+
+    def own_handle(handle_id: str, who: Principal) -> Any:
+        if svc.handles is None:
+            raise HTTPException(503, "the ask path is not available")
+        meta = svc.handles.meta(handle_id)
+        if meta is None or not (who.is_admin or meta.owner == who.subject):
+            raise HTTPException(404, "handle not found or expired")
+        return meta
+
+    def wants_stream(request: Request, flag: bool) -> bool:
+        return flag or "text/event-stream" in request.headers.get("accept", "")
+
+    @app.post("/ask")
+    def ask(body: AskBody, request: Request, who: Principal = AS_VIEWER) -> Any:
+        a = ask_service()
+        if wants_stream(request, body.stream):
+            if body.previous_run_id:
+                try:
+                    a.own(body.previous_run_id, who)
+                except AskNotFound:
+                    raise HTTPException(404, "previous run not found") from None
+            return StreamingResponse(
+                a.stream(
+                    who,
+                    question=body.question,
+                    previous_run_id=body.previous_run_id,
+                    allow_assumptions=body.allow_assumptions,
+                ),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-store"},
+            )
+        try:
+            return a.start(
+                who,
+                body.question,
+                previous_run_id=body.previous_run_id,
+                allow_assumptions=body.allow_assumptions,
+            )
+        except AskNotFound:
+            raise HTTPException(404, "previous run not found") from None
+        except LeakError as e:  # pragma: no cover - the ask path raises TokenLeak instead
+            raise HTTPException(500, str(e)) from e
+        except Exception as e:
+            if type(e).__name__ == "TokenLeak":
+                raise HTTPException(500, "outbound payload blocked by the leak scanner") from e
+            raise
+
+    @app.get("/ask/{run_id}")
+    def get_ask(run_id: str, who: Principal = AS_VIEWER) -> dict[str, Any]:
+        try:
+            rec = ask_service().own(run_id, who)
+        except AskNotFound:
+            raise HTTPException(404, "run not found") from None
+        return {
+            "run_id": run_id, "status": rec["status"], "segments": rec["seq"] + 1,
+            "inputs": {k: v for k, v in rec["inputs"].items() if k != "previous"},
+            "output": rec["output"], "output_sha256": rec["output_sha256"],
+            "events": rec["events"],
+        }  # fmt: skip
+
+    @app.post("/ask/{run_id}/respond")
+    def respond(
+        run_id: str, body: RespondBody, request: Request, who: Principal = AS_VIEWER
+    ) -> Any:
+        a = ask_service()
+        payload = body.model_dump(exclude={"stream"}, exclude_none=True)
+        if wants_stream(request, body.stream):
+            try:
+                a.own(run_id, who)
+            except AskNotFound:
+                raise HTTPException(404, "run not found") from None
+            return StreamingResponse(
+                a.stream(who, run_id=run_id, body=payload),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-store"},
+            )
+        try:
+            return a.respond(who, run_id, payload)
+        except AskNotFound:
+            raise HTTPException(404, "run not found") from None
+        except AskConflict as e:
+            raise HTTPException(409, str(e)) from e
+
+    @app.get("/ask/{run_id}/replay")
+    def replay_ask(run_id: str, who: Principal = AS_VIEWER) -> dict[str, Any]:
+        try:
+            res = ask_service().replay(who, run_id)
+        except AskNotFound:
+            raise HTTPException(404, "run not found") from None
+        except AskConflict as e:
+            raise HTTPException(409, str(e)) from e
+        if not res["match"]:
+            raise HTTPException(409, res)
+        return res
+
+    @app.get("/handles/{handle_id}")
+    def get_handle(handle_id: str, who: Principal = AS_VIEWER) -> dict[str, Any]:
+        meta = own_handle(handle_id, who)
+        d: dict[str, Any] = meta.to_dict()
+        return d
+
+    @app.get("/handles/{handle_id}/rows")
+    def handle_rows(
+        handle_id: str,
+        offset: int = Query(0, ge=0),
+        limit: int = Query(50, ge=1, le=200),
+        sort: str | None = Query(None, max_length=70),
+        view: str = Query("masked", pattern="^(masked|raw)$"),
+        who: Principal = AS_VIEWER,
+    ) -> dict[str, Any]:
+        meta = own_handle(handle_id, who)
+        assert svc.handles is not None  # noqa: S101
+        raw = view == "raw"
+        if raw and not who.at_least("investigator"):
+            svc.audit.record("handles.raw_denied", {"subject": who.subject, "handle": handle_id})
+            raise HTTPException(403, "raw values need the investigator role")
+        try:
+            page = svc.handles.page(meta, offset=offset, limit=limit, sort=sort, raw=raw)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        if raw:
+            svc.audit.record(
+                "handles.raw_read",
+                {"subject": who.subject, "roles": sorted(who.roles), "handle": handle_id,
+                 "rows": len(page["rows"]), "run_id": meta.run_id},
+            )  # fmt: skip
+        return page
+
+    @app.get("/handles/{handle_id}/export")
+    def export_handle(
+        handle_id: str,
+        format: str = Query("json", pattern="^(json|csv)$"),
+        who: Principal = AS_INVESTIGATOR,
+    ) -> Response:
+        meta = own_handle(handle_id, who)
+        assert svc.handles is not None  # noqa: S101
+        try:
+            refuse_assumptions([meta], use="an export")
+        except AssumptionRefused as e:
+            svc.audit.record(
+                "export.refused_assumption", {"subject": who.subject, "handle": handle_id}
+            )
+            raise HTTPException(409, str(e)) from e
+        rows = svc.handles.raw_rows(handle_id)
+        svc.audit.record(
+            "handles.export",
+            {"subject": who.subject, "handle": handle_id, "rows": len(rows), "format": format},
+        )
+        if format == "json":
+            return JSONResponse(rows)
+        import csv
+        import io
+
+        buf = io.StringIO()
+        cols = [c["name"] for c in meta.schema]
+        w = csv.writer(buf)
+        w.writerow(cols)
+        for r in rows:
+            w.writerow(
+                [
+                    "'" + str(r.get(c))
+                    if str(r.get(c, "")).startswith(("=", "+", "-", "@"))
+                    else r.get(c)
+                    for c in cols
+                ]
+            )
+        return Response(buf.getvalue(), media_type="text/csv")
+
+    # concepts
+
+    def definition_of(body: ConceptBody) -> ConceptDef:
+        try:
+            if body.yaml:
+                return concept_from_yaml(body.yaml)
+            if body.definition is not None:
+                return ConceptDef.model_validate(body.definition)
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        raise HTTPException(422, "give either yaml or definition")
+
+    def registry() -> Any:
+        if svc.registry is None:
+            raise HTTPException(503, "the concept registry is not available")
+        return svc.registry
+
+    def concept_view(c: ConceptVersion) -> dict[str, Any]:
+        d = c.definition
+        return {
+            "id": d.id, "version": c.version, "scope": c.scope, "status": c.status,
+            "basis": c.basis, "label": d.label, "synonyms": d.synonyms, "entity": d.entity,
+            "description": d.description, "parameters": [p.model_dump() for p in d.parameters],
+            "expr": d.expr, "owner": d.owner, "author": c.author, "approved_by": c.approved_by,
+            "approved_at": c.approved_at, "created_at": c.created_at,
+            "effective_from": d.effective_from.isoformat() if d.effective_from else None,
+            "effective_to": d.effective_to.isoformat() if d.effective_to else None,
+            "citations": [x.model_dump() for x in d.citations],
+            "tests": [t.model_dump() for t in d.tests], "examples": d.examples,
+            "promoted_from": c.promoted_from,
+        }  # fmt: skip
+
+    def governed(fn: Any) -> Any:
+        try:
+            return fn()
+        except GovernanceError as e:
+            raise HTTPException(403, str(e)) from e
+        except ConceptError as e:
+            raise HTTPException(422, str(e)) from e
+
+    @app.get("/concepts")
+    def list_concepts(who: Principal = AS_VIEWER) -> list[dict[str, Any]]:
+        return [concept_view(c) for c in registry().list_visible(actor_of(who))]
+
+    @app.get("/concepts/{cid}")
+    def get_concept(
+        cid: str,
+        scope: str = Query("shared", pattern="^(personal|shared)$"),
+        version: int | None = Query(None, ge=1),
+        who: Principal = AS_VIEWER,
+    ) -> dict[str, Any]:
+        r = registry()
+        a = actor_of(who)
+        if version is None:
+            vs = [c for c in r.list_visible(a) if c.definition.id == cid and c.scope == scope]
+            if not vs:
+                raise HTTPException(404, "concept not found")
+            return concept_view(max(vs, key=lambda c: c.version))
+        cv = r.get(a, scope, cid, version)
+        if cv is None:
+            raise HTTPException(404, "concept not found")
+        return concept_view(cv)
+
+    @app.post("/concepts", status_code=201)
+    def create_concept(body: ConceptBody, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
+        d = definition_of(body)
+        return concept_view(governed(lambda: registry().create_draft(actor_of(who), d, body.scope)))
+
+    @app.post("/concepts/preview")
+    def preview_concept(body: ConceptBody, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
+        d = definition_of(body)
+        pv = governed(lambda: registry().preview(d, as_of=date.fromisoformat(svc.as_of)))
+        return {"count": pv.count, "text": pv.text, "params": pv.params,
+                "tests": [t.__dict__ for t in pv.tests]}  # fmt: skip
+
+    @app.post("/concepts/{cid}/versions/{version}/submit")
+    def submit_concept(cid: str, version: int, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
+        return concept_view(governed(lambda: registry().submit(actor_of(who), cid, version)))
+
+    @app.post("/concepts/{cid}/versions/{version}/approve")
+    def approve_concept(cid: str, version: int, who: Principal = AS_VIEWER) -> dict[str, Any]:
+        return concept_view(governed(lambda: registry().approve(actor_of(who), cid, version)))
+
+    @app.post("/concepts/{cid}/versions/{version}/request-changes")
+    def return_concept(cid: str, version: int, who: Principal = AS_VIEWER) -> dict[str, Any]:
+        return concept_view(
+            governed(lambda: registry().request_changes(actor_of(who), cid, version))
+        )
+
+    @app.post("/concepts/{cid}/promote")
+    def promote_concept(
+        cid: str,
+        version: int | None = Query(None, ge=1),
+        owner: str = Query("", max_length=120),
+        who: Principal = AS_INVESTIGATOR,
+    ) -> dict[str, Any]:
+        return concept_view(
+            governed(lambda: registry().promote(actor_of(who), cid, version, owner))
+        )
+
+    @app.post("/concepts/{cid}/retire")
+    def retire_concept(cid: str, who: Principal = AS_VIEWER) -> list[dict[str, Any]]:
+        return [concept_view(c) for c in governed(lambda: registry().retire(actor_of(who), cid))]
 
     return app
 

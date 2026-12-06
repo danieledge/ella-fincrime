@@ -24,6 +24,8 @@ class Settings:
     search_index_config: Path | None = None  # JSON file; sends triage reads to search-index
     privilege_ttl_days: int = 90
     privilege_recheck_s: int = 900  # 0 turns the scheduled recheck off
+    as_of: str | None = None  # reference date for relative terms; default: the synthetic data's end
+    handle_ttl_s: int = 24 * 3600
 
     @property
     def synth_dir(self) -> Path:
@@ -50,4 +52,6 @@ class Settings:
             search_index_config=Path(cfg) if cfg else None,
             privilege_ttl_days=int(env("ELLA_PRIVILEGE_ACK_DAYS", "90")),
             privilege_recheck_s=int(env("ELLA_PRIVILEGE_RECHECK_S", "900")),
+            as_of=env("ELLA_AS_OF"),
+            handle_ttl_s=int(env("ELLA_HANDLE_TTL_S", str(24 * 3600))),
         )

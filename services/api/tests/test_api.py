@@ -34,6 +34,16 @@ def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
     assert {p for m, p in methods if m == "POST"} == {
         "/triage/{alert_id}",
         "/connectors/{connector_id}/privilege-acknowledgement",
+        # the ask path and concept governance write only to the assistant's own stores
+        "/ask",
+        "/ask/{run_id}/respond",
+        "/concepts",
+        "/concepts/preview",
+        "/concepts/{cid}/versions/{version}/submit",
+        "/concepts/{cid}/versions/{version}/approve",
+        "/concepts/{cid}/versions/{version}/request-changes",
+        "/concepts/{cid}/promote",
+        "/concepts/{cid}/retire",
     }
     assert client.put("/alerts").status_code == 405 and client.delete("/alerts").status_code == 405
     assert client.post("/alerts").status_code == 405
@@ -119,7 +129,7 @@ def test_sources_untouched_and_audit_chain_intact_after_triage(tmp_path: Path) -
     assert [file_sha256(p) for p in watched] == before
     log = AuditLog(tmp_path / "store" / "audit.sqlite")
     assert log.verify().ok
-    kinds = [e["kind"] for e in log.events()]
+    kinds = [e["kind"] for e in log.events() if not e["kind"].startswith("concept.")]
     assert (
         kinds[0] == "triage.started" and "triage.finished" in kinds and kinds[-1] == "run.replayed"
     )

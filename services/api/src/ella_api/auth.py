@@ -14,8 +14,11 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+import re
 import sys
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -27,6 +30,9 @@ from jwt import PyJWKSet
 log = logging.getLogger("ella.auth")
 
 ROLES = ("viewer", "investigator", "admin")
+# Not part of the ladder: a person who may approve shared business concepts. Held alongside a rank.
+APPROVER = "approver"
+ALL_ROLES = (*ROLES, APPROVER)
 _RANK = {r: i for i, r in enumerate(ROLES)}
 
 
@@ -51,6 +57,10 @@ class Principal:
     def is_admin(self) -> bool:
         return "admin" in self.roles
 
+    @property
+    def is_approver(self) -> bool:
+        return APPROVER in self.roles
+
 
 class Authenticator(Protocol):
     def authenticate(self, token: str) -> Principal: ...
@@ -71,13 +81,14 @@ class StaticTokenAuthenticator:
         self._entries: list[tuple[str, frozenset[str], bytes]] = []
         for raw in filter(None, (p.strip() for p in spec.split(","))):
             parts = raw.split(":")
-            if len(parts) != 3 or parts[1] not in _RANK or len(parts[2]) != 64:
-                raise AuthConfigError("ELLA_API_TOKENS entries are subject:role:sha256hex")
+            roles = frozenset(parts[1].split("+")) if len(parts) == 3 else frozenset()
+            if len(parts) != 3 or not roles or not roles <= set(ALL_ROLES) or len(parts[2]) != 64:
+                raise AuthConfigError("ELLA_API_TOKENS entries are subject:role[+role]:sha256hex")
             try:
                 digest = bytes.fromhex(parts[2])
             except ValueError as e:
                 raise AuthConfigError("ELLA_API_TOKENS entries are subject:role:sha256hex") from e
-            self._entries.append((parts[0], frozenset({parts[1]}), digest))
+            self._entries.append((parts[0], roles, digest))
         if not self._entries:
             raise AuthConfigError("no API tokens configured")
 
@@ -107,31 +118,78 @@ class StaticJwks:
         return keys[0].key
 
 
-class UrlJwks:
-    """JWKS fetched over https and cached. A key id that is not in the cache forces one refetch."""
+_KID_SHAPE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
-    def __init__(self, url: str, *, ttl_s: float = 600, timeout_s: float = 5) -> None:
+
+class UrlJwks:
+    """JWKS fetched over https and cached.
+
+    An unknown key id may force a refetch (key rotation), but at most one fetch per
+    `min_refetch_s`, and never more than one at a time. Inside that window an unknown kid is
+    refused from the cache. A failed fetch keeps the last good key set and is backed off too.
+    """
+
+    def __init__(
+        self,
+        url: str,
+        *,
+        ttl_s: float = 600,
+        timeout_s: float = 5,
+        min_refetch_s: float = 45,
+        fetch: Callable[[], dict[str, Any]] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
         if not url.startswith("https://"):
             raise AuthConfigError("the JWKS URL must be https")
         self._url, self._ttl, self._timeout = url, ttl_s, timeout_s
+        self._min = min_refetch_s
+        self._fetch_fn = fetch or self._http_fetch
+        self._clock = clock
         self._cached: StaticJwks | None = None
-        self._at = 0.0
+        self._at = 0.0  # last successful fetch
+        self._last_attempt: float | None = None  # last fetch attempt, success or not
+        self._lock = threading.Lock()
+
+    def _http_fetch(self) -> dict[str, Any]:
+        r = httpx.get(self._url, timeout=self._timeout, follow_redirects=False)
+        r.raise_for_status()
+        data = r.json()
+        if not isinstance(data, dict):
+            raise ValueError("JWKS is not an object")
+        return data
+
+    def _refresh(self, *, forced: bool) -> None:
+        """Fetch at most once per window. Callers that lose the race use whatever is cached."""
+        if not self._lock.acquire(blocking=False):
+            return
+        try:
+            now = self._clock()
+            fresh_enough = self._cached is not None and now - self._at <= self._ttl
+            recent = self._last_attempt is not None and now - self._last_attempt < self._min
+            if recent or (fresh_enough and not forced):
+                return
+            self._last_attempt = now
+            try:
+                self._cached, self._at = StaticJwks(self._fetch_fn()), now
+            except (httpx.HTTPError, ValueError, jwt.PyJWTError):
+                log.warning("JWKS fetch failed; keeping the cached keys")
+        finally:
+            self._lock.release()
 
     def key_for(self, kid: str | None) -> Any:
-        for force in (False, True):
-            if self._cached is None or force or time.monotonic() - self._at > self._ttl:
-                try:
-                    r = httpx.get(self._url, timeout=self._timeout, follow_redirects=False)
-                    r.raise_for_status()
-                    self._cached, self._at = StaticJwks(r.json()), time.monotonic()
-                except (httpx.HTTPError, ValueError, jwt.PyJWTError) as e:
-                    raise AuthError("signing keys unavailable") from e
-            try:
-                return self._cached.key_for(kid)
-            except AuthError:
-                if force:
-                    raise
-        raise AuthError("no matching signing key")
+        if kid is not None and not _KID_SHAPE.match(kid):
+            raise AuthError("malformed key id")
+        self._refresh(forced=False)  # normal TTL refresh, and the first load
+        cached = self._cached
+        if cached is None:
+            raise AuthError("signing keys unavailable")
+        try:
+            return cached.key_for(kid)
+        except AuthError:
+            self._refresh(forced=True)  # rotation; rate limited, so random kids cost nothing
+            if self._cached is None:
+                raise
+            return self._cached.key_for(kid)
 
 
 class JwtAuthenticator:
@@ -151,7 +209,7 @@ class JwtAuthenticator:
         if not set(algorithms) <= {"RS256", "RS384", "RS512", "ES256", "ES384", "PS256"}:
             raise AuthConfigError("only asymmetric JWT algorithms are allowed")
         self._jwks, self._iss, self._aud = jwks, issuer, audience
-        self._claim, self._map = role_claim, role_map or {r: r for r in ROLES}
+        self._claim, self._map = role_claim, role_map or {r: r for r in ALL_ROLES}
         self._algs, self._leeway = list(algorithms), leeway_s
 
     def authenticate(self, token: str) -> Principal:
@@ -198,7 +256,7 @@ def current_principal(request: Request) -> Principal:
         raise HTTPException(
             401, "invalid credentials", headers={"WWW-Authenticate": "Bearer"}
         ) from None
-    if not principal.roles & set(ROLES):
+    if not principal.roles & set(ALL_ROLES):
         raise HTTPException(403, "no ELLA role granted")
     request.state.principal = principal
     return principal

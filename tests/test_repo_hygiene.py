@@ -50,7 +50,14 @@ def test_no_package_imports_a_sibling_it_does_not_declare() -> None:
         "ella_connector_sdk": {"ella_domain"},
         "ella_tools": {"ella_domain", "ella_connector_sdk"},
         "ella_llm": {"ella_domain"},
-        "ella_orchestration": {"ella_domain", "ella_tools", "ella_llm"},
+        "ella_concepts": {"ella_domain", "ella_connector_sdk"},
+        "ella_orchestration": {
+            "ella_domain",
+            "ella_tools",
+            "ella_llm",
+            "ella_concepts",
+            "ella_connector_sdk",
+        },
     }
     for pkg, allowed in deps.items():
         d = next((ROOT / "packages").glob("*")).parent

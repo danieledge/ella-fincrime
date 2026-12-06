@@ -200,7 +200,11 @@ export function RecommendationPanel({ alertId, runId }: { alertId: string; runId
       </p>
       {replay.data ? (
         <p className="small" data-testid="replay-result">
-          {replay.data.match ? 'Replay matches the stored run byte for byte.' : 'Replay does not match the stored run. Treat this recommendation with care and tell an administrator.'}
+          {replay.data.match
+            ? 'Replay matches the stored run byte for byte.'
+            : replay.data.code === 'free_text_policy_changed'
+              ? `Replay does not match, because the free-text setup changed after this run. ${replay.data.why ?? ''}`
+              : 'Replay does not match the stored run. Treat this recommendation with care and tell an administrator.'}
         </p>
       ) : null}
       {replay.isError ? <Notice role="alert">Replay failed: {errText(replay.error)}</Notice> : null}

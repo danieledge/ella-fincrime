@@ -1,36 +1,32 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Notice } from '@ella/ui';
 import { useApi } from '../api';
-
-const STATUS_TEXT = {
-  matched: 'Matched',
-  missing_in_source: 'Declared, but missing in the source',
-  unmapped_source_field: 'In the source, not declared',
-} as const;
+import { SourcesNav } from '../components/SourcesNav';
+import { errText } from '../lib/errors';
 
 /**
- * Connected sources and how their fields line up with the declared model. Read only: the API
- * compares what is declared with what each source reports and does not propose or save mappings.
+ * Connected sources and their read-only state. The two review screens that change what ELLA knows
+ * about a source, mapping review and knowledge review, are one click away. Nothing here changes a source.
  */
 export function Sources() {
   const api = useApi();
   const status = useQuery({ queryKey: ['status', api.mode], queryFn: () => api.status(), retry: false });
-  const mapping = useQuery({ queryKey: ['mapping', api.mode], queryFn: () => api.mapping(), retry: false });
-  const m = mapping.data;
 
   return (
     <div className="page">
       <div className="page-head">
-        <h1>Sources and field mapping</h1>
+        <h1>Sources</h1>
         <span className="small muted">Read only. Nothing here changes a source.</span>
       </div>
+      <SourcesNav />
 
       <section className="panel" aria-labelledby="src-h" style={{ marginBottom: 14 }}>
         <div className="panel-h">
           <h2 id="src-h">Connected sources</h2>
         </div>
         <div className="panel-b">
-          {status.isError ? <Notice role="alert">{status.error instanceof Error ? status.error.message : 'Could not load'}</Notice> : null}
+          {status.isError ? <Notice role="alert">{errText(status.error)}</Notice> : null}
           {status.data ? (
             <table className="data" aria-label="Connected sources">
               <thead>
@@ -67,50 +63,36 @@ export function Sources() {
         </div>
       </section>
 
-      <section className="panel" aria-labelledby="map-h">
-        <div className="panel-h">
-          <h2 id="map-h">Declared fields against the source</h2>
-          {m ? <span className="small muted">Datasets: {m.scanned_datasets.join(', ')}</span> : null}
-        </div>
-        <div className="panel-b">
-          {mapping.isError ? <Notice role="alert">{mapping.error instanceof Error ? mapping.error.message : 'Could not load'}</Notice> : null}
-          {m ? (
-            <>
-              <p className="small muted">
-                Basis: {m.basis}. {Object.entries(m.counts).map(([k, v]) => `${v} ${k.replace(/_/g, ' ')}`).join(', ')}.
-              </p>
-              {/* A scrolling region needs a tab stop so keyboard users can reach the rows. */}
-              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-              <div role="group" tabIndex={0} aria-label="Field mapping, scrollable" style={{ overflowX: 'auto' }}>
-              <table className="data" aria-label="Field mapping">
-                <thead>
-                  <tr>
-                    <th scope="col">Dataset</th>
-                    <th scope="col">Source field</th>
-                    <th scope="col">Source type</th>
-                    <th scope="col">Declared as</th>
-                    <th scope="col">Masked as</th>
-                    <th scope="col">Result</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {m.rows.map((r) => (
-                    <tr key={`${r.dataset}.${r.source_field || r.canonical_field}`} data-tone={r.status === 'matched' ? undefined : 'notice'}>
-                      <td className="mono">{r.dataset}</td>
-                      <td className="mono">{r.source_field || 'none'}</td>
-                      <td>{r.source_type || 'none'}</td>
-                      <td>{r.canonical_field ? `${r.canonical_field} (${r.role}, ${r.type})` : 'not declared'}</td>
-                      <td className="mono">{r.token_family || 'not masked'}</td>
-                      <td>{STATUS_TEXT[r.status]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </div>
-            </>
-          ) : null}
-        </div>
-      </section>
+      <div className="gov-grid">
+        <section className="panel" aria-labelledby="map-h">
+          <div className="panel-h">
+            <h2 id="map-h">Mapping review</h2>
+          </div>
+          <div className="panel-b">
+            <p className="small">
+              Read a source, see what ELLA proposes each field means in its own model, check the proposals, approve a version and activate it.
+              Six steps: connect, scope, discover, review, coverage, activate.
+            </p>
+            <Link to="/sources/mapping" className="btn btn-primary">
+              Open mapping review
+            </Link>
+          </div>
+        </section>
+        <section className="panel" aria-labelledby="kn-h">
+          <div className="panel-h">
+            <h2 id="kn-h">Knowledge review</h2>
+          </div>
+          <div className="panel-b">
+            <p className="small">
+              Upload SQL views, dbt files and policy documents. ELLA proposes the business concepts, code lists and field definitions they hold,
+              and you check each against its source.
+            </p>
+            <Link to="/sources/knowledge" className="btn btn-primary">
+              Open knowledge review
+            </Link>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 export * from './types';
+export * from './sources';
 export { createRealClient, type RealOptions } from './real';
 export { createMockClient, type MockOptions } from './mock/client';
 export { parsePage, toHandleRows } from './rows';

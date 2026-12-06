@@ -59,3 +59,35 @@ test('new screens', async ({ page }) => {
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'shots/11-governance.png', fullPage: true });
 });
+
+test('sources screens', async ({ page }) => {
+  await page.goto('/sources/mapping');
+  await page.getByRole('radio', { name: /screening-index/ }).check();
+  await page.screenshot({ path: 'shots/20-mapping-connect.png', fullPage: true });
+  await page.getByRole('radio', { name: /payments-store/ }).check();
+  await page.getByRole('button', { name: 'Next: scope' }).click();
+  await page.getByRole('button', { name: 'Start discovery' }).click();
+  await page.getByRole('button', { name: 'Next: review mapping' }).click();
+  await page.getByRole('table', { name: 'Proposed mappings' }).waitFor();
+  await page.getByRole('button', { name: 'Bulk accept' }).click();
+  await page.getByRole('button', { name: 'Needs you' }).click();
+  await page.getByTestId('qa-sample').waitFor();
+  await page.screenshot({ path: 'shots/21-mapping-review.png', fullPage: true });
+  await page.getByRole('button', { name: 'Next: coverage' }).click();
+  await page.getByTestId('coverage-summary').waitFor();
+  await page.screenshot({ path: 'shots/22-mapping-coverage.png', fullPage: true });
+  await page.goto('/sources/knowledge');
+  await page.getByLabel('Files or an archive').setInputFiles([{ name: 'views.sql', mimeType: 'text/plain', buffer: Buffer.from('CREATE VIEW v AS SELECT 1;') }]);
+  await page.getByRole('button', { name: 'Start run' }).click();
+  await page.getByRole('table', { name: 'Review queue' }).locator('tr[data-conflict="true"]').first().click();
+  await page.getByTestId('conflict').waitFor();
+  await page.screenshot({ path: 'shots/23-knowledge-conflict.png', fullPage: true });
+  await page.getByRole('tab', { name: 'Coverage and gaps' }).click();
+  await page.getByTestId('supply-next').waitFor();
+  await page.screenshot({ path: 'shots/24-knowledge-coverage.png', fullPage: true });
+  await page.goto('/');
+  await page.getByLabel('Your question').fill('show the network around the flagged account');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  await page.getByTestId('free-text-notice').waitFor();
+  await page.screenshot({ path: 'shots/25-free-text-notice.png', fullPage: true });
+});

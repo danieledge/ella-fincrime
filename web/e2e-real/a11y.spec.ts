@@ -47,7 +47,7 @@ test('axe: alerts, triage before and after the view is recorded, sources, explor
   await scan(page, 'evidence-drawer');
   await page.keyboard.press('Escape');
   await page.goto('/sources');
-  await expect(page.getByRole('table', { name: 'Field mapping' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Connected sources' })).toBeVisible();
   await scan(page, 'sources');
   await page.goto('/explore/graph');
   await expect(page.getByTestId('graph-view')).toBeVisible();

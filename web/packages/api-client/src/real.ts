@@ -1,6 +1,29 @@
 import { readEvents, type StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
 import { parsePage, toHandleRows } from './rows';
+import type {
+  ActivationResult,
+  ApprovalResult,
+  BulkAcceptResult,
+  CoverageReport,
+  Decision,
+  DecisionInput,
+  DiscoveryRun,
+  DiscoveryStartInput,
+  KnowledgeBatch,
+  KnowledgeConflict,
+  KnowledgeCoverage,
+  KnowledgeDiff,
+  KnowledgeItem,
+  KnowledgeQueue,
+  KnowledgeRun,
+  KnowledgeRunLine,
+  KnowledgeStartInput,
+  MappingDiff,
+  MappingVersion,
+  Proposal,
+  QaRecord,
+} from './sources';
 import {
   ApiError,
   type Alert,
@@ -89,6 +112,11 @@ export function createRealClient(opts: RealOptions): ApiClient {
     return (await res.json()) as T;
   }
 
+  async function text(path: string): Promise<string> {
+    const res = await check(await f(url(path), { headers: headers({ Accept: 'text/csv' }) }));
+    return res.text();
+  }
+
   const post = <T>(path: string, body: unknown): Promise<T> =>
     json<T>(path, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
 
@@ -146,8 +174,11 @@ export function createRealClient(opts: RealOptions): ApiClient {
       // result, not a failure of the request, so it is read here instead of thrown.
       const res = await f(url(`/runs/${enc(runId)}/replay`), { headers: headers({ Accept: 'application/json' }) });
       if (res.status === 409) {
-        const j = (await res.json().catch(() => ({}))) as { detail?: { match?: boolean } };
-        if (j.detail && j.detail.match === false) return { run_id: runId, match: false };
+        const j = (await res.json().catch(() => ({}))) as { detail?: { match?: boolean; code?: string; why?: string } };
+        if (j.detail && j.detail.match === false) {
+          const changed = j.detail.code === 'free_text_policy_changed';
+          return { run_id: runId, match: false, ...(changed ? { code: 'free_text_policy_changed' as const, why: j.detail.why } : {}) };
+        }
       }
       return (await (await check(res)).json()) as ReplayResult;
     },
@@ -178,5 +209,44 @@ export function createRealClient(opts: RealOptions): ApiClient {
       for (const r of m.rows) if (r.canonical_field && r.status === 'matched') (out[r.dataset] ??= []).push(r.canonical_field);
       return out;
     },
+
+    discoveryRuns: (cid) => json<DiscoveryRun[]>(`/discovery/runs${cid ? `?connector_id=${enc(cid)}` : ''}`),
+    discoveryStart: (input: DiscoveryStartInput) => post<DiscoveryRun>('/discovery/runs', input),
+    discoveryRun: (id) => json<DiscoveryRun>(`/discovery/runs/${enc(id)}`),
+    discoveryProposals: (id) => json<Proposal[]>(`/discovery/runs/${enc(id)}/proposals`),
+    discoveryDecide: (id, input: DecisionInput) => post<Decision>(`/discovery/runs/${enc(id)}/decisions`, input),
+    discoveryBulkAccept: (id, minConfidence, qaSize = 5) =>
+      post<BulkAcceptResult>(`/discovery/runs/${enc(id)}/bulk-accept`, { min_confidence: minConfidence, qa_size: qaSize }),
+    discoveryConfirmQa: (id) => post<QaRecord>(`/discovery/runs/${enc(id)}/qa/confirm`, undefined),
+    discoveryDiff: (id) => json<MappingDiff>(`/discovery/runs/${enc(id)}/diff`),
+    discoveryApprove: (id, note) => post<ApprovalResult>(`/discovery/runs/${enc(id)}/approve`, { note }),
+    discoveryCoverage: (id) => json<CoverageReport>(`/discovery/runs/${enc(id)}/coverage`),
+    discoveryReport: (id, kind) => text(`/discovery/runs/${enc(id)}/${kind}?format=csv`),
+    discoveryVersions: (cid) => json<MappingVersion[]>(`/discovery/connectors/${enc(cid)}/versions`),
+    discoveryActivate: (cid, version) => post<ActivationResult>(`/discovery/connectors/${enc(cid)}/versions/${enc(version)}/activate`, undefined),
+    discoveryDeactivate: (cid) => post<{ connector_id: string; state: string }>(`/discovery/connectors/${enc(cid)}/deactivate`, undefined),
+
+    knowledgeRuns: () => json<KnowledgeRunLine[]>('/knowledge/runs'),
+    knowledgeStart: (input: KnowledgeStartInput) => post<KnowledgeRun>('/knowledge/runs', input),
+    knowledgeRun: (id) => json<KnowledgeRun>(`/knowledge/runs/${enc(id)}`),
+    knowledgeQueue(id, o) {
+      const q = new URLSearchParams();
+      if (o?.type) q.set('type', o.type);
+      if (o?.tier) q.set('tier', o.tier);
+      q.set('state', o?.state ?? 'all');
+      if (o?.conflictsOnly) q.set('conflicts_only', 'true');
+      return json<KnowledgeQueue>(`/knowledge/runs/${enc(id)}/queue?${q.toString()}`);
+    },
+    knowledgeItem: (id) => json<KnowledgeItem>(`/knowledge/items/${enc(id)}`),
+    knowledgeAccept: (id, edits) => post<KnowledgeItem>(`/knowledge/items/${enc(id)}/accept`, edits ? { edits } : {}),
+    knowledgeReject: (id, reason) => post<KnowledgeItem>(`/knowledge/items/${enc(id)}/reject`, { reason }),
+    knowledgeBatches: (id) => json<KnowledgeBatch[]>(`/knowledge/runs/${enc(id)}/batches`),
+    knowledgeSample: (id) => post<KnowledgeBatch>(`/knowledge/batches/${enc(id)}/sample`, undefined),
+    knowledgeQa: (id, reviews) => post<KnowledgeBatch>(`/knowledge/batches/${enc(id)}/qa`, { reviews }),
+    knowledgeAcceptBatch: (id) => post<KnowledgeBatch>(`/knowledge/batches/${enc(id)}/accept`, undefined),
+    knowledgeConflicts: (id) => json<KnowledgeConflict[]>(`/knowledge/runs/${enc(id)}/conflicts`),
+    knowledgeResolve: (id, decision, note) => post<KnowledgeConflict>(`/knowledge/conflicts/${enc(id)}/resolve`, { decision, note }),
+    knowledgeCoverage: (id) => json<KnowledgeCoverage>(`/knowledge/runs/${enc(id)}/coverage`),
+    knowledgeDiff: (id) => json<KnowledgeDiff>(`/knowledge/runs/${enc(id)}/diff`),
   };
 }

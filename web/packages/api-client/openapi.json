@@ -255,6 +255,16 @@
             "title": "Events",
             "type": "array"
           },
+          "free_text_notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeTextNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "handles": {
             "default": [],
             "items": {
@@ -1179,6 +1189,17 @@
             "title": "Followups",
             "type": "array"
           },
+          "free_text_notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeTextNotice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "handles": {
             "default": [],
             "items": {
@@ -1555,6 +1576,198 @@
           "run_id"
         ],
         "title": "FeedbackBody",
+        "type": "object"
+      },
+      "FreeTextGateView": {
+        "additionalProperties": true,
+        "properties": {
+          "components": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Components"
+          },
+          "gate": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gate"
+          },
+          "instruction_text": {
+            "enum": [
+              "scrub",
+              "gate"
+            ],
+            "title": "Instruction Text",
+            "type": "string"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured"
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "qualified",
+          "reason",
+          "instruction_text"
+        ],
+        "title": "FreeTextGateView",
+        "type": "object"
+      },
+      "FreeTextNotice": {
+        "additionalProperties": true,
+        "description": "What the free-text policy did in one run. Codes, field names and counts, never the text.",
+        "properties": {
+          "gate_reason": {
+            "title": "Gate Reason",
+            "type": "string"
+          },
+          "instruction_text": {
+            "enum": [
+              "scrub",
+              "gate"
+            ],
+            "title": "Instruction Text",
+            "type": "string"
+          },
+          "notices": {
+            "items": {
+              "$ref": "#/components/schemas/FreeTextNoticeItem"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "pipeline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Pipeline"
+          },
+          "qualified": {
+            "title": "Qualified",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "redacted",
+              "withheld",
+              "redactor_failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "qualified",
+          "gate_reason",
+          "instruction_text",
+          "notices"
+        ],
+        "title": "FreeTextNotice",
+        "type": "object"
+      },
+      "FreeTextNoticeItem": {
+        "additionalProperties": true,
+        "properties": {
+          "chars": {
+            "title": "Chars",
+            "type": "integer"
+          },
+          "code": {
+            "enum": [
+              "free_text_withheld",
+              "free_text_redacted",
+              "free_text_redactor_failed"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "occurrences": {
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "replaced": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replaced"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "source",
+          "chars",
+          "occurrences",
+          "reason"
+        ],
+        "title": "FreeTextNoticeItem",
         "type": "object"
       },
       "GovChart": {
@@ -3423,6 +3636,12 @@
             "title": "Rows Per Object",
             "type": "integer"
           },
+          "scan_guard_rows": {
+            "default": 100000,
+            "minimum": 1.0,
+            "title": "Scan Guard Rows",
+            "type": "integer"
+          },
           "strata": {
             "default": 2,
             "maximum": 3.0,
@@ -3604,6 +3823,16 @@
             },
             "title": "Connectors",
             "type": "array"
+          },
+          "free_text": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeTextGateView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "masking": {
             "$ref": "#/components/schemas/MaskingInfo"
@@ -3911,6 +4140,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/OutcomeFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "free_text_notice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeTextNotice"
               },
               {
                 "type": "null"

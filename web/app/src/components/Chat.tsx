@@ -7,6 +7,7 @@ import { useApi } from '../api';
 import { CitedText } from '../lib/evidenceText';
 import { useKeys } from '../lib/keys';
 import { useAsk, type Turn } from '../state/ask';
+import { FreeTextNotice } from './FreeTextNotice';
 import { ConceptEditor, ShareDraft, isSimple } from './ConceptEditor';
 import { WidgetFrame } from './WidgetFrame';
 
@@ -135,6 +136,7 @@ function TurnView({ turn, inline }: { turn: Turn; inline: boolean }) {
           <p className="muted" role="status" style={{ margin: 0 }}>Working…</p>
         ) : null}
         <StepSummary t={turn} />
+        <FreeTextNotice report={s.freeText} />
         {s.ambiguity ? (
           <div className="notice" role="group" aria-label={`Which meaning of ${s.ambiguity.term}?`}>
             <strong>"{s.ambiguity.term}" has more than one meaning here. Which one?</strong>

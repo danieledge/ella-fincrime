@@ -1,4 +1,4 @@
-import type { StreamEvent } from '@ella/stream-client';
+import type { FreeTextNotice, StreamEvent } from '@ella/stream-client';
 import type { HandleRows, Row } from '@ella/view-registry';
 import {
   ApiError,
@@ -11,7 +11,8 @@ import {
 } from '../types';
 import { ALERTS, mockTriage, ruleText } from './alerts';
 import { EV, EVIDENCE_TOOLS, mockHandleRows } from './data';
-import { MAPPING } from './discovery';
+import { MAPPING, createMockDiscovery } from './discovery';
+import { createMockKnowledge } from './knowledge';
 import { MockInvestigations, mockChallenge, mockConcept, mockGovernance, mockPanel, mockRationale, mockViews } from './extras';
 import {
   specComparison,
@@ -51,9 +52,18 @@ class Run {
     this.seq = startSeq;
   }
   ev(event: StreamEvent['event'], body: Body): StreamEvent {
-    return { event, run_id: this.id, seq: this.seq++, ...body } as unknown as StreamEvent;
+    const more = event === 'run_finished' ? { free_text_notice: FT_NONE, ...body } : body;
+    return { event, run_id: this.id, seq: this.seq++, ...more } as unknown as StreamEvent;
   }
 }
+
+const FT_GATE = { qualified: false, gate_reason: 'no redaction pipeline is configured', instruction_text: 'scrub' as const, pipeline: null };
+const FT_NONE: FreeTextNotice = { ...FT_GATE, state: 'none', notices: [] };
+const ftWithheld = (source: string, chars: number): FreeTextNotice => ({
+  ...FT_GATE,
+  state: 'withheld',
+  notices: [{ code: 'free_text_withheld', source, chars, occurrences: 1, reason: 'free text withheld: no approved redactor', replaced: null }],
+});
 
 const QUERIES = [
   { handle: 'h_flow01', label: 'flows', language: 'sql' as const, text: "SELECT counterparty_from, counterparty_to, SUM(amount_base) AS amount_base\nFROM transactions\nWHERE account_id = 'ACCT_A' AND booked_at BETWEEN '2026-03-01' AND '2026-03-14'\nGROUP BY 1, 2" },
@@ -85,6 +95,7 @@ function scenario(question: string, run: Run, resumed = false): StreamEvent[] {
         followups: ['List the shared devices', 'Compare PERSON_001 and PERSON_007', 'Show the flows into ACCT_A'],
         queries: [{ handle: 'h_net1n', label: 'network', language: 'sql', text: "SELECT * FROM links WHERE source = 'PERSON_001' OR target = 'PERSON_001' -- two hops, all link types" }],
         concepts: [],
+        free_text_notice: ftWithheld('rows.description', 212),
         evidence: [{ handle: 'h_net1n', evidence_id: EV.network, row_count: 14 }],
       }),
     );
@@ -277,6 +288,7 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
       recommendation: a && t ? t.recommendation : null,
       feedback: a ? (outcomes.get(alertId) ?? null) : null,
       notes: notes.get(alertId) ?? [],
+      free_text_notice: t ? ftWithheld('alert.narrative', 135) : { ...FT_NONE },
     };
   }
 
@@ -387,6 +399,14 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
         as_of: '2026-03-14 10:42',
         model: { id: 'mock-model', tier: 'scripted' },
         masking: { default: 'masked', raw_allowed: false },
+        free_text: {
+          qualified: false,
+          reason: FT_GATE.gate_reason,
+          instruction_text: 'scrub',
+          pipeline: null,
+          gate: { min_recall: { NAME: 0.95 }, min_samples: 300, bound: 'wilson_lower', instruction_text: 'scrub' },
+          components: [],
+        },
         connectors: SOURCES,
         attention: SOURCES.filter((c) => c.state !== 'ok').map((c) => `${c.id}: ${c.banner}`),
       };
@@ -484,5 +504,7 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
     async fieldsByEntity() {
       return { customers: ['customer_id', 'segment_code', 'risk_rating', 'country'], transactions: ['amount', 'channel', 'counterparty_country', 'direction'], accounts: ['account_id', 'status'] };
     },
+    ...createMockDiscovery(),
+    ...createMockKnowledge(),
   };
 }

@@ -19,6 +19,21 @@ const explore = createRoute({
 });
 const exploreGraph = createRoute({ getParentRoute: () => root, path: '/explore/graph', component: lazyRouteComponent(() => import('./screens/Explore'), 'ExploreGraph') });
 const sources = createRoute({ getParentRoute: () => root, path: '/sources', component: lazyRouteComponent(() => import('./screens/Sources'), 'Sources') });
+const mappingReview = createRoute({
+  getParentRoute: () => root,
+  path: '/sources/mapping',
+  component: lazyRouteComponent(() => import('./screens/MappingReview'), 'MappingReview'),
+  validateSearch: (s: Record<string, unknown>): { run?: string; connector?: string } => ({
+    run: typeof s.run === 'string' ? s.run : undefined,
+    connector: typeof s.connector === 'string' ? s.connector : undefined,
+  }),
+});
+const knowledgeReview = createRoute({
+  getParentRoute: () => root,
+  path: '/sources/knowledge',
+  component: lazyRouteComponent(() => import('./screens/KnowledgeReview'), 'KnowledgeReview'),
+  validateSearch: (s: Record<string, unknown>): { run?: string } => ({ run: typeof s.run === 'string' ? s.run : undefined }),
+});
 const investigations = createRoute({
   getParentRoute: () => root,
   path: '/investigations',
@@ -27,7 +42,7 @@ const investigations = createRoute({
 });
 const governance = createRoute({ getParentRoute: () => root, path: '/governance', component: lazyRouteComponent(() => import('./screens/Governance'), 'Governance') });
 
-const routeTree = root.addChildren([home, alerts, triage, explore, exploreGraph, sources, investigations, governance]);
+const routeTree = root.addChildren([home, alerts, triage, explore, exploreGraph, sources, mappingReview, knowledgeReview, investigations, governance]);
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, defaultPreload: false, history });

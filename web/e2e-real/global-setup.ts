@@ -46,9 +46,14 @@ export default async function globalSetup() {
   // The tokens are made here, for this run only. The API keeps a digest; the tests get the value.
   const token = randomBytes(24).toString('hex');
   const viewerToken = randomBytes(24).toString('hex');
-  const tokens = `e2e:admin+approver:${digest(token)},e2e-viewer:viewer:${digest(viewerToken)}`;
+  // Two more people for the four-eyes steps: the approver of a mapping cannot be the person who started the run or decided on any mapping, so one reviews and a third approves.
+  const approverToken = randomBytes(24).toString('hex');
+  const reviewerToken = randomBytes(24).toString('hex');
+  const tokens = `e2e:admin+approver:${digest(token)},e2e-viewer:viewer:${digest(viewerToken)},e2e-reviewer:investigator:${digest(reviewerToken)},e2e-approver:investigator+approver:${digest(approverToken)}`;
   process.env.ELLA_E2E_TOKEN = token;
   process.env.ELLA_E2E_VIEWER_TOKEN = viewerToken;
+  process.env.ELLA_E2E_APPROVER_TOKEN = approverToken;
+  process.env.ELLA_E2E_REVIEWER_TOKEN = reviewerToken;
   process.env.ELLA_E2E_WAREHOUSE = join(root, 'a', 'synth', 'warehouse.sqlite');
 
   const dirA = join(root, 'a');

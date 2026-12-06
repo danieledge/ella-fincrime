@@ -1,5 +1,7 @@
 const ROWS: [string, string][] = [
   ['g then a / h / i / e / s / d', 'Go to alerts, ask (home), investigations, explore, sources, governance'],
+  ['g then m / k', 'Go to mapping review, knowledge review'],
+  ['j / k, a, e, x', 'Mapping and knowledge review: next or previous row, accept, edit, reject the selected one'],
   ['/', 'Focus the filter or the question box'],
   ['j / k, Enter', 'Next or previous row in a list, open the row'],
   ['r', 'Reveal the assistant view (triage, after your own view is recorded)'],

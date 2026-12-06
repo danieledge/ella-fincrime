@@ -14,6 +14,7 @@ import {
 } from '@ella/ui';
 import { useEvidence } from '@ella/view-registry';
 import { useApi } from '../api';
+import { FreeTextNotice } from '../components/FreeTextNotice';
 import { RecommendationPanel } from '../components/RecommendationPanel';
 import { TriageViews, type EvidenceTab } from '../components/TriageViews';
 import { useKeys } from '../lib/keys';
@@ -195,6 +196,7 @@ export function Triage() {
         </Notice>
       ) : null}
       {run.isError ? <Notice role="alert">The assistant run failed: {errText(run.error)}</Notice> : null}
+      {w?.run ? <FreeTextNotice report={w.free_text_notice} /> : null}
 
       <div className="triage-cols">
         <section aria-labelledby="col-facts" className="col col-facts">

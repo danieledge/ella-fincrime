@@ -1,4 +1,4 @@
-import type { Candidate, ConceptPin, HandleEvidence, InterruptKind, QuerySummary, StreamEvent } from './types';
+import type { Candidate, ConceptPin, FreeTextNotice, HandleEvidence, InterruptKind, QuerySummary, StreamEvent } from './types';
 
 export interface StepState {
   step: string;
@@ -33,6 +33,8 @@ export interface AskState {
   evidence: HandleEvidence[];
   /** Defined terms the answer used, with the version that was applied. */
   concepts: ConceptPin[];
+  /** What the free-text policy left out or redacted for this answer. */
+  freeText: FreeTextNotice | null;
   error: string | null;
   lastSeq: number;
   /** Events dropped because seq was not newer than the last one applied (a replayed frame). */
@@ -57,6 +59,7 @@ export const initialAskState: AskState = {
   queries: [],
   evidence: [],
   concepts: [],
+  freeText: null,
   error: null,
   lastSeq: -1,
   duplicates: 0,
@@ -136,6 +139,7 @@ export function reduceEvent(state: AskState, ev: StreamEvent): AskState {
         queries: ev.queries,
         evidence: ev.evidence,
         concepts: ev.concepts,
+        freeText: ev.free_text_notice ?? null,
       };
     case 'error':
       return { ...base, status: 'error', error: ev.message };

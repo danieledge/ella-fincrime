@@ -8,6 +8,18 @@ export const token = () => {
   return t;
 };
 
+export const approverToken = () => {
+  const t = process.env.ELLA_E2E_APPROVER_TOKEN;
+  if (!t) throw new Error('ELLA_E2E_APPROVER_TOKEN is not set; global-setup did not run');
+  return t;
+};
+
+export const reviewerToken = () => {
+  const t = process.env.ELLA_E2E_REVIEWER_TOKEN;
+  if (!t) throw new Error('ELLA_E2E_REVIEWER_TOKEN is not set; global-setup did not run');
+  return t;
+};
+
 /** Puts a token in the tab's session storage before the app loads, the way the sign-in box does. */
 export async function signedIn(page: Page, tok = token()) {
   await page.addInitScript((t) => sessionStorage.setItem('ella.token', t), tok);

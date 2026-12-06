@@ -2,6 +2,8 @@ export interface StatusStripProps {
   asOf: string;
   modelTier: string;
   masking: string;
+  /** What the free-text policy does now: withheld from the model, or redacted by an approved redactor. */
+  freeText?: string;
   connectors: { healthy: number; total: number } | null;
   mode: 'mock' | 'real';
   /** Sources whose account can write. Each stays on screen for as long as it is true. */
@@ -19,6 +21,7 @@ export function StatusStrip(p: StatusStripProps) {
       <span>Data as of {p.asOf}</span>
       <span>Model: {p.modelTier}</span>
       <span>Masking: {p.masking}</span>
+      {p.freeText ? <span data-testid="free-text-strip">Free text: {p.freeText}</span> : null}
       <span>
         Connectors:{' '}
         {p.connectors ? (

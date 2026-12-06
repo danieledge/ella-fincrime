@@ -40,3 +40,9 @@ test('signing in with the token box unlocks the screens', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('link', { name: /^ALT-/ }).first()).toBeVisible();
 });
+
+test('the status strip says free text is withheld when no redactor is qualified', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await expect(page.getByTestId('free-text-strip')).toContainText(/withheld/i);
+});

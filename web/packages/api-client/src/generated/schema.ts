@@ -1599,6 +1599,7 @@ export interface components {
             events: {
                 [key: string]: unknown;
             }[];
+            free_text_notice?: components["schemas"]["FreeTextNotice"] | null;
             /**
              * Handles
              * @default []
@@ -2029,6 +2030,8 @@ export interface components {
              * @default []
              */
             followups: string[];
+            /** @default null */
+            free_text_notice: components["schemas"]["FreeTextNotice"] | null;
             /**
              * Handles
              * @default []
@@ -2202,6 +2205,88 @@ export interface components {
             reviewed_evidence_ids?: string[];
             /** Run Id */
             run_id: string;
+        };
+        /** FreeTextGateView */
+        FreeTextGateView: {
+            /** Components */
+            components?: {
+                [key: string]: unknown;
+            }[] | null;
+            /** Gate */
+            gate?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Instruction Text
+             * @enum {string}
+             */
+            instruction_text: "scrub" | "gate";
+            /** Measured */
+            measured?: {
+                [key: string]: unknown;
+            } | null;
+            /** Pipeline */
+            pipeline?: string | null;
+            /** Qualified */
+            qualified: boolean;
+            /** Reason */
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * FreeTextNotice
+         * @description What the free-text policy did in one run. Codes, field names and counts, never the text.
+         */
+        FreeTextNotice: {
+            /** Gate Reason */
+            gate_reason: string;
+            /**
+             * Instruction Text
+             * @enum {string}
+             */
+            instruction_text: "scrub" | "gate";
+            /** Notices */
+            notices: components["schemas"]["FreeTextNoticeItem"][];
+            /**
+             * Pipeline
+             * @default null
+             */
+            pipeline: string | null;
+            /** Qualified */
+            qualified: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "redacted" | "withheld" | "redactor_failed";
+        } & {
+            [key: string]: unknown;
+        };
+        /** FreeTextNoticeItem */
+        FreeTextNoticeItem: {
+            /** Chars */
+            chars: number;
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "free_text_withheld" | "free_text_redacted" | "free_text_redactor_failed";
+            /** Occurrences */
+            occurrences: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Replaced
+             * @default null
+             */
+            replaced: {
+                [key: string]: number;
+            } | null;
+            /** Source */
+            source: string;
+        } & {
+            [key: string]: unknown;
         };
         /** GovChart */
         GovChart: {
@@ -2958,6 +3043,11 @@ export interface components {
              */
             rows_per_object: number;
             /**
+             * Scan Guard Rows
+             * @default 100000
+             */
+            scan_guard_rows: number;
+            /**
              * Strata
              * @default 2
              */
@@ -3030,6 +3120,7 @@ export interface components {
             attention: string[];
             /** Connectors */
             connectors: components["schemas"]["SourceStatus"][];
+            free_text?: components["schemas"]["FreeTextGateView"] | null;
             masking: components["schemas"]["MaskingInfo"];
             model: components["schemas"]["ModelInfo"];
             /**
@@ -3133,6 +3224,7 @@ export interface components {
             /** Explain */
             explain: string[];
             feedback: components["schemas"]["OutcomeFeedback"] | null;
+            free_text_notice?: components["schemas"]["FreeTextNotice"] | null;
             /** Indicator Hits */
             indicator_hits: {
                 [key: string]: unknown;

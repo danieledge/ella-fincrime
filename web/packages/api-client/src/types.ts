@@ -1,6 +1,33 @@
 import type { StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
 import type { components } from './generated/schema';
+import type {
+  ActivationResult,
+  ApprovalResult,
+  BulkAcceptResult,
+  CoverageReport,
+  Decision,
+  DecisionInput,
+  DiscoveryRun,
+  DiscoveryStartInput,
+  KnowledgeBatch,
+  KnowledgeConflict,
+  KnowledgeCoverage,
+  KnowledgeDiff,
+  KnowledgeItem,
+  KnowledgeQueue,
+  KnowledgeRun,
+  KnowledgeRunLine,
+  KnowledgeStartInput,
+  KnowledgeState,
+  KnowledgeType,
+  MappingDiff,
+  MappingVersion,
+  Proposal,
+  QaRecord,
+  QaReviewInput,
+  ReportKind,
+} from './sources';
 
 /**
  * Types that come from the API are the generated ones (src/generated/schema.ts, built from the
@@ -71,6 +98,9 @@ export interface ReplayResult {
   run_id: string;
   match: boolean;
   output_sha256?: string;
+  /** Set when a mismatch is because the free-text pipeline or its qualification changed since the run. */
+  code?: 'free_text_policy_changed';
+  why?: string;
 }
 
 export type Polarity = 'supports_suspicion' | 'mitigates' | 'neutral';
@@ -184,6 +214,48 @@ export interface ApiClient {
   concept(id: string): Promise<ConceptDraft & { version: number; status: string }>;
   /** Dataset field names, for the definition form. */
   fieldsByEntity(): Promise<Record<string, string[]>>;
+
+  // ---- source discovery (docs/adr/0060 to 0064) -------------------------------------------------
+  discoveryRuns(connectorId?: string): Promise<DiscoveryRun[]>;
+  /** Administrator. Reads the source through its read-only connector. */
+  discoveryStart(input: DiscoveryStartInput): Promise<DiscoveryRun>;
+  discoveryRun(runId: string): Promise<DiscoveryRun>;
+  discoveryProposals(runId: string): Promise<Proposal[]>;
+  discoveryDecide(runId: string, input: DecisionInput): Promise<Decision>;
+  discoveryBulkAccept(runId: string, minConfidence: number, qaSize?: number): Promise<BulkAcceptResult>;
+  discoveryConfirmQa(runId: string): Promise<QaRecord>;
+  discoveryDiff(runId: string): Promise<MappingDiff>;
+  /** Approver role, and not the person who started the run or decided on it. */
+  discoveryApprove(runId: string, note: string): Promise<ApprovalResult>;
+  discoveryCoverage(runId: string): Promise<CoverageReport>;
+  /** The CSV text of a report. The caller turns it into a download. */
+  discoveryReport(runId: string, kind: ReportKind): Promise<string>;
+  discoveryVersions(connectorId: string): Promise<MappingVersion[]>;
+  /** Administrator. */
+  discoveryActivate(connectorId: string, version: string): Promise<ActivationResult>;
+  discoveryDeactivate(connectorId: string): Promise<{ connector_id: string; state: string }>;
+
+  // ---- knowledge bootstrap (docs/adr/0050 to 0053) ----------------------------------------------
+  knowledgeRuns(): Promise<KnowledgeRunLine[]>;
+  knowledgeStart(input: KnowledgeStartInput): Promise<KnowledgeRun>;
+  knowledgeRun(runId: string): Promise<KnowledgeRun>;
+  knowledgeQueue(
+    runId: string,
+    filter?: { type?: KnowledgeType; tier?: 'A' | 'B' | 'C'; state?: KnowledgeState | 'all'; conflictsOnly?: boolean },
+  ): Promise<KnowledgeQueue>;
+  knowledgeItem(itemId: string): Promise<KnowledgeItem>;
+  knowledgeAccept(itemId: string, edits?: Record<string, unknown>): Promise<KnowledgeItem>;
+  knowledgeReject(itemId: string, reason: string): Promise<KnowledgeItem>;
+  knowledgeBatches(runId: string): Promise<KnowledgeBatch[]>;
+  /** Freezes the batch and draws the QA sample. Asking again returns the same sample. */
+  knowledgeSample(batchId: string): Promise<KnowledgeBatch>;
+  knowledgeQa(batchId: string, reviews: QaReviewInput[]): Promise<KnowledgeBatch>;
+  knowledgeAcceptBatch(batchId: string): Promise<KnowledgeBatch>;
+  knowledgeConflicts(runId: string): Promise<KnowledgeConflict[]>;
+  /** Approver or administrator. */
+  knowledgeResolve(conflictId: string, decision: 'code' | 'document' | 'other', note: string): Promise<KnowledgeConflict>;
+  knowledgeCoverage(runId: string): Promise<KnowledgeCoverage>;
+  knowledgeDiff(runId: string): Promise<KnowledgeDiff>;
 }
 
 export class ApiError extends Error {

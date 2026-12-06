@@ -9,6 +9,7 @@ import { config } from '../config';
 import { useKeys } from '../lib/keys';
 import { useEvidenceStore } from '../state/evidence';
 import { useSession } from '../state/session';
+import { stripText } from './FreeTextNotice';
 import { EvidenceDrawer } from './EvidenceDrawer';
 import { ShortcutHelp } from './ShortcutHelp';
 import { SignIn } from './SignIn';
@@ -63,6 +64,8 @@ export function AppShell() {
     'g d': () => void navigate({ to: '/governance' }),
     'g e': () => void navigate({ to: '/explore' }),
     'g s': () => void navigate({ to: '/sources' }),
+    'g m': () => void navigate({ to: '/sources/mapping' }),
+    'g k': () => void navigate({ to: '/sources/knowledge' }),
     '?': () => setHelp(true),
     'shift+?': () => setHelp(true),
     'ctrl+shift+l': () => toggleTheme(),
@@ -124,6 +127,7 @@ export function AppShell() {
           asOf={asOf}
           modelTier={st ? (st.model.tier === 'scripted' ? 'scripted test model' : 'hosted model') : 'not reported'}
           masking={st ? (st.masking.raw_allowed ? 'tokens by default, raw view allowed for your role' : 'on, tokens only') : 'not reported'}
+          freeText={st ? stripText(st.free_text) : 'not reported'}
           writeWarnings={writeWarnings}
           connectors={health}
           mode={config.mode}

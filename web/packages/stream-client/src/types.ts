@@ -37,6 +37,26 @@ export interface ConceptPin {
   version: number;
 }
 
+/** One field the free-text policy dealt with. Codes and field names only; never the text. */
+export type FreeTextNoticeItem = {
+  code: 'free_text_withheld' | 'free_text_redacted' | 'free_text_redactor_failed';
+  source: string;
+  chars: number;
+  occurrences: number;
+  reason: string;
+  replaced: { [kind: string]: number } | null;
+};
+
+/** What the free-text policy did in one run (docs/adr/0040, 0080). */
+export type FreeTextNotice = {
+  state: 'none' | 'redacted' | 'withheld' | 'redactor_failed';
+  qualified: boolean;
+  gate_reason: string;
+  instruction_text: 'scrub' | 'gate';
+  pipeline: string | null;
+  notices: FreeTextNoticeItem[];
+};
+
 export type InterruptKind = 'choose_concept' | 'confirm_concept' | 'define_concept';
 
 export type StreamEvent =
@@ -73,6 +93,7 @@ export type StreamEvent =
       queries: QuerySummary[];
       evidence: HandleEvidence[];
       concepts: ConceptPin[];
+      free_text_notice: FreeTextNotice | null;
     })
   | (Base & { event: 'error'; message: string });
 

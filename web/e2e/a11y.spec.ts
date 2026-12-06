@@ -51,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'List' }).click();
       await scan(page, 'graph-list');
       await page.goto('/sources');
-      await expect(page.getByRole('table', { name: 'Field mapping' })).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Connected sources' })).toBeVisible();
       await scan(page, 'sources');
     });
   });

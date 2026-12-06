@@ -48,8 +48,9 @@ def test_no_package_imports_a_sibling_it_does_not_declare() -> None:
         "ella_domain": set(),
         "ella_audit": {"ella_domain"},
         "ella_connector_sdk": {"ella_domain"},
-        "ella_tools": {"ella_domain", "ella_connector_sdk"},
-        "ella_llm": {"ella_domain"},
+        "ella_tools": {"ella_domain", "ella_connector_sdk", "ella_vault"},
+        "ella_llm": {"ella_domain", "ella_connector_sdk", "ella_vault"},
+        "ella_vault": {"ella_domain", "ella_connector_sdk"},
         "ella_concepts": {"ella_domain", "ella_connector_sdk"},
         "ella_orchestration": {
             "ella_domain",
@@ -57,6 +58,7 @@ def test_no_package_imports_a_sibling_it_does_not_declare() -> None:
             "ella_llm",
             "ella_concepts",
             "ella_connector_sdk",
+            "ella_vault",
         },
     }
     for pkg, allowed in deps.items():

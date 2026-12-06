@@ -1,6 +1,6 @@
 # 0103. Mock API by default, real API through a dev proxy, token in sessionStorage
 
-Status: accepted, 2026-12-06
+Status: accepted, 2026-12-06. Superseded in part by 0105 (the guessed shapes were replaced by the real ones).
 
 ## Context
 

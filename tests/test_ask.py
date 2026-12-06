@@ -173,8 +173,11 @@ def test_customers_with_recent_transactions_to_a_merchant(tmp_path: Path) -> Non
     assert got == [e[0] for e in expect] and len(got) >= 2
     assert out["pins"] == {"recent": ["shared", 1]}
     sql = out["queries"][0]["sql"]
-    assert best[0] in sql and "BETWEEN '2026-05-31' AND '2026-06-30'" in sql
-    assert token not in out["queries"][0]["sql"]
+    assert best[0] not in sql and token in sql  # the reply carries the masked query
+    assert "BETWEEN '2026-05-31' AND '2026-06-30'" in sql
+    # the raw query is for an investigator who asks for it
+    stored = c.get(f"/ask/{out['run_id']}?view=raw").json()["output"]["queries"][0]["sql"]
+    assert best[0] in stored and token not in stored
 
 
 def test_where_did_the_money_go_and_does_it_reach_high_risk_countries(tmp_path: Path) -> None:
@@ -358,7 +361,7 @@ def test_a_personal_concept_gives_an_assumption_that_cannot_be_exported_or_triag
     # an approved answer exports fine and the export is audited
     ok = ask(c, "show me 5 wholesale customers")
     e2 = c.get(f"/handles/{ok['handles'][0]['handle']}/export?format=csv")
-    assert e2.status_code == 200 and "customer_id" in e2.text.splitlines()[0].split(",")
+    assert e2.status_code == 200 and '"customer_id"' in e2.text.splitlines()[0].split(",")
     assert c.post(f"/triage/ALT-0001?from_handle={ok['handles'][0]['handle']}").status_code == 200
 
 

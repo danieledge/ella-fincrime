@@ -13,7 +13,7 @@ Re-run it after any dependency change and update this table.
 | fastapi | 0.165.2 | MIT | api | |
 | uvicorn | 0.55.0 | BSD-3-Clause | api | |
 | pytest | 9.2.0 | MIT | dev | |
-| httpx | 0.29.0 | BSD-3-Clause | connector SDK, search-index, rest-json; dev | HTTP transport for all network connectors; FastAPI test client |
+| httpx | 0.29.0 | BSD-3-Clause | connector SDK, search-index, rest-json, llm; dev | HTTP transport for all network connectors; FastAPI test client |
 | ruff | 0.17.6 | MIT | dev | |
 | mypy | 2.4.1 | MIT | dev | |
 | python-tds | 1.17.1 | MIT | sql-server | Default driver. Pure Python, no system library |
@@ -22,9 +22,9 @@ Re-run it after any dependency change and update this table.
 | PyYAML | 6.0.4 | MIT | rest-json, mcp-bridge, concepts | Config files |
 | jmespath | 1.1.0 | MIT | rest-json | Field extraction |
 | mcp | 1.30.0 | MIT | mcp-bridge | Official MCP Python SDK; pulls pydantic-settings, sse-starlette, httpx-sse, python-multipart (all permissive) |
-| jsonschema | 4.26.0 | MIT | mcp-bridge, orchestration | Argument validation against the approved schema; view specs against schemas/view-spec/ (draft 2020-12, with `referencing`, MIT, pulled by jsonschema) |
+| jsonschema | 4.26.0 | MIT | mcp-bridge, orchestration, llm | Argument validation against the approved schema; view specs against schemas/view-spec/ (draft 2020-12, with `referencing`, MIT, pulled by jsonschema) |
 | PyJWT | 2.15.1 | MIT | api | JWT validation. Used with the `crypto` extra |
-| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | api (via PyJWT), mcp, sql-server | |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | api (via PyJWT), mcp, sql-server, vault | AES-256-GCM envelope encryption in ella-vault (docs/adr/0033) |
 | types-PyYAML, types-jmespath, types-jsonschema | stubs | Apache-2.0 | dev | Type stubs for mypy |
 | hatchling | 1.33.0 | MIT | build backend | Not installed in the environment; used at build time |
 
@@ -77,6 +77,7 @@ Build and test only:
 | jest-axe | MIT | Accessibility checks in jsdom |
 | @playwright/test | Apache-2.0 | Browser tests and screenshots |
 | @axe-core/playwright, axe-core | MPL-2.0 | Accessibility checks in a real browser, unmodified, never shipped |
+| openapi-typescript 7.13.0 | MIT | Generates `web/packages/api-client/src/generated/schema.ts` from the API's OpenAPI document (`scripts/gen_api_client.sh`). Its peer range names typescript ^5, so `web/.npmrc` sets `legacy-peer-deps` |
 | eslint, typescript-eslint, eslint-plugin-jsx-a11y, eslint-plugin-react-hooks, @eslint/js, globals | MIT | Linting |
 
 Not used on purpose: Highcharts, AG Grid Enterprise, tldraw, elkjs, BlockNote XL packages.

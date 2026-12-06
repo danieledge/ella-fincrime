@@ -1,42 +1,32 @@
 import type { HandleRows } from '@ella/view-registry';
+import type { components } from './generated/schema';
 
-type Raw = Record<string, unknown>;
+type Page = components['schemas']['HandleRowsPage'];
 
 /**
- * Accept the shapes a rows endpoint plausibly returns and turn them into HandleRows.
- * Rows may be objects or arrays aligned with `columns`. Columns may be names or {field|name, type}.
+ * GET /handles/{id}/rows returns `{handle, view, offset, limit, row_count, columns, rows}` where
+ * columns are `{name, role, type, surrogate}` and rows are objects keyed by column name.
+ * `row_count` is the size of the whole result, not of this page.
  */
-export function parseRows(handle: string, raw: unknown): HandleRows {
+export function parsePage(raw: unknown): Page {
   if (typeof raw !== 'object' || raw === null) throw new Error('rows response is not an object');
-  const o = raw as Raw;
-  const rowsIn = Array.isArray(o.rows) ? (o.rows as unknown[]) : Array.isArray(raw) ? (raw as unknown[]) : null;
-  if (!rowsIn) throw new Error('rows response has no rows array');
-  let columns: { field: string; type?: string }[] = [];
-  if (Array.isArray(o.columns)) {
-    columns = (o.columns as unknown[]).map((c) => {
-      if (typeof c === 'string') return { field: c };
-      const r = c as Raw;
-      return { field: String(r.field ?? r.name ?? ''), type: typeof r.type === 'string' ? r.type : undefined };
-    });
+  const o = raw as Partial<Page>;
+  if (!Array.isArray(o.rows) || !Array.isArray(o.columns) || typeof o.row_count !== 'number') {
+    throw new Error('rows response does not have the documented shape');
   }
-  const rows = rowsIn.map((r) => {
-    if (Array.isArray(r)) {
-      const out: Raw = {};
-      r.forEach((v, i) => {
-        const f = columns[i]?.field ?? `col_${i}`;
-        out[f] = v;
-      });
-      return out;
-    }
-    return r as Raw;
-  });
-  if (columns.length === 0 && rows[0]) columns = Object.keys(rows[0]).map((field) => ({ field }));
-  const count = o.rowCount ?? o.row_count ?? o.total;
+  return o as Page;
+}
+
+/** Joins pages (in order) into one HandleRows. */
+export function toHandleRows(handle: string, pages: Page[]): HandleRows {
+  const first = pages[0];
+  if (!first) throw new Error('rows response has no pages');
+  const rows = pages.flatMap((p) => p.rows);
   return {
     handle,
-    columns,
+    columns: first.columns.map((c) => ({ field: c.name, type: c.type, role: c.role })),
     rows,
-    rowCount: typeof count === 'number' ? count : rows.length,
-    truncated: Boolean(o.truncated),
+    rowCount: first.row_count,
+    truncated: rows.length < first.row_count,
   };
 }

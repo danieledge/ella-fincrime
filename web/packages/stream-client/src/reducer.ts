@@ -1,4 +1,4 @@
-import type { Candidate, StreamEvent } from './types';
+import type { Candidate, ConceptPin, HandleEvidence, InterruptKind, QuerySummary, StreamEvent } from './types';
 
 export interface StepState {
   step: string;
@@ -15,12 +15,24 @@ export interface AskState {
   /** Specs as received. The app validates each one before rendering. */
   specs: unknown[];
   ambiguity: { term: string; candidates: Candidate[]; allowAssumption: boolean } | null;
-  interrupt: { id: string; kind: string; prompt: string; options: unknown[]; preview: unknown } | null;
-  answer: unknown;
-  handles: unknown;
-  assumptions: unknown;
+  interrupt: {
+    id: string;
+    kind: InterruptKind;
+    term: string;
+    prompt: string;
+    options: Record<string, unknown>[];
+    allowAssumption: boolean;
+    preview: Record<string, unknown> | null;
+  } | null;
+  answer: Record<string, unknown> | null;
+  handles: string[];
+  assumptions: string[];
   followups: string[];
-  queries: { handle?: string; language?: string; text: string }[];
+  queries: QuerySummary[];
+  /** Which evidence item stands behind each result handle, so a "(h_...)" citation can open it. */
+  evidence: HandleEvidence[];
+  /** Defined terms the answer used, with the version that was applied. */
+  concepts: ConceptPin[];
   error: string | null;
   lastSeq: number;
   /** Events dropped because seq was not newer than the last one applied (a replayed frame). */
@@ -38,11 +50,13 @@ export const initialAskState: AskState = {
   specs: [],
   ambiguity: null,
   interrupt: null,
-  answer: undefined,
-  handles: undefined,
-  assumptions: undefined,
+  answer: null,
+  handles: [],
+  assumptions: [],
   followups: [],
   queries: [],
+  evidence: [],
+  concepts: [],
   error: null,
   lastSeq: -1,
   duplicates: 0,
@@ -101,8 +115,10 @@ export function reduceEvent(state: AskState, ev: StreamEvent): AskState {
         interrupt: {
           id: ev.interrupt_id,
           kind: ev.kind,
+          term: ev.term,
           prompt: ev.prompt,
-          options: ev.options ?? [],
+          options: ev.options,
+          allowAssumption: ev.allow_assumption,
           preview: ev.preview,
         },
       };
@@ -116,8 +132,10 @@ export function reduceEvent(state: AskState, ev: StreamEvent): AskState {
         answer: ev.answer,
         handles: ev.handles,
         assumptions: ev.assumptions,
-        followups: ev.followups ?? base.followups,
-        queries: ev.queries ?? base.queries,
+        followups: ev.followups,
+        queries: ev.queries,
+        evidence: ev.evidence,
+        concepts: ev.concepts,
       };
     case 'error':
       return { ...base, status: 'error', error: ev.message };

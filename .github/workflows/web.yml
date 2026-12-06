@@ -1,0 +1,46 @@
+name: web
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Node 22 or later
+        # The runner image ships Node. No setup action is pinned here, so check the version instead.
+        run: |
+          node --version
+          major=$(node --version | sed 's/^v//; s/\..*//')
+          if [ "$major" -lt 22 ]; then echo "Node 22 or later is required"; exit 1; fi
+      - name: Install Python packages from the lockfile
+        run: uv sync --frozen
+      - name: Install web packages
+        run: npm ci
+        working-directory: web
+      - name: Lint
+        run: npm run lint
+        working-directory: web
+      - name: Types
+        run: npm run typecheck
+        working-directory: web
+      - name: Unit tests
+        run: npm test
+        working-directory: web
+      - name: npm licence allow-list
+        run: npm run licences
+        working-directory: web
+      - name: Generated API client is current
+        run: scripts/gen_api_client.sh --check
+      - name: Browser
+        run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: End-to-end tests
+        run: npm run e2e
+        working-directory: web
+      - name: End-to-end tests against the real API
+        run: npm run e2e:real
+        working-directory: web

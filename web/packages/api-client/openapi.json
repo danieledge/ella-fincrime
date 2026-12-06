@@ -1,0 +1,3750 @@
+{
+  "components": {
+    "schemas": {
+      "AckBody": {
+        "additionalProperties": false,
+        "properties": {
+          "privileges": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Privileges",
+            "type": "array"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "ttl_days": {
+            "anyOf": [
+              {
+                "maximum": 365.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Days"
+          }
+        },
+        "required": [
+          "reason",
+          "privileges"
+        ],
+        "title": "AckBody",
+        "type": "object"
+      },
+      "AlertFacts": {
+        "additionalProperties": true,
+        "properties": {
+          "account": {
+            "title": "Account",
+            "type": "string"
+          },
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "created_date": {
+            "title": "Created Date",
+            "type": "string"
+          },
+          "customer": {
+            "title": "Customer",
+            "type": "string"
+          },
+          "rule_text": {
+            "title": "Rule Text",
+            "type": "string"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "scenario",
+          "rule_text",
+          "status",
+          "score",
+          "created_date",
+          "window_start",
+          "window_end",
+          "customer",
+          "account"
+        ],
+        "title": "AlertFacts",
+        "type": "object"
+      },
+      "AlertRow": {
+        "additionalProperties": true,
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "string"
+          },
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "created_date": {
+            "title": "Created Date",
+            "type": "string"
+          },
+          "customer_id": {
+            "title": "Customer Id",
+            "type": "string"
+          },
+          "scenario": {
+            "title": "Scenario",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "window_end": {
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "scenario",
+          "customer_id",
+          "account_id",
+          "created_date",
+          "window_start",
+          "window_end",
+          "score",
+          "status"
+        ],
+        "title": "AlertRow",
+        "type": "object"
+      },
+      "AskBody": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_assumptions": {
+            "default": false,
+            "title": "Allow Assumptions",
+            "type": "boolean"
+          },
+          "previous_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Run Id"
+          },
+          "question": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "title": "Stream",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskBody",
+        "type": "object"
+      },
+      "AskResult": {
+        "additionalProperties": true,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "assumption": {
+            "default": false,
+            "title": "Assumption",
+            "type": "boolean"
+          },
+          "events": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "handles": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Handles",
+            "type": "array"
+          },
+          "interrupt": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interrupt"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "pins": {
+            "additionalProperties": true,
+            "default": {},
+            "title": "Pins",
+            "type": "object"
+          },
+          "queries": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Queries",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "waiting",
+              "refused"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "views": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "status"
+        ],
+        "title": "AskResult",
+        "type": "object"
+      },
+      "Assessment": {
+        "additionalProperties": true,
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "view": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION",
+              "NOT_SURE"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "view",
+          "reason",
+          "recorded_at"
+        ],
+        "title": "Assessment",
+        "type": "object"
+      },
+      "AssessmentBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Reason",
+            "type": "string"
+          },
+          "run_id": {
+            "maxLength": 64,
+            "title": "Run Id",
+            "type": "string"
+          },
+          "view": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION",
+              "NOT_SURE"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "view"
+        ],
+        "title": "AssessmentBody",
+        "type": "object"
+      },
+      "Candidate": {
+        "description": "One meaning of an ambiguous term. `id` is what to send back as the choice.",
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Count"
+          },
+          "definition_text": {
+            "title": "Definition Text",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "personal",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "concept_id",
+          "version",
+          "scope",
+          "status",
+          "label",
+          "definition_text",
+          "basis"
+        ],
+        "title": "Candidate",
+        "type": "object"
+      },
+      "ConceptBody": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "scope": {
+            "default": "personal",
+            "pattern": "^(personal|shared)$",
+            "title": "Scope",
+            "type": "string"
+          },
+          "yaml": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yaml"
+          }
+        },
+        "title": "ConceptBody",
+        "type": "object"
+      },
+      "ConceptPin": {
+        "description": "A defined term the answer relied on, at the version that was used.",
+        "properties": {
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "concept_id",
+          "scope",
+          "version"
+        ],
+        "title": "ConceptPin",
+        "type": "object"
+      },
+      "ConnectorView": {
+        "additionalProperties": true,
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "banner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "privileges": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privileges"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "acknowledged",
+              "blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "write_access": {
+            "title": "Write Access",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "write_access",
+          "verified"
+        ],
+        "title": "ConnectorView",
+        "type": "object"
+      },
+      "EvAmbiguity": {
+        "additionalProperties": true,
+        "properties": {
+          "allow_assumption": {
+            "title": "Allow Assumption",
+            "type": "boolean"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/Candidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "event": {
+            "const": "ambiguity",
+            "title": "Event",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "term",
+          "candidates",
+          "allow_assumption"
+        ],
+        "title": "EvAmbiguity",
+        "type": "object"
+      },
+      "EvError": {
+        "additionalProperties": true,
+        "properties": {
+          "event": {
+            "const": "error",
+            "title": "Event",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "message"
+        ],
+        "title": "EvError",
+        "type": "object"
+      },
+      "EvInterrupt": {
+        "additionalProperties": true,
+        "properties": {
+          "allow_assumption": {
+            "default": false,
+            "title": "Allow Assumption",
+            "type": "boolean"
+          },
+          "event": {
+            "const": "interrupt",
+            "title": "Event",
+            "type": "string"
+          },
+          "interrupt_id": {
+            "title": "Interrupt Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "choose_concept",
+              "confirm_concept",
+              "define_concept"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "preview": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preview"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "term": {
+            "default": "",
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "interrupt_id",
+          "kind",
+          "prompt"
+        ],
+        "title": "EvInterrupt",
+        "type": "object"
+      },
+      "EvRunFinished": {
+        "additionalProperties": true,
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Answer"
+          },
+          "assumption": {
+            "default": false,
+            "title": "Assumption",
+            "type": "boolean"
+          },
+          "assumptions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "concepts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConceptPin"
+            },
+            "title": "Concepts",
+            "type": "array"
+          },
+          "event": {
+            "const": "run_finished",
+            "title": "Event",
+            "type": "string"
+          },
+          "evidence": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HandleEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "followups": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Followups",
+            "type": "array"
+          },
+          "handles": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Handles",
+            "type": "array"
+          },
+          "queries": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/QuerySummary"
+            },
+            "title": "Queries",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "waiting",
+              "refused"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "status"
+        ],
+        "title": "EvRunFinished",
+        "type": "object"
+      },
+      "EvRunStarted": {
+        "additionalProperties": true,
+        "properties": {
+          "event": {
+            "const": "run_started",
+            "title": "Event",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "kind",
+          "question"
+        ],
+        "title": "EvRunStarted",
+        "type": "object"
+      },
+      "EvStepFinished": {
+        "additionalProperties": true,
+        "properties": {
+          "event": {
+            "const": "step_finished",
+            "title": "Event",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "step",
+          "ok"
+        ],
+        "title": "EvStepFinished",
+        "type": "object"
+      },
+      "EvStepStarted": {
+        "additionalProperties": true,
+        "properties": {
+          "event": {
+            "const": "step_started",
+            "title": "Event",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "step"
+        ],
+        "title": "EvStepStarted",
+        "type": "object"
+      },
+      "EvTextDelta": {
+        "additionalProperties": true,
+        "properties": {
+          "event": {
+            "const": "text_delta",
+            "title": "Event",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "text"
+        ],
+        "title": "EvTextDelta",
+        "type": "object"
+      },
+      "EvViewSpec": {
+        "additionalProperties": true,
+        "properties": {
+          "event": {
+            "const": "view_spec",
+            "title": "Event",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "title": "Spec",
+            "type": "object"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "event",
+          "spec"
+        ],
+        "title": "EvViewSpec",
+        "type": "object"
+      },
+      "EvidenceEntry": {
+        "additionalProperties": true,
+        "properties": {
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "tool",
+          "row_count",
+          "content_hash"
+        ],
+        "title": "EvidenceEntry",
+        "type": "object"
+      },
+      "EvidenceSnapshot": {
+        "additionalProperties": true,
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "connector": {
+            "title": "Connector",
+            "type": "string"
+          },
+          "content_hash": {
+            "title": "Content Hash",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "intact": {
+            "title": "Intact",
+            "type": "boolean"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "view": {
+            "const": "masked",
+            "default": "masked",
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "run_id",
+          "tool",
+          "connector",
+          "content_hash",
+          "intact",
+          "row_count",
+          "truncated",
+          "offset",
+          "limit",
+          "columns",
+          "rows"
+        ],
+        "title": "EvidenceSnapshot",
+        "type": "object"
+      },
+      "FeedbackBody": {
+        "additionalProperties": false,
+        "properties": {
+          "differs_because": {
+            "anyOf": [
+              {
+                "enum": [
+                  "missing_data",
+                  "wrong_reasoning",
+                  "policy_difference",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs Because"
+          },
+          "final_disposition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CLOSE_FALSE_POSITIVE",
+                  "REQUEST_INFORMATION",
+                  "INSUFFICIENT_EVIDENCE",
+                  "ESCALATE",
+                  "SAR_CONSIDERATION"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Disposition"
+          },
+          "independent_review": {
+            "default": false,
+            "title": "Independent Review",
+            "type": "boolean"
+          },
+          "reviewed_evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Reviewed Evidence Ids",
+            "type": "array"
+          },
+          "run_id": {
+            "maxLength": 64,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "FeedbackBody",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HandleColumn": {
+        "additionalProperties": true,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "surrogate": {
+            "title": "Surrogate",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "role",
+          "type",
+          "surrogate"
+        ],
+        "title": "HandleColumn",
+        "type": "object"
+      },
+      "HandleEvidence": {
+        "description": "The evidence behind one result handle, so a `(h_...)` citation in the text can open it.",
+        "properties": {
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "handle",
+          "evidence_id",
+          "row_count"
+        ],
+        "title": "HandleEvidence",
+        "type": "object"
+      },
+      "HandleMetaView": {
+        "additionalProperties": true,
+        "properties": {
+          "assumption": {
+            "title": "Assumption",
+            "type": "boolean"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "schema": {
+            "items": {
+              "$ref": "#/components/schemas/HandleColumn"
+            },
+            "title": "Schema",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          },
+          "view": {
+            "default": "masked",
+            "enum": [
+              "masked",
+              "raw"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "run_id",
+          "created_at",
+          "expires_at",
+          "evidence_id",
+          "row_count",
+          "assumption",
+          "schema",
+          "summary",
+          "provenance"
+        ],
+        "title": "HandleMetaView",
+        "type": "object"
+      },
+      "HandleRowsPage": {
+        "additionalProperties": true,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/HandleColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "row_count": {
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "view": {
+            "enum": [
+              "masked",
+              "raw"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "handle",
+          "view",
+          "offset",
+          "limit",
+          "row_count",
+          "columns",
+          "rows"
+        ],
+        "title": "HandleRowsPage",
+        "type": "object"
+      },
+      "MappingReview": {
+        "additionalProperties": true,
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "read_only": {
+            "const": true,
+            "title": "Read Only",
+            "type": "boolean"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/MappingRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "scanned_datasets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scanned Datasets",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "read_only",
+          "basis",
+          "scanned_datasets",
+          "rows",
+          "counts"
+        ],
+        "title": "MappingReview",
+        "type": "object"
+      },
+      "MappingRow": {
+        "additionalProperties": true,
+        "properties": {
+          "canonical_field": {
+            "title": "Canonical Field",
+            "type": "string"
+          },
+          "dataset": {
+            "title": "Dataset",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "source_field": {
+            "title": "Source Field",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "matched",
+              "missing_in_source",
+              "unmapped_source_field"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "token_family": {
+            "title": "Token Family",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataset",
+          "source_field",
+          "source_type",
+          "canonical_field",
+          "role",
+          "type",
+          "token_family",
+          "status"
+        ],
+        "title": "MappingRow",
+        "type": "object"
+      },
+      "MaskingInfo": {
+        "additionalProperties": true,
+        "properties": {
+          "default": {
+            "const": "masked",
+            "title": "Default",
+            "type": "string"
+          },
+          "raw_allowed": {
+            "title": "Raw Allowed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "default",
+          "raw_allowed"
+        ],
+        "title": "MaskingInfo",
+        "type": "object"
+      },
+      "ModelInfo": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "scripted",
+              "hosted"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tier"
+        ],
+        "title": "ModelInfo",
+        "type": "object"
+      },
+      "NeighboursBody": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 50,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "node": {
+            "maxLength": 40,
+            "minLength": 3,
+            "pattern": "^[A-Z]+_\\d+$",
+            "title": "Node",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node"
+        ],
+        "title": "NeighboursBody",
+        "type": "object"
+      },
+      "NeighboursResult": {
+        "additionalProperties": true,
+        "properties": {
+          "edge_count": {
+            "title": "Edge Count",
+            "type": "integer"
+          },
+          "edges": {
+            "title": "Edges",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "node_count": {
+            "title": "Node Count",
+            "type": "integer"
+          },
+          "nodes": {
+            "title": "Nodes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "node_count",
+          "edge_count",
+          "evidence_id"
+        ],
+        "title": "NeighboursResult",
+        "type": "object"
+      },
+      "NoteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "NoteBody",
+        "type": "object"
+      },
+      "NoteEntry": {
+        "additionalProperties": true,
+        "properties": {
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "recorded_at"
+        ],
+        "title": "NoteEntry",
+        "type": "object"
+      },
+      "OutcomeFeedback": {
+        "additionalProperties": true,
+        "properties": {
+          "agrees": {
+            "title": "Agrees",
+            "type": "boolean"
+          },
+          "differs_because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Differs Because"
+          },
+          "final_disposition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CLOSE_FALSE_POSITIVE",
+                  "REQUEST_INFORMATION",
+                  "INSUFFICIENT_EVIDENCE",
+                  "ESCALATE",
+                  "SAR_CONSIDERATION"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Disposition"
+          },
+          "independent_review": {
+            "default": false,
+            "title": "Independent Review",
+            "type": "boolean"
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "reviewed_evidence_ids": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Reviewed Evidence Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agrees",
+          "recorded_at"
+        ],
+        "title": "OutcomeFeedback",
+        "type": "object"
+      },
+      "QuerySummary": {
+        "properties": {
+          "handle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Handle"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "language": {
+            "const": "sql",
+            "default": "sql",
+            "title": "Language",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "QuerySummary",
+        "type": "object"
+      },
+      "RespondBody": {
+        "additionalProperties": false,
+        "properties": {
+          "choice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "default": "",
+            "title": "Choice"
+          },
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "interrupt_id": {
+            "maxLength": 40,
+            "title": "Interrupt Id",
+            "type": "string"
+          },
+          "stream": {
+            "default": false,
+            "title": "Stream",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "interrupt_id"
+        ],
+        "title": "RespondBody",
+        "type": "object"
+      },
+      "RunInfo": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "created_at",
+          "status",
+          "model_id",
+          "prompt_version"
+        ],
+        "title": "RunInfo",
+        "type": "object"
+      },
+      "SourceStatus": {
+        "additionalProperties": true,
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "banner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Banner"
+          },
+          "classification": {
+            "title": "Classification",
+            "type": "string"
+          },
+          "connector_class": {
+            "title": "Connector Class",
+            "type": "string"
+          },
+          "datasets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "privileges": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privileges"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "acknowledged",
+              "blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          },
+          "write_access": {
+            "title": "Write Access",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "write_access",
+          "verified",
+          "datasets",
+          "connector_class",
+          "classification"
+        ],
+        "title": "SourceStatus",
+        "type": "object"
+      },
+      "StatusView": {
+        "additionalProperties": true,
+        "properties": {
+          "advisory": {
+            "const": true,
+            "title": "Advisory",
+            "type": "boolean"
+          },
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "attention": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Attention",
+            "type": "array"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/SourceStatus"
+            },
+            "title": "Connectors",
+            "type": "array"
+          },
+          "masking": {
+            "$ref": "#/components/schemas/MaskingInfo"
+          },
+          "model": {
+            "$ref": "#/components/schemas/ModelInfo"
+          },
+          "read_only": {
+            "const": true,
+            "title": "Read Only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "read_only",
+          "advisory",
+          "as_of",
+          "model",
+          "masking",
+          "connectors",
+          "attention"
+        ],
+        "title": "StatusView",
+        "type": "object"
+      },
+      "StreamEvent": {
+        "discriminator": {
+          "mapping": {
+            "ambiguity": "#/components/schemas/EvAmbiguity",
+            "error": "#/components/schemas/EvError",
+            "interrupt": "#/components/schemas/EvInterrupt",
+            "run_finished": "#/components/schemas/EvRunFinished",
+            "run_started": "#/components/schemas/EvRunStarted",
+            "step_finished": "#/components/schemas/EvStepFinished",
+            "step_started": "#/components/schemas/EvStepStarted",
+            "text_delta": "#/components/schemas/EvTextDelta",
+            "view_spec": "#/components/schemas/EvViewSpec"
+          },
+          "propertyName": "event"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EvRunStarted"
+          },
+          {
+            "$ref": "#/components/schemas/EvStepStarted"
+          },
+          {
+            "$ref": "#/components/schemas/EvStepFinished"
+          },
+          {
+            "$ref": "#/components/schemas/EvTextDelta"
+          },
+          {
+            "$ref": "#/components/schemas/EvViewSpec"
+          },
+          {
+            "$ref": "#/components/schemas/EvAmbiguity"
+          },
+          {
+            "$ref": "#/components/schemas/EvInterrupt"
+          },
+          {
+            "$ref": "#/components/schemas/EvRunFinished"
+          },
+          {
+            "$ref": "#/components/schemas/EvError"
+          }
+        ]
+      },
+      "TriageWorkspace": {
+        "additionalProperties": true,
+        "properties": {
+          "alert": {
+            "$ref": "#/components/schemas/AlertFacts"
+          },
+          "assessment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Assessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claims": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "coverage": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Coverage",
+            "type": "object"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceEntry"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "explain": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Explain",
+            "type": "array"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeFeedback"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "indicator_hits": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Indicator Hits",
+            "type": "array"
+          },
+          "not_evaluated": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Evaluated",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteEntry"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation"
+          },
+          "revealed": {
+            "title": "Revealed",
+            "type": "boolean"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "alert",
+          "explain",
+          "run",
+          "evidence",
+          "claims",
+          "indicator_hits",
+          "not_evaluated",
+          "coverage",
+          "assessment",
+          "revealed",
+          "recommendation",
+          "feedback",
+          "notes"
+        ],
+        "title": "TriageWorkspace",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Read-only toward sources. See docs/adr/0021 to 0026.",
+    "title": "ELLA triage (Phase 0 slice)",
+    "version": "0.0.1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/alerts": {
+      "get": {
+        "description": "Read-only mirror of the TM feed. Minimised by default; raw needs the investigator role.",
+        "operationId": "alerts_alerts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "minimised",
+              "pattern": "^(minimised|raw)$",
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertRow"
+                  },
+                  "title": "Response Alerts Alerts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/ask": {
+      "post": {
+        "description": "Ask a question. Compiled queries and typed values in the reply are masked for everyone;\nthe raw form is `GET /ask/{run_id}?view=raw`, for investigators, and is audited.",
+        "operationId": "ask_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/{run_id}": {
+      "get": {
+        "description": "The stored run. Masked unless an investigator asks for `view=raw`, which is audited.",
+        "operationId": "get_ask_ask__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "masked",
+              "pattern": "^(masked|raw)$",
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Ask Ask  Run Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Ask",
+        "tags": [
+          "ask"
+        ]
+      }
+    },
+    "/ask/{run_id}/replay": {
+      "get": {
+        "operationId": "replay_ask_ask__run_id__replay_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Replay Ask Ask  Run Id  Replay Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay Ask"
+      }
+    },
+    "/ask/{run_id}/respond": {
+      "post": {
+        "operationId": "respond_ask__run_id__respond_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RespondBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Respond Ask  Run Id  Respond Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Respond"
+      }
+    },
+    "/concepts": {
+      "get": {
+        "operationId": "list_concepts_concepts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "masked",
+              "pattern": "^(masked|raw)$",
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Concepts Concepts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Concepts"
+      },
+      "post": {
+        "operationId": "create_concept_concepts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Concept Concepts Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Concept"
+      }
+    },
+    "/concepts/preview": {
+      "post": {
+        "operationId": "preview_concept_concepts_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Preview Concept Concepts Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Concept"
+      }
+    },
+    "/concepts/{cid}": {
+      "get": {
+        "operationId": "get_concept_concepts__cid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "shared",
+              "pattern": "^(personal|shared)$",
+              "title": "Scope",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "masked",
+              "pattern": "^(masked|raw)$",
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Concept Concepts  Cid  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Concept"
+      }
+    },
+    "/concepts/{cid}/promote": {
+      "post": {
+        "operationId": "promote_concept_concepts__cid__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Owner",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Promote Concept Concepts  Cid  Promote Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote Concept"
+      }
+    },
+    "/concepts/{cid}/retire": {
+      "post": {
+        "operationId": "retire_concept_concepts__cid__retire_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Retire Concept Concepts  Cid  Retire Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retire Concept"
+      }
+    },
+    "/concepts/{cid}/versions/{version}/approve": {
+      "post": {
+        "operationId": "approve_concept_concepts__cid__versions__version__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Concept Concepts  Cid  Versions  Version  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve Concept"
+      }
+    },
+    "/concepts/{cid}/versions/{version}/request-changes": {
+      "post": {
+        "operationId": "return_concept_concepts__cid__versions__version__request_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Return Concept Concepts  Cid  Versions  Version  Request Changes Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Return Concept"
+      }
+    },
+    "/concepts/{cid}/versions/{version}/submit": {
+      "post": {
+        "operationId": "submit_concept_concepts__cid__versions__version__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Submit Concept Concepts  Cid  Versions  Version  Submit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Concept"
+      }
+    },
+    "/connectors": {
+      "get": {
+        "description": "Connector health. The write-access warning stays here for as long as it is true.",
+        "operationId": "connectors_connectors_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectorView"
+                  },
+                  "title": "Response Connectors Connectors Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Connectors",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/connectors/{connector_id}/privilege-acknowledgement": {
+      "post": {
+        "operationId": "acknowledge_connectors__connector_id__privilege_acknowledgement_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AckBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Acknowledge Connectors  Connector Id  Privilege Acknowledgement Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge"
+      }
+    },
+    "/evidence/{evidence_id}": {
+      "get": {
+        "description": "The rows an answer or recommendation rested on, masked, with an integrity check.",
+        "operationId": "get_evidence_evidence__evidence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceSnapshot"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Evidence",
+        "tags": [
+          "evidence"
+        ]
+      }
+    },
+    "/handles/{handle_id}": {
+      "get": {
+        "description": "Handle summary and provenance. Compiled SQL and the query spec can hold raw values, so\nthey are masked unless an investigator asks for `view=raw`, which is audited.",
+        "operationId": "get_handle_handles__handle_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handle_id",
+            "required": true,
+            "schema": {
+              "title": "Handle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "masked",
+              "pattern": "^(masked|raw)$",
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleMetaView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Handle",
+        "tags": [
+          "handles"
+        ]
+      }
+    },
+    "/handles/{handle_id}/export": {
+      "get": {
+        "operationId": "export_handle_handles__handle_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handle_id",
+            "required": true,
+            "schema": {
+              "title": "Handle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "pattern": "^(json|csv)$",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Handle"
+      }
+    },
+    "/handles/{handle_id}/neighbours": {
+      "post": {
+        "description": "Edges and nodes around one node of a graph result, as two new result handles.",
+        "operationId": "neighbours_handles__handle_id__neighbours_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handle_id",
+            "required": true,
+            "schema": {
+              "title": "Handle Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NeighboursBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NeighboursResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Neighbours",
+        "tags": [
+          "handles"
+        ]
+      }
+    },
+    "/handles/{handle_id}/rows": {
+      "get": {
+        "operationId": "handle_rows_handles__handle_id__rows_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "handle_id",
+            "required": true,
+            "schema": {
+              "title": "Handle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 70,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "masked",
+              "pattern": "^(masked|raw)$",
+              "title": "View",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandleRowsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Handle Rows",
+        "tags": [
+          "handles"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz"
+      }
+    },
+    "/mapping": {
+      "get": {
+        "description": "Declared fields set against what each source reports. Read-only; nothing here is saved.",
+        "operationId": "mapping_mapping_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MappingReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Mapping",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/runs/{run_id}": {
+      "get": {
+        "operationId": "get_run_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Run Runs  Run Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run"
+      }
+    },
+    "/runs/{run_id}/replay": {
+      "get": {
+        "description": "Re-run from the stored snapshots with the pinned model and prompt, and compare bytes.",
+        "operationId": "replay_runs__run_id__replay_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Replay Runs  Run Id  Replay Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay"
+      }
+    },
+    "/status": {
+      "get": {
+        "description": "What the status strip shows: mode, data date, model, masking and source health.",
+        "operationId": "status_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Status",
+        "tags": [
+          "sources"
+        ]
+      }
+    },
+    "/triage/{alert_id}": {
+      "post": {
+        "description": "The full triage record, recommendation included. The web app uses `/run` instead.",
+        "operationId": "triage_triage__alert_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_handle",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "From Handle",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Triage Triage  Alert Id  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Triage",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/assessment": {
+      "post": {
+        "description": "Record the analyst's own provisional view. This is what unlocks the assistant's view.",
+        "operationId": "post_assessment_triage__alert_id__assessment_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Assessment",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/feedback": {
+      "post": {
+        "description": "Record how the analyst's view compares with the assistant's, and what they reviewed.",
+        "operationId": "post_feedback_triage__alert_id__feedback_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Feedback",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/notes": {
+      "post": {
+        "description": "A note on the alert, kept in ELLA's own store. It is not written to the case system.",
+        "operationId": "post_note_triage__alert_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Note",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/run": {
+      "post": {
+        "description": "Run the assistant on an alert. The reply holds no recommendation until a view is recorded.",
+        "operationId": "run_workspace_triage__alert_id__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from_handle",
+            "required": false,
+            "schema": {
+              "default": [],
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "From Handle",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Workspace",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/workspace": {
+      "get": {
+        "description": "Alert facts, explanation, evidence and, once the analyst has assessed, the assistant's view.",
+        "operationId": "get_workspace_triage__alert_id__workspace_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageWorkspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Workspace",
+        "tags": [
+          "triage"
+        ]
+      }
+    }
+  }
+}

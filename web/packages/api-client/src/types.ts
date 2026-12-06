@@ -1,28 +1,34 @@
 import type { StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
+import type { components } from './generated/schema';
 
-/** Row of GET /alerts (minimised view). Identifiers are tokens. */
-export interface Alert {
-  alert_id: string;
-  scenario: string;
-  customer_id: string;
-  account_id: string;
-  created_date: string;
-  window_start: string;
-  window_end: string;
-  score: number;
-  status: string;
-}
+/**
+ * Types that come from the API are the generated ones (src/generated/schema.ts, built from the
+ * FastAPI OpenAPI document by scripts/gen_api_client.sh). This file names them for the app and adds
+ * the domain records the API passes through as free-form objects.
+ */
+type S = components['schemas'];
 
-export interface EvidenceRef {
-  evidence_id: string;
-  tool: string;
-  content_hash: string;
-  row_count: number;
-}
+export type Alert = S['AlertRow'];
+export type Connector = S['ConnectorView'];
+export type SourceStatus = S['SourceStatus'];
+export type Status = S['StatusView'];
+export type MappingReview = S['MappingReview'];
+export type MappingRow = S['MappingRow'];
+export type EvidenceSnapshot = S['EvidenceSnapshot'];
+export type Neighbours = S['NeighboursResult'];
+export type TriageWorkspace = S['TriageWorkspace'];
+export type Assessment = S['Assessment'];
+export type OutcomeFeedback = S['OutcomeFeedback'];
+export type AssessmentInput = S['AssessmentBody'];
+export type FeedbackInput = S['FeedbackBody'];
+export type ProvisionalView = S['AssessmentBody']['view'];
+export type Disposition = NonNullable<S['FeedbackBody']['final_disposition']>;
+export type StreamEventSchema = S['StreamEvent'];
 
 export type Polarity = 'supports_suspicion' | 'mitigates' | 'neutral';
 
+/** A claim, as the triage graph writes it. The API passes these through as records. */
 export interface Claim {
   id: string;
   text: string;
@@ -44,6 +50,7 @@ export interface IndicatorHit {
   metrics: Record<string, unknown>;
 }
 
+/** The assistant's view. Present in a workspace only after the analyst has recorded their own. */
 export interface Recommendation {
   disposition: string;
   proposed_disposition: string;
@@ -56,70 +63,49 @@ export interface Recommendation {
   pins: Record<string, string>;
   evidence_manifest_hash: string;
   needs_human: boolean;
-  /** Not in the API yet. Shown when present. */
+  /** The API does not report a confidence band yet. Shown when present. */
   confidence?: { band: 'low' | 'moderate' | 'high'; reasons: string[] };
 }
 
-/** Output of POST /triage/{alert_id}, the same record GET /runs/{id} returns under `output`. */
-export interface TriageOutput {
-  run_id: string;
-  alert_id: string;
-  status: 'completed' | 'needs_human' | string;
-  recommendation: Recommendation;
+/** The workspace with its free-form parts given the shapes the triage graph writes. */
+type Known<T> = { [K in keyof T as string extends K ? never : K]: T[K] };
+
+export type Workspace = Omit<Known<TriageWorkspace>, 'claims' | 'indicator_hits' | 'recommendation'> & {
   claims: Claim[];
   indicator_hits: IndicatorHit[];
-  not_evaluated: string[];
-  evidence: EvidenceRef[];
-  coverage: Record<string, string>;
-  guard_events: unknown[];
-  pins: Record<string, string>;
-}
-
-export interface Connector {
-  id: string;
-  state: string;
-  write_access: boolean;
-  verified: boolean;
-  banner: string | null;
-  acknowledged_by: string | null;
-}
-
-export interface MappingProposal {
-  id: string;
-  source_field: string;
-  canonical_field: string;
-  band: 'low' | 'moderate' | 'high';
-  reason: string;
-  samples: string[];
-  status: 'proposed' | 'approved' | 'rejected';
-}
-
-export interface DiscoveryProposal {
-  source: string;
-  scanned: string;
-  steps: { id: string; label: string; state: 'done' | 'current' | 'todo' }[];
-  mappings: MappingProposal[];
-  readiness: { label: string; value: string }[];
-}
+  recommendation: Recommendation | null;
+};
 
 export interface RowsOptions {
   limit?: number;
   signal?: AbortSignal;
 }
 
-export type RespondBody = { interrupt_id?: string; choice: string };
+export interface AskOptions {
+  /** The run this question follows on from, so "those" and "as a graph" have something to refer to. */
+  previousRunId?: string | null;
+  signal?: AbortSignal;
+}
+
+export type RespondBody = { interrupt_id?: string; choice: string; definition?: Record<string, unknown> };
 
 export interface ApiClient {
   readonly mode: 'mock' | 'real';
-  ask(question: string, signal?: AbortSignal): AsyncGenerator<StreamEvent>;
+  ask(question: string, opts?: AskOptions): AsyncGenerator<StreamEvent>;
   respond(runId: string, body: RespondBody, signal?: AbortSignal): AsyncGenerator<StreamEvent>;
   rows(handle: string, opts?: RowsOptions): Promise<HandleRows>;
   alerts(): Promise<Alert[]>;
-  triage(alertId: string): Promise<TriageOutput>;
-  /** View specs for the triage tabs. Empty in real mode until the API provides them. */
-  triageViews(alertId: string): Promise<unknown[]>;
-  connectors(): Promise<Connector[]>;
-  discovery(): Promise<DiscoveryProposal>;
+  workspace(alertId: string): Promise<Workspace>;
+  /** Runs the assistant. The reply holds no recommendation until a view has been recorded. */
+  runTriage(alertId: string): Promise<Workspace>;
+  assess(alertId: string, body: AssessmentInput): Promise<Workspace>;
+  feedback(alertId: string, body: FeedbackInput): Promise<Workspace>;
+  note(alertId: string, text: string): Promise<Workspace>;
+  evidence(evidenceId: string, opts?: { offset?: number; limit?: number }): Promise<EvidenceSnapshot>;
+  status(): Promise<Status>;
+  mapping(): Promise<MappingReview>;
+  /** Edges and nodes around one node of a graph, as two new handles. */
+  neighbours(edgesHandle: string, node: string): Promise<Neighbours>;
 }
 
 export class ApiError extends Error {

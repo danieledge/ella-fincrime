@@ -55,16 +55,22 @@ describe('DispositionTag', () => {
 
 describe('StatusStrip', () => {
   it('always states read-only and advisory, and the data time, tier, masking and connector health', () => {
-    render(<StatusStrip asOf="2026-03-14 10:42" modelTier="T1" masking="on" connectors={{ healthy: 3, total: 4 }} mode="mock" />);
+    render(<StatusStrip asOf="2026-03-14 10:42" modelTier="scripted test model" masking="on" connectors={{ healthy: 3, total: 4 }} mode="mock" />);
     const strip = screen.getByRole('contentinfo', { name: 'System status' });
     expect(strip).toHaveTextContent('READ-ONLY · advisory only');
     expect(strip).toHaveTextContent('Data as of 2026-03-14 10:42');
-    expect(strip).toHaveTextContent('Model tier T1');
+    expect(strip).toHaveTextContent('Model: scripted test model');
     expect(strip).toHaveTextContent('Masking: on');
     expect(strip).toHaveTextContent('3 of 4 healthy');
   });
+  it('keeps an acknowledged write-access warning on screen', () => {
+    render(
+      <StatusStrip asOf="x" modelTier="m" masking="on" connectors={{ healthy: 1, total: 1 }} mode="real" writeWarnings={[{ id: 'sql-warehouse', state: 'acknowledged', banner: 'reviewed' }]} />,
+    );
+    expect(screen.getByTestId('write-warning')).toHaveTextContent('Write access on sql-warehouse: acknowledged by an administrator');
+  });
   it('says when connector health is not reported', () => {
-    render(<StatusStrip asOf="x" modelTier="T1" masking="on" connectors={null} mode="real" />);
+    render(<StatusStrip asOf="x" modelTier="scripted test model" masking="on" connectors={null} mode="real" />);
     expect(screen.getByText(/not reported/)).toBeInTheDocument();
   });
 });
@@ -80,7 +86,7 @@ describe('accessibility', () => {
         <DispositionTag value="ESCALATE" />
         <ConfidenceBand band="moderate" reasons={['one']} />
       </main>
-      <StatusStrip asOf="x" modelTier="T1" masking="on" connectors={{ healthy: 1, total: 1 }} mode="mock" />
+      <StatusStrip asOf="x" modelTier="scripted test model" masking="on" connectors={{ healthy: 1, total: 1 }} mode="mock" />
       </div>,
     );
     await expectNoViolations(container);

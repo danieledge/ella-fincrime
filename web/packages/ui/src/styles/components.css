@@ -111,6 +111,7 @@ table.data tr[data-tone='warning'] td { box-shadow: inset 3px 0 0 var(--oi-vermi
   background: var(--paper-sunk); font-size: var(--text-tiny); color: var(--muted);
 }
 .status-strip strong { color: var(--ink); letter-spacing: 0.04em; }
+.status-strip .strip-warn { color: var(--ink); background: var(--notice-bg); border-left: 4px solid var(--notice-rule); padding: 1px 8px; }
 
 /* Floating layers keep the one allowed shadow */
 .float { box-shadow: var(--shadow-float); background: var(--paper); border: 1px solid var(--rule-strong); }

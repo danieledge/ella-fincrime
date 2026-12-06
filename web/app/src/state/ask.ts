@@ -22,7 +22,7 @@ interface AskStore {
   select(turnId: string): void;
   togglePin(key: string): void;
   ask(api: ApiClient, question: string): Promise<void>;
-  respond(api: ApiClient, turnId: string, choice: string): Promise<void>;
+  respond(api: ApiClient, turnId: string, choice: string, definition?: Record<string, unknown>): Promise<void>;
   stop(): void;
 }
 
@@ -62,15 +62,17 @@ export const useAsk = create<AskStore>((set, get) => {
       controller = new AbortController();
       const id = `t${++counter}`;
       set((s) => ({ turns: [...s.turns, { id, question: q, state: startAsk(q) }], selected: id }));
-      await pump(id, api.ask(q, controller.signal));
+      // A follow-up refers to the latest finished answer, so "those" and "as a graph" have something to point at.
+      const prev = [...get().turns].reverse().find((t) => t.id !== id && t.state.status === 'done' && t.state.runId);
+      await pump(id, api.ask(q, { previousRunId: prev?.state.runId ?? null, signal: controller.signal }));
     },
-    async respond(api, turnId, choice) {
+    async respond(api, turnId, choice, definition) {
       const turn = get().turns.find((t) => t.id === turnId);
       if (!turn?.state.runId) return;
       const interruptId = turn.state.interrupt?.id;
       patch(turnId, resume);
       controller = new AbortController();
-      await pump(turnId, api.respond(turn.state.runId, { interrupt_id: interruptId, choice }, controller.signal));
+      await pump(turnId, api.respond(turn.state.runId, { interrupt_id: interruptId, choice, ...(definition ? { definition } : {}) }, controller.signal));
     },
     stop() {
       controller?.abort();

@@ -5,11 +5,11 @@ export { RowSourceProvider, EvidenceProvider, useEvidence, type RowSource, type 
 export { SpecView, resolveSpec } from './SpecView';
 export { TableView } from './views/TableView';
 export { GraphView } from './views/GraphView';
-export { PlainTable } from './views/Chart';
+export { PlainTable } from './views/PlainTable';
 export { shapeTable, fallbackTableSpec } from './shape/table';
 export { shapeStatTiles } from './shape/statTiles';
 export { shapeTimeseries } from './shape/timeseries';
 export { shapeSankey } from './shape/sankey';
 export { shapeDistribution } from './shape/distribution';
 export { shapeComparison } from './shape/comparison';
-export { shapeGraph, nodeStyle, edgeStyle, NODE_STYLE, EDGE_STYLE } from './shape/graph';
+export { shapeGraph, toGraphRows, mergeRows, nodeStyle, edgeStyle, NODE_STYLE, EDGE_STYLE } from './shape/graph';

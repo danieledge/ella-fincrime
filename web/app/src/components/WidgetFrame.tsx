@@ -4,7 +4,7 @@ import { EvidenceChip, Glyph, Overlay } from '@ella/ui';
 import { SpecView, resolveSpec, specHandles, useEvidence } from '@ella/view-registry';
 
 export interface Provenance {
-  queries: { handle?: string; language?: string; text: string }[];
+  queries: { handle?: string | null; language?: string; text: string }[];
 }
 
 /**

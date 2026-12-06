@@ -41,6 +41,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('link', { name: 'ALT-0001' })).toBeVisible();
       await scan(page, 'alerts');
       await page.goto('/alerts/ALT-0001');
+      await page.getByRole('button', { name: 'Run the assistant' }).click();
       await expect(page.getByRole('heading', { name: 'Supports suspicion' })).toBeVisible();
       await page.waitForTimeout(500);
       await scan(page, 'triage');
@@ -50,7 +51,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'List' }).click();
       await scan(page, 'graph-list');
       await page.goto('/sources');
-      await expect(page.getByRole('table', { name: 'Proposed field mappings' })).toBeVisible();
+      await expect(page.getByRole('table', { name: 'Field mapping' })).toBeVisible();
       await scan(page, 'sources');
     });
   });

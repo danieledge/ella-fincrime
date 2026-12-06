@@ -10,6 +10,8 @@ export type RowsResult =
 /** Where rows come from. The app backs this with GET /handles/{id}/rows under the user's token. */
 export interface RowSource {
   useRows(handles: string[]): RowsResult;
+  /** Edges and nodes around one node of a graph, from a read-only query. Absent when the API has none. */
+  expand?(edgesHandle: string, node: string): Promise<{ nodes: HandleRows; edges: HandleRows }>;
 }
 
 const RowsCtx = createContext<RowSource | null>(null);

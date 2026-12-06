@@ -116,7 +116,7 @@ export type Row = Record<string, unknown>;
 
 export interface HandleRows {
   handle: string;
-  columns: { field: string; type?: string }[];
+  columns: { field: string; type?: string; /** id, name, dimension, measure, time or text */ role?: string }[];
   rows: Row[];
   rowCount: number;
   truncated?: boolean;

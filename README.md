@@ -26,14 +26,40 @@ Needs Python 3.12 and [uv](https://docs.astral.sh/uv/).
     ELLA_DATA_DIR=data uv run uvicorn ella_api.app:app_factory --factory --port 8000
 
 The API creates the synthetic world under `$ELLA_DATA_DIR/synth` on first start. Settings come from the
-environment: `ELLA_DATA_DIR` (default `data`), `ELLA_SYNTH_SEED` (7), `ELLA_MAX_REPAIR_ROUNDS` (2).
+environment: `ELLA_DATA_DIR` (default `data`), `ELLA_SYNTH_SEED` (7), `ELLA_MAX_REPAIR_ROUNDS` (2),
+`ELLA_API_TOKENS` (bearer token digests, see below), `ELLA_DEMO_CONCEPTS` (set to 1 to seed two approved "gold"
+concepts for trying the which-meaning prompt) and `ELLA_JWT_JWKS_MAX_STALE_S` (how long cached signing keys may be
+used while the identity provider is unreachable; default three times the refresh time).
 
     curl localhost:8000/alerts
     curl -X POST localhost:8000/triage/ALT-0001
     curl localhost:8000/runs/<run_id>
     curl localhost:8000/runs/<run_id>/replay
 
-The API has no authentication yet. Bind it to localhost only.
+Every route except `/healthz` needs a bearer token. Set `ELLA_API_TOKENS` to `subject:role:sha256hex` entries, or
+configure JWT validation; the service will not start with neither unless `ELLA_INSECURE_DEV=1`. See
+[docs/adr/0011](docs/adr/0011-api-authentication-and-roles.md). Bind it to localhost only.
+
+## Try it locally
+
+`scripts/demo.sh` (or `make demo`) generates the synthetic world, starts the API with the scripted fake model, starts
+the web app in real mode against it, and prints the address. Choose a token in your own shell first. The API keeps
+only its digest, and nothing is written to a file:
+
+    export ELLA_DEV_TOKEN=$(openssl rand -hex 24)
+    scripts/demo.sh
+
+Open the address it prints and paste the same token into the sign-in box. Everything is synthetic and the model is a
+scripted fake, so no network and no API key are involved. Things to try:
+
+- Ask "show me 5 wholesale customers" and open "How this was answered" to see the concept and its version.
+- Ask "show me 5 gold customers". Two approved concepts answer to "gold", so you are asked which one you mean.
+- After an answer, ask "show those as a graph" as a follow-up, and expand a node from the graph.
+- Open an alert from the Alerts screen. Record your own view and a reason first; the assistant's view is shown after.
+
+The web checks run from `web/`: `npm run lint`, `npm run typecheck`, `npm test` (Vitest), and `npm run e2e`
+(Playwright against a real API; the first run needs `npx playwright install chromium`). The generated API client
+is checked with `make check-api-client`.
 
 Layout: `packages/` holds the libraries, `connectors/` the two first-party connectors, `services/api` the API,
 `synth/` the data generator, `tools/` repo checks. Decisions that differ from the design documents are in

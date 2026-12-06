@@ -1,16 +1,17 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Notice } from '@ella/ui';
-import { useRowSource } from './context';
+import { useRowSource, type RowSource } from './context';
 import { fallbackTableSpec } from './shape/table';
-import { specHandles, type Row, type ViewSpec } from './types';
+import { toGraphRows } from './shape/graph';
+import { specHandles, type HandleRows, type Row, type ViewSpec } from './types';
 import { validateSpec } from './validate';
 import { ComparisonView } from './views/ComparisonView';
-import { DistributionView } from './views/DistributionView';
+const DistributionView = lazy(() => import('./views/DistributionView').then((m) => ({ default: m.DistributionView })));
 import { GraphView } from './views/GraphView';
-import { SankeyView } from './views/SankeyView';
+const SankeyView = lazy(() => import('./views/SankeyView').then((m) => ({ default: m.SankeyView })));
 import { StatTilesView } from './views/StatTilesView';
 import { TableView } from './views/TableView';
-import { TimeseriesView } from './views/TimeseriesView';
+const TimeseriesView = lazy(() => import('./views/TimeseriesView').then((m) => ({ default: m.TimeseriesView })));
 
 export interface Resolved {
   spec: ViewSpec;
@@ -44,7 +45,12 @@ export function resolveSpec(raw: unknown): Resolved | { spec: null; degraded: st
   };
 }
 
-function Body({ spec, rows }: { spec: ViewSpec; rows: Record<string, { rows: Row[]; truncated?: boolean }> }): ReactNode {
+/** The chart library is large, so the chart views load when the first chart is drawn. */
+function Charts({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<p className="muted small" role="status">Loading the chart…</p>}>{children}</Suspense>;
+}
+
+function Body({ spec, rows, expand }: { spec: ViewSpec; rows: Record<string, HandleRows>; expand?: RowSource['expand'] }): ReactNode {
   const R = (h: string): Row[] => rows[h]?.rows ?? [];
   switch (spec.kind) {
     case 'table': {
@@ -59,18 +65,31 @@ function Body({ spec, rows }: { spec: ViewSpec; rows: Record<string, { rows: Row
     case 'stat-tiles':
       return <StatTilesView spec={spec} rows={rows as never} />;
     case 'timeseries':
-      return <TimeseriesView spec={spec} rows={R(spec.data.handle)} />;
+      return <Charts><TimeseriesView spec={spec} rows={R(spec.data.handle)} /></Charts>;
     case 'sankey':
-      return <SankeyView spec={spec} rows={R(spec.data.handle)} />;
-    case 'graph':
-      return <GraphView spec={spec} nodeRows={R(spec.data.nodes)} edgeRows={R(spec.data.edges)} full={false} />;
+      return <Charts><SankeyView spec={spec} rows={R(spec.data.handle)} /></Charts>;
+    case 'graph': {
+      const g = toGraphRows(rows[spec.data.nodes], rows[spec.data.edges]);
+      const edges = spec.data.edges;
+      return (
+        <GraphView
+          spec={spec}
+          nodeRows={g.nodeRows}
+          edgeRows={g.edgeRows}
+          full={false}
+          onExpand={expand ? (node) => expand(edges, node).then((r) => toGraphRows(r.nodes, r.edges)) : undefined}
+        />
+      );
+    }
     case 'distribution':
       return (
-        <DistributionView
-          spec={spec}
-          rows={R(spec.data.handle)}
-          peerRows={spec.body.peerGroup ? R(spec.body.peerGroup.handle) : undefined}
-        />
+        <Charts>
+          <DistributionView
+            spec={spec}
+            rows={R(spec.data.handle)}
+            peerRows={spec.body.peerGroup ? R(spec.body.peerGroup.handle) : undefined}
+          />
+        </Charts>
       );
     case 'comparison':
       return <ComparisonView spec={spec} left={R(spec.data.left)} right={R(spec.data.right)} />;
@@ -82,7 +101,7 @@ function Loaded({ spec }: { spec: ViewSpec }) {
   const r = src.useRows(specHandles(spec));
   if (r.status === 'loading') return <p className="muted small" role="status">Loading rows…</p>;
   if (r.status === 'error') return <Notice role="alert">Rows could not be loaded: {r.message}</Notice>;
-  return <Body spec={spec} rows={r.rows} />;
+  return <Body spec={spec} rows={r.rows} expand={src.expand} />;
 }
 
 /** Render one spec. Invalid or unknown specs become a plain table with a visible notice. */

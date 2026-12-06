@@ -112,7 +112,7 @@ describe('SpecView', () => {
   it('draws charts with a table twin when the chart cannot be laid out', async () => {
     const spec = { ...env, kind: 'sankey', data: { handle: 'h_flow' }, body: { source: 's', target: 't', value: 'v' } };
     show(spec, { h_flow: [{ s: 'A', t: 'B', v: 10 }] });
-    expect(screen.getByRole('img', { name: /Flow chart/ })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: /Flow chart/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show as table' }));
     const t = screen.getByRole('table');
     expect(within(t).getByText('A')).toBeInTheDocument();

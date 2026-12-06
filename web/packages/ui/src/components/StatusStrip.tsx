@@ -4,6 +4,8 @@ export interface StatusStripProps {
   masking: string;
   connectors: { healthy: number; total: number } | null;
   mode: 'mock' | 'real';
+  /** Sources whose account can write. Each stays on screen for as long as it is true. */
+  writeWarnings?: { id: string; state: string; banner: string }[];
   onConnectorsClick?: () => void;
 }
 
@@ -15,7 +17,7 @@ export function StatusStrip(p: StatusStripProps) {
         <strong>READ-ONLY · advisory only</strong>
       </span>
       <span>Data as of {p.asOf}</span>
-      <span>Model tier {p.modelTier}</span>
+      <span>Model: {p.modelTier}</span>
       <span>Masking: {p.masking}</span>
       <span>
         Connectors:{' '}
@@ -27,6 +29,11 @@ export function StatusStrip(p: StatusStripProps) {
           'not reported'
         )}
       </span>
+      {(p.writeWarnings ?? []).map((w) => (
+        <span key={w.id} data-testid="write-warning" data-state={w.state} className="strip-warn">
+          <strong>Write access on {w.id}</strong>: {w.state === 'blocked' ? 'blocked' : 'acknowledged by an administrator'}. {w.banner}
+        </span>
+      ))}
       <span>{p.mode === 'mock' ? 'Mock data (offline fixtures)' : 'Live API'}</span>
     </footer>
   );

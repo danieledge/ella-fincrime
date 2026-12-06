@@ -27,6 +27,7 @@ test('screens', async ({ page }) => {
   await page.goto('/alerts');
   await page.screenshot({ path: 'shots/04-alerts.png' });
   await page.goto('/alerts/ALT-0001');
+  await page.getByRole('button', { name: 'Run the assistant' }).click();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: 'shots/05-triage.png', fullPage: true });
   await page.goto('/explore/graph');

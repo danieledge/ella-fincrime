@@ -1,7 +1,7 @@
 import Graph from 'graphology';
 import forceAtlas2 from 'graphology-layout-forceatlas2';
 import { toNumber } from '../format';
-import type { GraphSpec, Row } from '../types';
+import type { GraphSpec, HandleRows, Row } from '../types';
 
 /** Shape per node type and dash pattern per edge type. Colour is a third cue, never the only one. */
 export const NODE_STYLE: Record<string, { label: string; shape: 'circle' | 'diamond' | 'square' | 'triangle' | 'hexagon'; color: string }> = {
@@ -206,4 +206,35 @@ export function shapeGraph(
     onPath: pathPairs.has(e.s < e.t ? `${e.s}|${e.t}` : `${e.t}|${e.s}`),
   }));
   return { nodes, edges, paths, droppedMissingNode, droppedNoEvidence };
+}
+
+/** Which kind of node a result handle's `node_kind` column means. The server names the token family. */
+const KIND_TO_TYPE: Record<string, string> = { acct: 'account', merchant: 'org', name: 'org', person: 'person' };
+
+/**
+ * Rows of the node and edge handles, in the form `shapeGraph` reads.
+ *
+ * The server's graph handles are plain result sets: nodes are `node_id`, `node_kind`, `degree`; edges
+ * have no fixed column names, only that the first two `id` columns are the two ends. Handles that are
+ * already in the canonical form (`id`, `type`, `source`, `target`) are passed through unchanged.
+ */
+export function toGraphRows(nodes: HandleRows | undefined, edges: HandleRows | undefined): { nodeRows: Row[]; edgeRows: Row[] } {
+  const nodeRows = (nodes?.rows ?? []).map((r) =>
+    'node_id' in r
+      ? { ...r, id: r.node_id, label: r.node_id, type: KIND_TO_TYPE[str(r.node_kind)] ?? 'other' }
+      : r,
+  );
+  const ends = (edges?.columns ?? []).filter((c) => c.role === 'id').slice(0, 2);
+  const [a, b] = ends;
+  const edgeRows =
+    a && b && !(edges?.rows[0] && 'source' in edges.rows[0])
+      ? (edges?.rows ?? []).map((r) => ({ ...r, source: r[a.field], target: r[b.field], type: 'pays' }))
+      : (edges?.rows ?? []);
+  return { nodeRows, edgeRows };
+}
+
+/** Union of two row sets by a key, keeping the first seen. Used when a graph is expanded in place. */
+export function mergeRows(base: Row[], more: Row[], key: (r: Row) => string): Row[] {
+  const seen = new Set(base.map(key));
+  return [...base, ...more.filter((r) => !seen.has(key(r)))];
 }

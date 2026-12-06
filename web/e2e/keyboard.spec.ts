@@ -12,18 +12,14 @@ test('triage by keyboard only', async ({ page, context }) => {
   await expect(page.getByRole('row', { name: /ALT-0001/ })).toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/alerts\/ALT-0001$/);
+  await page.getByRole('button', { name: 'Run the assistant' }).click();
   await expect(page.getByRole('heading', { name: 'Supports suspicion' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Evidence items' })).toBeVisible();
 
   // The recommendation is not in the page yet.
   await expect(page.getByRole('region', { name: 'Assistant recommendation' })).toHaveCount(0);
   await page.keyboard.press('r');
   await expect(page.getByRole('region', { name: 'Assistant recommendation' })).toHaveCount(0);
-
-  // Tabs by shortcut.
-  await page.keyboard.press('g');
-  await expect(page.getByRole('tab', { name: 'Network' })).toHaveAttribute('aria-selected', 'true');
-  await page.keyboard.press('t');
-  await expect(page.getByRole('tab', { name: 'Timeline' })).toHaveAttribute('aria-selected', 'true');
 
   // Record a view with the arrow keys on the radio group, then a reason.
   await page.getByRole('radio', { name: /Escalate/ }).focus();
@@ -32,8 +28,8 @@ test('triage by keyboard only', async ({ page, context }) => {
   await page.keyboard.press('Tab'); // out of the radio group
   await page.getByLabel('Reason, one line').focus();
   await page.keyboard.type('Pattern looks like payroll');
-  // Single keys are off while typing: no tab switch happened for the letters t and g.
-  await expect(page.getByRole('tab', { name: 'Timeline' })).toHaveAttribute('aria-selected', 'true');
+  // Single keys are off while typing: the letters r, e and n did not trigger their shortcuts.
+  await expect(page.getByRole('region', { name: 'Assistant recommendation' })).toHaveCount(0);
   await page.getByRole('heading', { name: '3 Assessment' }).focus(); // leave the text field
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 

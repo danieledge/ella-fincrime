@@ -19,7 +19,9 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "screenshots": "playwright test e2e/screenshots.spec.ts",
-    "licences": "node ../tools/licence_check_npm.mjs"
+    "licences": "node ../tools/licence_check_npm.mjs",
+    "e2e:real": "playwright test -c playwright.real.config.ts",
+    "gen:client": "../scripts/gen_api_client.sh"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -39,6 +41,7 @@
     "globals": "^17.0.0",
     "jest-axe": "11.0.0",
     "jsdom": "31.0.1",
+    "openapi-typescript": "7.13.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"

@@ -1,7 +1,7 @@
 export * from './types';
 export { createRealClient, type RealOptions } from './real';
 export { createMockClient, type MockOptions } from './mock/client';
-export { parseRows } from './rows';
+export { parsePage, toHandleRows } from './rows';
 import type { ApiClient } from './types';
 import { createMockClient } from './mock/client';
 import { createRealClient } from './real';

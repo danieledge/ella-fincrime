@@ -6,13 +6,14 @@ import {
   VIEW_H,
   VIEW_W,
   edgeStyle,
+  mergeRows,
   nodeStyle,
   shapeGraph,
     type GNode,
   type LayoutName,
 } from '../shape/graph';
 import type { GraphSpec, Row } from '../types';
-import { PlainTable } from './Chart';
+import { PlainTable } from './PlainTable';
 
 function radius(n: GNode): number {
   return 10 + Math.min(n.degree, 8) * 1.4;
@@ -59,9 +60,11 @@ export interface GraphViewProps {
   edgeRows: Row[];
   /** Taller canvas and a toolbar for the full link-analysis screen. */
   full?: boolean;
+  /** Fetches the links around one node, already in graph row form. Absent when the API cannot. */
+  onExpand?: (nodeId: string) => Promise<{ nodeRows: Row[]; edgeRows: Row[] }>;
 }
 
-export function GraphView({ spec, nodeRows, edgeRows, full }: GraphViewProps) {
+export function GraphView({ spec, nodeRows: baseNodes, edgeRows: baseEdges, full, onExpand }: GraphViewProps) {
   const ev = useEvidence();
   const uid = useId();
   const [layoutName, setLayoutName] = useState<LayoutName>(spec.body.layout ?? 'force');
@@ -70,6 +73,13 @@ export function GraphView({ spec, nodeRows, edgeRows, full }: GraphViewProps) {
   const [asList, setAsList] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [added, setAdded] = useState<{ nodeRows: Row[]; edgeRows: Row[] }>({ nodeRows: [], edgeRows: [] });
+  const [expand, setExpand] = useState<{ state: 'idle' | 'busy' | 'error'; message: string }>({ state: 'idle', message: '' });
+  const nodeRows = useMemo(() => mergeRows(baseNodes, added.nodeRows, (r) => String(r.id)), [baseNodes, added.nodeRows]);
+  const edgeRows = useMemo(
+    () => mergeRows(baseEdges, added.edgeRows, (r) => `${String(r.source)}|${String(r.target)}|${String(r.type)}`),
+    [baseEdges, added.edgeRows],
+  );
   const nodeRefs = useRef(new Map<string, SVGGElement>());
 
   const shaped = useMemo(
@@ -294,16 +304,46 @@ export function GraphView({ spec, nodeRows, edgeRows, full }: GraphViewProps) {
                       );
                     })}
                   </ul>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                    {['Counterparties', 'Devices', 'Addresses'].map((l) => (
-                      <button key={l} type="button" className="btn" aria-disabled="true" aria-describedby={`${uid}-why`}>
-                        Expand {l.toLowerCase()}
+                  {onExpand ? (
+                    <>
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-disabled={expand.state === 'busy'}
+                        aria-describedby={`${uid}-why`}
+                        onClick={() => {
+                          if (expand.state === 'busy') return;
+                          setExpand({ state: 'busy', message: `Looking up the links of ${sel.label}.` });
+                          onExpand(sel.id).then(
+                            (more) => {
+                              const n = more.edgeRows.length;
+                              setAdded((a) => ({ nodeRows: [...a.nodeRows, ...more.nodeRows], edgeRows: [...a.edgeRows, ...more.edgeRows] }));
+                              setExpand({ state: 'idle', message: `${sel.label} has ${n} ${n === 1 ? 'link' : 'links'} in the data. New ones are drawn.` });
+                            },
+                            (e: unknown) => setExpand({ state: 'error', message: e instanceof Error ? e.message : 'The lookup failed.' }),
+                          );
+                        }}
+                      >
+                        Expand links
                       </button>
-                    ))}
-                  </div>
-                  <p id={`${uid}-why`} className="muted" style={{ marginTop: 6 }}>
-                    Expanding needs the graph traversal API, which is not connected in this build.
-                  </p>
+                      <p id={`${uid}-why`} className="muted" style={{ marginTop: 6 }} role={expand.state === 'error' ? 'alert' : 'status'}>
+                        {expand.message || 'Runs a read-only query for this node and adds what it finds.'}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        {['Counterparties', 'Devices', 'Addresses'].map((l) => (
+                          <button key={l} type="button" className="btn" aria-disabled="true" aria-describedby={`${uid}-why`}>
+                            Expand {l.toLowerCase()}
+                          </button>
+                        ))}
+                      </div>
+                      <p id={`${uid}-why`} className="muted" style={{ marginTop: 6 }}>
+                        Expanding needs the graph traversal API, which is not connected in this build.
+                      </p>
+                    </>
+                  )}
                 </>
               ) : (
                 <p className="muted">Select a node to see its links and evidence.</p>

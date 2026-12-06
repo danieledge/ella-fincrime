@@ -59,7 +59,7 @@ function TurnView({ turn, inline }: { turn: Turn; inline: boolean }) {
       <MachineInk as="section" aria-label="Assistant answer">
         {s.text ? (
           <p className="serif" style={{ margin: 0, fontSize: '1.02rem', lineHeight: 1.55 }}>
-            <CitedText text={s.text} meta={ev.meta} onOpen={ev.open} />
+            <CitedText text={s.text} meta={ev.meta} onOpen={ev.open} handleEvidence={Object.fromEntries(s.evidence.map((e) => [e.handle, e.evidence_id]))} />
           </p>
         ) : busy ? (
           <p className="muted" role="status" style={{ margin: 0 }}>Working…</p>
@@ -70,9 +70,9 @@ function TurnView({ turn, inline }: { turn: Turn; inline: boolean }) {
             <strong>"{s.ambiguity.term}" has more than one meaning here. Which one?</strong>
             <ul style={{ listStyle: 'none', padding: 0, margin: '6px 0 0' }}>
               {s.ambiguity.candidates.map((c) => (
-                <li key={c.concept_id} style={{ marginBottom: 6 }}>
-                  <button type="button" className="btn" onClick={() => void respond(api, turn.id, c.concept_id)}>
-                    Use "{c.label}"{c.count !== undefined ? ` (${c.count})` : ''}
+                <li key={c.id} style={{ marginBottom: 6 }}>
+                  <button type="button" className="btn" onClick={() => void respond(api, turn.id, c.id)}>
+                    Use "{c.label}"{c.count != null ? ` (${c.count})` : ''}
                   </button>{' '}
                   <span className="small">{c.definition_text}</span>
                 </li>
@@ -82,7 +82,33 @@ function TurnView({ turn, inline }: { turn: Turn; inline: boolean }) {
               <button type="button" className="btn btn-quiet" onClick={() => void respond(api, turn.id, 'assume')}>
                 Pick the most common meaning and say so
               </button>
+            ) : null}{' '}
+            <button type="button" className="btn btn-quiet" onClick={() => void respond(api, turn.id, 'cancel')}>
+              Cancel this question
+            </button>
+            {s.interrupt?.kind === 'define_concept' ? (
+              <p className="small" style={{ marginBottom: 0 }}>
+                There is no definition for this term yet. Defining one needs the concepts screen, which is not part of
+                this build, so the question can only be cancelled here.
+              </p>
             ) : null}
+          </div>
+        ) : null}
+        {s.interrupt?.kind === 'confirm_concept' ? (
+          <div className="notice" role="group" aria-label="Keep this definition?">
+            <strong>{s.interrupt.prompt}</strong>
+            {s.interrupt.preview?.sample ? (
+              <p className="small mono" style={{ margin: '6px 0 0' }}>
+                Sample: {JSON.stringify(s.interrupt.preview.sample)}
+              </p>
+            ) : null}
+            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+              {s.interrupt.options.map((o) => (
+                <button key={String(o.id)} type="button" className="btn" onClick={() => void respond(api, turn.id, String(o.id))}>
+                  {String(o.label)}
+                </button>
+              ))}
+            </div>
           </div>
         ) : null}
         {s.status === 'refused' ? <Notice>The assistant declined this question.</Notice> : null}

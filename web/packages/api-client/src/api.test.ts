@@ -4,7 +4,7 @@ import { specHandles, validateSpec } from '@ella/view-registry';
 import { ApiError } from './types';
 import { createMockClient } from './mock/client';
 import { createRealClient } from './real';
-import { parseRows } from './rows';
+import { parsePage, toHandleRows } from './rows';
 
 async function collect(g: AsyncGenerator<StreamEvent>): Promise<StreamEvent[]> {
   const out: StreamEvent[] = [];
@@ -12,23 +12,28 @@ async function collect(g: AsyncGenerator<StreamEvent>): Promise<StreamEvent[]> {
   return out;
 }
 
-describe('parseRows', () => {
-  it('accepts object rows', () => {
-    const r = parseRows('h_aaaa', { columns: ['a'], rows: [{ a: 1 }], rowCount: 9, truncated: true });
-    expect(r).toMatchObject({ handle: 'h_aaaa', rowCount: 9, truncated: true, columns: [{ field: 'a' }] });
+describe('rows parsing', () => {
+  const page = {
+    handle: 'h_aaaa',
+    view: 'masked',
+    offset: 0,
+    limit: 200,
+    row_count: 9,
+    columns: [{ name: 'a', role: 'id', type: 'text', surrogate: 'ACCT' }],
+    rows: [{ a: 'ACCT_1' }],
+  };
+  it('keeps the role and says when the result is longer than what was loaded', () => {
+    const r = toHandleRows('h_aaaa', [parsePage(page)]);
+    expect(r).toMatchObject({ rowCount: 9, truncated: true, columns: [{ field: 'a', role: 'id' }] });
   });
-  it('accepts array rows aligned with named columns', () => {
-    const r = parseRows('h_aaaa', { columns: [{ name: 'a', type: 'int' }, { field: 'b' }], rows: [[1, 'x']] });
-    expect(r.rows).toEqual([{ a: 1, b: 'x' }]);
-    expect(r.columns[0]).toEqual({ field: 'a', type: 'int' });
-    expect(r.rowCount).toBe(1);
+  it('joins pages in order', () => {
+    const r = toHandleRows('h_aaaa', [parsePage({ ...page, row_count: 2 }), parsePage({ ...page, offset: 1, row_count: 2, rows: [{ a: 'ACCT_2' }] })]);
+    expect(r.rows).toEqual([{ a: 'ACCT_1' }, { a: 'ACCT_2' }]);
+    expect(r.truncated).toBe(false);
   });
-  it('derives columns from the first row and accepts a bare array', () => {
-    expect(parseRows('h_aaaa', [{ q: 1 }]).columns).toEqual([{ field: 'q' }]);
-  });
-  it('throws on a response with no rows', () => {
-    expect(() => parseRows('h_aaaa', { nope: 1 })).toThrow();
-    expect(() => parseRows('h_aaaa', 5)).toThrow();
+  it('throws on a response that is not the documented shape', () => {
+    expect(() => parsePage({ nope: 1 })).toThrow();
+    expect(() => parsePage(5)).toThrow();
   });
 });
 
@@ -65,7 +70,7 @@ describe('mock client', () => {
     let s = reduceAll(first, startAsk('Which customers are high-risk?'));
     expect(s.status).toBe('waiting');
     expect(s.ambiguity?.candidates).toHaveLength(2);
-    const rest = await collect(api.respond(s.runId as string, { choice: 'high_risk_customer' }));
+    const rest = await collect(api.respond(s.runId as string, { choice: 'shared:high_risk_customer@2' }));
     expect(rest[0]?.seq).toBe(first.length);
     s = reduceAll(rest, { ...s, status: 'running', ambiguity: null });
     expect(s.status).toBe('done');
@@ -92,22 +97,42 @@ describe('mock client', () => {
   it('stops when aborted', async () => {
     const slow = createMockClient({ delayMs: 20 });
     const ctl = new AbortController();
-    const g = slow.ask('Show the flows', ctl.signal);
+    const g = slow.ask('Show the flows', { signal: ctl.signal });
     await g.next();
     ctl.abort();
     await expect(g.next()).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it('has triage output for every alert, with evidence on every claim and at most one family of dispositions', async () => {
+  it('offers a triage run for every alert, with evidence on every claim', async () => {
     for (const a of await api.alerts()) {
-      const t = await api.triage(a.alert_id);
-      expect(t.claims.every((c) => c.evidence_ids.length > 0)).toBe(true);
-      const ids = new Set(t.evidence.map((e) => e.evidence_id));
-      expect(t.claims.flatMap((c) => c.evidence_ids).every((id) => ids.has(id))).toBe(true);
+      const w = await api.runTriage(a.alert_id);
+      expect(w.claims.every((c) => c.evidence_ids.length > 0)).toBe(true);
+      const ids = new Set(w.evidence.map((e) => e.evidence_id));
+      expect(w.claims.flatMap((c) => c.evidence_ids).every((id) => ids.has(id))).toBe(true);
     }
-    for (const a of await api.alerts()) {
-      for (const raw of await api.triageViews(a.alert_id)) expect(validateSpec(raw).ok).toBe(true);
-    }
+  });
+
+  it('withholds the recommendation until the analyst has recorded a view', async () => {
+    const c = createMockClient({ delayMs: 0 });
+    const id = (await c.alerts())[0]?.alert_id as string;
+    const before = await c.runTriage(id);
+    expect(before.revealed).toBe(false);
+    expect(before.recommendation).toBeNull();
+    await expect(c.feedback(id, { run_id: before.run?.run_id ?? '', independent_review: true })).rejects.toMatchObject({ status: 409 });
+    const after = await c.assess(id, { run_id: before.run?.run_id ?? '', view: 'ESCALATE', reason: 'Matches the pattern.' });
+    expect(after.revealed).toBe(true);
+    expect(after.recommendation).not.toBeNull();
+    await expect(c.assess(id, { run_id: before.run?.run_id ?? '', view: 'ESCALATE', reason: 'again' })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('adds new links when a graph node is expanded', async () => {
+    const r = await api.neighbours('h_net1e', 'PERSON_001');
+    expect((await api.rows(r.edges)).rows.length).toBe(r.edge_count);
+  });
+
+  it('reports a source with an acknowledged write-access warning', async () => {
+    const st = await api.status();
+    expect(st.connectors.some((c) => c.state === 'acknowledged' && c.write_access)).toBe(true);
   });
 });
 
@@ -125,7 +150,7 @@ describe('real client', () => {
     const f = vi.fn(async () => new Response(JSON.stringify([]), { status: 200 }));
     const api = createRealClient({ baseUrl: '/api/', getToken: () => 'tok-123', fetchImpl: f as unknown as typeof fetch });
     await api.alerts();
-    await api.connectors();
+    await api.status();
     const calls = f.mock.calls as unknown as [string, RequestInit][];
     expect(calls[0]?.[0]).toBe('/api/alerts');
     expect((calls[0]?.[1].headers as Record<string, string>).Authorization).toBe('Bearer tok-123');
@@ -146,11 +171,11 @@ describe('real client', () => {
     await expect(api.alerts()).rejects.toMatchObject({ status: 403, message: 'raw alert fields need the investigator role' });
     const g = async () => new Response('nope', { status: 401 });
     const api2 = createRealClient({ baseUrl: '', getToken: () => null, fetchImpl: g as unknown as typeof fetch });
-    await expect(api2.alerts()).rejects.toMatchObject({ status: 401, message: 'Not signed in. Enter an API token.' });
+    await expect(api2.alerts()).rejects.toMatchObject({ status: 401, message: 'Not signed in, or the token was not accepted. Check the API token.' });
   });
 
   it('posts the question and reads the event stream', async () => {
-    const f = vi.fn(async () => new Response(frames([{ event: 'run_started', run_id: 'r', seq: 0, kind: 'ask', question: 'q' }, { event: 'run_finished', run_id: 'r', seq: 1, status: 'done' }]), { status: 200 }));
+    const f = vi.fn(async () => new Response(frames([{ event: 'run_started', run_id: 'r', seq: 0, kind: 'ask', question: 'q' }, { event: 'run_finished', run_id: 'r', seq: 1, status: 'done', answer: null, handles: [], assumptions: [], assumption: false, followups: [], queries: [], evidence: [] }]), { status: 200 }));
     const api = createRealClient({ baseUrl: '/api', getToken: () => 't', fetchImpl: f as unknown as typeof fetch });
     const ev = await collect(api.ask('q'));
     expect(ev.map((e) => e.event)).toEqual(['run_started', 'run_finished']);
@@ -161,16 +186,34 @@ describe('real client', () => {
     expect(JSON.parse(init.body as string)).toEqual({ question: 'q' });
   });
 
-  it('fetches rows by handle and normalises them', async () => {
-    const f = vi.fn(async () => new Response(JSON.stringify({ columns: ['a'], rows: [[1]], row_count: 40, truncated: true }), { status: 200 }));
+  it('fetches rows by handle and pages through the result', async () => {
+    const col = [{ name: 'a', role: 'id', type: 'text', surrogate: '' }];
+    const f = vi.fn(async (u: string) => {
+      const off = Number(new URL(u, 'http://x').searchParams.get('offset'));
+      const rows = off === 0 ? Array.from({ length: 200 }, (_, i) => ({ a: `r${i}` })) : [{ a: 'last' }];
+      return new Response(JSON.stringify({ handle: 'h_aaaa', view: 'masked', offset: off, limit: 200, row_count: 201, columns: col, rows }), { status: 200 });
+    });
     const api = createRealClient({ baseUrl: '/api', getToken: () => 't', fetchImpl: f as unknown as typeof fetch });
-    const r = await api.rows('h_aaaa', { limit: 100 });
-    expect((f.mock.calls as unknown as [string][])[0]?.[0]).toBe('/api/handles/h_aaaa/rows?limit=100');
-    expect(r).toMatchObject({ rowCount: 40, truncated: true, rows: [{ a: 1 }] });
+    const r = await api.rows('h_aaaa');
+    expect(f).toHaveBeenCalledTimes(2);
+    expect(r).toMatchObject({ rowCount: 201, truncated: false });
+    expect(r.rows).toHaveLength(201);
   });
 
-  it('says plainly that discovery is not available', async () => {
-    const api = createRealClient({ baseUrl: '', getToken: () => null, fetchImpl: (async () => new Response('')) as unknown as typeof fetch });
-    await expect(api.discovery()).rejects.toThrow(/not exposed/);
+  it('sends the previous run id with a follow-up', async () => {
+    const f = vi.fn(async () => new Response(frames([]), { status: 200 }));
+    const api = createRealClient({ baseUrl: '/api', getToken: () => 't', fetchImpl: f as unknown as typeof fetch });
+    await collect(api.ask('Show those as a graph', { previousRunId: 'run_1' }));
+    const init = (f.mock.calls as unknown as [string, RequestInit][])[0]?.[1] as RequestInit;
+    expect(JSON.parse(init.body as string)).toEqual({ question: 'Show those as a graph', previous_run_id: 'run_1' });
+  });
+
+  it('posts to the neighbours endpoint and nothing else writes', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ nodes: 'h_n', edges: 'h_e', node_count: 1, edge_count: 1, evidence_id: 'EV-1' }), { status: 200 }));
+    const api = createRealClient({ baseUrl: '/api', getToken: () => 't', fetchImpl: f as unknown as typeof fetch });
+    await api.neighbours('h_abcd', 'ACCT_1');
+    const [url, init] = (f.mock.calls as unknown as [string, RequestInit][])[0] as [string, RequestInit];
+    expect(url).toBe('/api/handles/h_abcd/neighbours');
+    expect(JSON.parse(init.body as string)).toEqual({ node: 'ACCT_1' });
   });
 });

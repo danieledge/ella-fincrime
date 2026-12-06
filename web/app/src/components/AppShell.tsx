@@ -49,9 +49,9 @@ export function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
-  const connectors = useQuery({
-    queryKey: ['connectors', api.mode, token],
-    queryFn: () => api.connectors(),
+  const statusQ = useQuery({
+    queryKey: ['status', api.mode, token],
+    queryFn: () => api.status(),
     retry: false,
     staleTime: 30_000,
   });
@@ -68,9 +68,13 @@ export function AppShell() {
     'ctrl+shift+l': () => toggleTheme(),
   });
 
-  const list = connectors.data;
-  const health = list ? { healthy: list.filter((c) => c.state === 'ok').length, total: list.length } : null;
-  const asOf = config.mode === 'mock' ? config.mockAsOf : new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const st = statusQ.data;
+  const list = st?.connectors;
+  // A source with an acknowledged write-access warning still works, so it counts as reachable here
+  // and is called out separately in the strip.
+  const health = list ? { healthy: list.filter((c) => c.state !== 'blocked').length, total: list.length } : null;
+  const writeWarnings = (list ?? []).filter((c) => c.write_access).map((c) => ({ id: c.id, state: c.state, banner: c.banner ?? '' }));
+  const asOf = st?.as_of ?? (config.mode === 'mock' ? config.mockAsOf : 'not reported');
 
   return (
     <EvidenceProvider
@@ -118,8 +122,9 @@ export function AppShell() {
         </main>
         <StatusStrip
           asOf={asOf}
-          modelTier={config.modelTier}
-          masking="on, tokens only"
+          modelTier={st ? (st.model.tier === 'scripted' ? 'scripted test model' : 'hosted model') : 'not reported'}
+          masking={st ? (st.masking.raw_allowed ? 'tokens by default, raw view allowed for your role' : 'on, tokens only') : 'not reported'}
+          writeWarnings={writeWarnings}
           connectors={health}
           mode={config.mode}
           onConnectorsClick={() => setConnOpen(true)}
@@ -146,14 +151,14 @@ export function AppShell() {
                   <tr key={c.id}>
                     <td className="mono">{c.id}</td>
                     <td>{c.state}</td>
-                    <td>{c.write_access ? 'detected' : 'none'}</td>
+                    <td>{c.write_access ? (c.state === 'blocked' ? 'detected, blocked' : 'detected, acknowledged') : 'none'}</td>
                     <td>{c.banner ?? ''}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
-            <p>Connector health is not available. {connectors.error instanceof Error ? connectors.error.message : ''}</p>
+            <p>Connector health is not available. {statusQ.error instanceof Error ? statusQ.error.message : ''}</p>
           )}
         </Overlay>
         <EvidenceDrawer />

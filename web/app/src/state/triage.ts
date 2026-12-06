@@ -1,48 +1,29 @@
 import { create } from 'zustand';
 
-export interface Note {
-  text: string;
-  at: string;
-}
-
-export interface TriageLocal {
+/** What the analyst has typed but not yet submitted. Once submitted it lives on the server. */
+export interface TriageDraft {
   view: string | null;
   reason: string;
-  revealed: boolean;
-  notes: Note[];
   disagreeWhy: string;
   reviewed: string[];
   independent: boolean;
-  saved: boolean;
 }
 
-const blank: TriageLocal = {
-  view: null,
-  reason: '',
-  revealed: false,
-  notes: [],
-  disagreeWhy: '',
-  reviewed: [],
-  independent: false,
-  saved: false,
-};
+const blank: TriageDraft = { view: null, reason: '', disagreeWhy: '', reviewed: [], independent: false };
 
 interface Store {
-  byAlert: Record<string, TriageLocal>;
+  drafts: Record<string, TriageDraft>;
+  /** Alerts this session has seen a finished assistant run for. */
   opened: string[];
-  get(alertId: string): TriageLocal;
-  patch(alertId: string, p: Partial<TriageLocal>): void;
+  get(alertId: string): TriageDraft;
+  patch(alertId: string, p: Partial<TriageDraft>): void;
   markOpened(alertId: string): void;
 }
 
-/**
- * The analyst's own view, notes and feedback. They live in memory for this session only: the API has no
- * endpoint to store them yet, and the screen says so.
- */
 export const useTriage = create<Store>((set, get) => ({
-  byAlert: {},
+  drafts: {},
   opened: [],
-  get: (id) => get().byAlert[id] ?? blank,
-  patch: (id, p) => set((s) => ({ byAlert: { ...s.byAlert, [id]: { ...(s.byAlert[id] ?? blank), ...p } } })),
+  get: (id) => get().drafts[id] ?? blank,
+  patch: (id, p) => set((s) => ({ drafts: { ...s.drafts, [id]: { ...(s.drafts[id] ?? blank), ...p } } })),
   markOpened: (id) => set((s) => (s.opened.includes(id) ? s : { opened: [...s.opened, id] })),
 }));

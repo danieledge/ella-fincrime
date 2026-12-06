@@ -1,5 +1,18 @@
 import { EV, EVIDENCE_TOOLS } from './data';
-import type { Alert, Claim, IndicatorHit, TriageOutput } from '../types';
+import type { Alert, Claim, IndicatorHit, Recommendation } from '../types';
+
+/** The full record the mock triage run produces, before the workspace decides what to show. */
+export interface MockTriage {
+  run_id: string;
+  alert_id: string;
+  status: string;
+  recommendation: Recommendation;
+  claims: Claim[];
+  indicator_hits: IndicatorHit[];
+  not_evaluated: string[];
+  evidence: { evidence_id: string; tool: string; content_hash: string; row_count: number }[];
+  coverage: Record<string, string>;
+}
 
 export const ALERTS: Alert[] = [
   ['ALT-0001', 'RAPID-MOVEMENT', 'PERSON_001', 'ACCT_A', '2026-03-14', 0.91],
@@ -47,7 +60,7 @@ const ref = (id: string) => {
   return { evidence_id: id, tool: t.tool, content_hash: id.slice(3).padEnd(64, '0'), row_count: t.rows };
 };
 
-export function mockTriage(alertId: string): TriageOutput | null {
+export function mockTriage(alertId: string): MockTriage | null {
   const alert = ALERTS.find((a) => a.alert_id === alertId);
   if (!alert) return null;
   const first = alertId === 'ALT-0001';
@@ -102,7 +115,5 @@ export function mockTriage(alertId: string): TriageOutput | null {
     not_evaluated: first ? ['ADVERSE-MEDIA-01'] : [],
     evidence,
     coverage: { alert: 'ok', kyc: 'ok', transactions: 'ok', screening: first ? 'failed' : 'ok' },
-    guard_events: [],
-    pins: { model_id: 'mock-model' },
   };
 }

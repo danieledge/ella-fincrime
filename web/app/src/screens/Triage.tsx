@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Radio, RadioGroup } from 'react-aria-components';
-import type { Claim, TriageOutput } from '@ella/api-client';
+import type { Claim, FeedbackInput, Workspace } from '@ella/api-client';
 import {
   ConfidenceBand,
   DISPOSITION_ORDER,
@@ -12,25 +12,20 @@ import {
   MachineInk,
   Notice,
   Overlay,
-  TabSet,
   dispositionLabel,
 } from '@ella/ui';
 import { useEvidence } from '@ella/view-registry';
 import { useApi } from '../api';
-import { WidgetFrame } from '../components/WidgetFrame';
 import { useKeys } from '../lib/keys';
-import { config } from '../config';
 import { useEvidenceStore } from '../state/evidence';
 import { useTriage } from '../state/triage';
 
-const RULE_TEXT: Record<string, string> = {
-  'RAPID-MOVEMENT': 'Large inbound funds moved out again within days.',
-  'STRUCT-CASH': 'Repeated cash deposits just under the reporting threshold.',
-  'HIGH-RISK-GEO': 'Payments to jurisdictions on the high-risk list.',
-  'WATCHLIST-PAYMENT': 'Payment to a counterparty that matches the watchlist.',
-};
-
-const WHY = ['Missing data', 'Wrong reasoning', 'Policy difference', 'Other'];
+const WHY: { key: NonNullable<FeedbackInput['differs_because']>; label: string }[] = [
+  { key: 'missing_data', label: 'Missing data' },
+  { key: 'wrong_reasoning', label: 'Wrong reasoning' },
+  { key: 'policy_difference', label: 'Policy difference' },
+  { key: 'other', label: 'Other' },
+];
 
 function ClaimList({ claims, empty }: { claims: Claim[]; empty: React.ReactNode }) {
   const ev = useEvidence();
@@ -46,73 +41,96 @@ function ClaimList({ claims, empty }: { claims: Claim[]; empty: React.ReactNode 
   );
 }
 
-function rationaleText(alertId: string, out: TriageOutput | undefined, revealed: boolean, view: string | null, reason: string): string {
+function rationaleText(w: Workspace | undefined, alertId: string): string {
   const lines = [`Alert ${alertId}. Advisory draft, not a decision.`];
-  if (view) lines.push(`Analyst view: ${dispositionLabel(view)}. ${reason}`);
-  if (out) {
-    for (const c of out.claims) lines.push(`- ${c.text} [${c.evidence_ids.join(', ')}]`);
-    if (revealed) lines.push(`Assistant suggestion: ${dispositionLabel(out.recommendation.disposition)}.`);
+  if (w?.assessment) lines.push(`Analyst view: ${dispositionLabel(w.assessment.view)}. ${w.assessment.reason}`);
+  if (w) {
+    for (const c of w.claims) lines.push(`- ${c.text} [${c.evidence_ids.join(', ')}]`);
+    if (w.recommendation) lines.push(`Assistant suggestion: ${dispositionLabel(w.recommendation.disposition)}.`);
   }
   lines.push('Values are tokens. Nothing was sent to any system.');
   return lines.join('\n');
 }
 
+const errText = (e: unknown) => (e instanceof Error ? e.message : 'The request failed.');
+
 export function Triage() {
   const { alertId } = useParams({ from: '/alerts/$alertId' });
   const api = useApi();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const ev = useEvidence();
   const store = useTriage();
-  const local = store.get(alertId);
-  const [tab, setTab] = useState('flows');
+  const draft = store.get(alertId);
   const [evOpen, setEvOpen] = useState(false);
   const [note, setNote] = useState('');
   const [say, setSay] = useState('');
-  const [started, setStarted] = useState(config.mode === 'mock');
   const registerEvidence = useEvidenceStore((s) => s.register);
 
   const alerts = useQuery({ queryKey: ['alerts', api.mode], queryFn: () => api.alerts(), retry: false });
-  const alert = alerts.data?.find((a) => a.alert_id === alertId);
-  const triage = useQuery({
-    queryKey: ['triage', api.mode, alertId],
-    enabled: started,
-    retry: false,
-    staleTime: Infinity,
-    queryFn: async () => {
-      const out = await api.triage(alertId);
-      registerEvidence(out.evidence.map((r) => ({ id: r.evidence_id, tool: r.tool, rowCount: r.row_count, hash: r.content_hash, kind: 'query' })));
-      store.markOpened(alertId);
-      return out;
+  const wsKey = ['workspace', api.mode, alertId];
+  const ws = useQuery({ queryKey: wsKey, retry: false, queryFn: () => api.workspace(alertId) });
+  const w = ws.data;
+  const setW = (next: Workspace) => qc.setQueryData(wsKey, next);
+
+  useEffect(() => {
+    if (!w?.run) return;
+    registerEvidence(w.evidence.map((r) => ({ id: r.evidence_id, tool: r.tool, rowCount: r.row_count, hash: r.content_hash, kind: 'query' })));
+    store.markOpened(alertId);
+    // Registering the same items again is harmless, and the store functions are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [w?.run?.run_id, w?.evidence.length]);
+
+  const run = useMutation({ mutationFn: () => api.runTriage(alertId), onSuccess: setW });
+  const assess = useMutation({
+    mutationFn: () =>
+      api.assess(alertId, { run_id: w?.run?.run_id ?? '', view: (draft.view ?? 'NOT_SURE') as never, reason: draft.reason.trim() }),
+    onSuccess: (next) => {
+      setW(next);
+      setSay('Your view is recorded. The assistant view is now shown.');
     },
   });
-  const views = useQuery({ queryKey: ['triage-views', api.mode, alertId], queryFn: () => api.triageViews(alertId), retry: false, staleTime: Infinity });
-  const out = triage.data;
+  const rec = w?.recommendation ?? null;
+  const agrees = w?.assessment && rec ? w.assessment.view === rec.disposition : false;
+  const feedback = useMutation({
+    mutationFn: () =>
+      api.feedback(alertId, {
+        run_id: w?.run?.run_id ?? '',
+        independent_review: draft.independent,
+        reviewed_evidence_ids: draft.reviewed,
+        ...(agrees ? {} : { differs_because: draft.disagreeWhy as never }),
+      }),
+    onSuccess: setW,
+  });
+  const addNote = useMutation({
+    mutationFn: () => api.note(alertId, note.trim()),
+    onSuccess: (next) => {
+      setW(next);
+      setNote('');
+    },
+  });
 
+  const alertRow = alerts.data?.find((a) => a.alert_id === alertId);
   const idx = alerts.data?.findIndex((a) => a.alert_id === alertId) ?? -1;
   const go = (d: number) => {
     const n = alerts.data?.[idx + d];
     if (n) void navigate({ to: '/alerts/$alertId', params: { alertId: n.alert_id } });
   };
 
-  const canReveal = Boolean(local.view) && (local.view === 'NOT_SURE' || local.reason.trim().length >= 3) && Boolean(out);
-  const reveal = () => {
-    if (!out) setSay('The assistant view is not ready yet.');
-    else if (!canReveal) setSay('Record your own view and a short reason first. Then press r.');
-    else {
-      store.patch(alertId, { revealed: true });
-      setSay('Assistant view revealed.');
-    }
+  const canRecord = Boolean(w?.run) && Boolean(draft.view) && (draft.view === 'NOT_SURE' || draft.reason.trim().length >= 3) && !w?.assessment;
+  const record = () => {
+    if (!w?.run) setSay('The assistant has not run on this alert yet.');
+    else if (w.assessment) setSay('Your view is already recorded.');
+    else if (!canRecord) setSay('Choose your own view and give a short reason first. Then press r.');
+    else assess.mutate();
   };
 
   useKeys({
-    r: reveal,
+    r: record,
     e: () => setEvOpen(true),
-    g: () => setTab('network'),
-    t: () => setTab('timeline'),
     n: () => document.getElementById('note-box')?.focus(),
     c: () => {
-      const text = rationaleText(alertId, out, local.revealed, local.view, local.reason);
-      void navigator.clipboard?.writeText(text).then(
+      void navigator.clipboard?.writeText(rationaleText(w, alertId)).then(
         () => setSay('Rationale copied as plain text.'),
         () => setSay('Copy was blocked by the browser.'),
       );
@@ -121,49 +139,37 @@ export function Triage() {
     ']': () => go(1),
   });
 
-  const claims = out?.claims ?? [];
+  const claims = w?.claims ?? [];
   const supports = claims.filter((c) => c.polarity === 'supports_suspicion');
   const mitigates = claims.filter((c) => c.polarity === 'mitigates');
   const neutral = claims.filter((c) => c.polarity === 'neutral');
-  const failed = out ? Object.entries(out.coverage).filter(([, v]) => v !== 'ok').map(([k]) => k) : [];
-  const checked = out ? Object.entries(out.coverage).filter(([, v]) => v === 'ok').map(([k]) => k) : [];
-  const rec = out?.recommendation;
-  const alertEv = out?.evidence.find((e) => e.tool.startsWith('alerts.get'));
-
-  const tabViews = useMemo(() => {
-    const v = views.data ?? [];
-    const pick = (i: number) => v[i];
-    return { flows: pick(0), timeline: pick(1), network: pick(2), records: pick(3) };
-  }, [views.data]);
-
-  const tabContent = (raw: unknown) =>
-    raw ? (
-      <WidgetFrame raw={raw} pinned={false} onPin={() => {}} hidePin />
-    ) : (
-      <Notice>{views.isPending ? 'Loading views…' : 'The API does not provide views for this alert yet.'}</Notice>
-    );
+  const failed = w ? Object.entries(w.coverage).filter(([, v]) => v !== 'ok').map(([k]) => k) : [];
+  const checked = w ? Object.entries(w.coverage).filter(([, v]) => v === 'ok').map(([k]) => k) : [];
+  const alertEv = w?.evidence.find((e) => e.tool.startsWith('alerts'));
+  const feedbackReady = agrees ? draft.reviewed.length > 0 || draft.independent : Boolean(draft.disagreeWhy);
 
   return (
     <div className="triage">
       <div className="page-head">
         <Link to="/alerts" className="small">Alerts</Link>
         <h1 className="mono">{alertId}</h1>
-        <span>{alert ? `${alert.scenario}. ${RULE_TEXT[alert.scenario] ?? ''}` : ''}</span>
+        <span>{w ? `${w.alert.scenario}. ${w.alert.rule_text}` : ''}</span>
         <span className="small">
-          Subject <span className="mono">{alert?.customer_id ?? '...'}</span>, account <span className="mono">{alert?.account_id ?? '...'}</span>
+          Subject <span className="mono">{w?.alert.customer ?? alertRow?.customer_id ?? '...'}</span>, account{' '}
+          <span className="mono">{w?.alert.account ?? alertRow?.account_id ?? '...'}</span>
         </span>
-        <span className="small muted">Source status: {alert?.status === 'open' ? 'Open' : (alert?.status ?? '...')}</span>
+        <span className="small muted">Source status: {w?.alert.status ?? alertRow?.status ?? '...'}</span>
       </div>
-      {alerts.isError ? <Notice role="alert">The alert could not be loaded: {alerts.error instanceof Error ? alerts.error.message : ''}</Notice> : null}
-      {!started ? (
+      {ws.isError ? <Notice role="alert">The alert could not be loaded: {errText(ws.error)}</Notice> : null}
+      {w && !w.run ? (
         <Notice>
           The assistant has not run on this alert. Running it calls the model and is logged.{' '}
-          <button type="button" className="btn" onClick={() => setStarted(true)}>
-            Run the assistant
+          <button type="button" className="btn" onClick={() => run.mutate()} disabled={run.isPending}>
+            {run.isPending ? 'Running…' : 'Run the assistant'}
           </button>
         </Notice>
       ) : null}
-      {triage.isError ? <Notice role="alert">The assistant run failed: {triage.error instanceof Error ? triage.error.message : 'unknown error'}</Notice> : null}
+      {run.isError ? <Notice role="alert">The assistant run failed: {errText(run.error)}</Notice> : null}
 
       <div className="triage-cols">
         <section aria-labelledby="col-facts" className="col col-facts">
@@ -171,47 +177,58 @@ export function Triage() {
           <div data-ink="source">
             <dl className="facts">
               <dt>Rule</dt>
-              <dd>{alert?.scenario} {alertEv ? <EvidenceChip meta={ev.meta(alertEv.evidence_id)} onOpen={ev.open} /> : null}</dd>
+              <dd>{w?.alert.scenario} {alertEv ? <EvidenceChip meta={ev.meta(alertEv.evidence_id)} onOpen={ev.open} /> : null}</dd>
               <dt>Score</dt>
-              <dd className="mono">{alert?.score.toFixed(2)}</dd>
+              <dd className="mono">{w?.alert.score.toFixed(2)}</dd>
               <dt>Window</dt>
-              <dd>{alert?.window_start} to {alert?.window_end}</dd>
+              <dd>{w?.alert.window_start} to {w?.alert.window_end}</dd>
               <dt>Raised</dt>
-              <dd>{alert?.created_date}</dd>
+              <dd>{w?.alert.created_date}</dd>
               <dt>What the rule looks for</dt>
-              <dd>{alert ? (RULE_TEXT[alert.scenario] ?? 'No description for this rule.') : ''}</dd>
+              <dd>{w?.alert.rule_text}</dd>
             </dl>
           </div>
           <MachineInk as="section" aria-label="Explain this alert">
             <h3 style={{ fontSize: '0.85rem', margin: '0 0 4px' }}>Explain this alert</h3>
-            {out ? (
+            {w?.run ? (
               <>
                 <ClaimList claims={neutral} empty="Nothing to add beyond the facts." />
-                {out.indicator_hits.length > 0 ? (
+                {w.indicator_hits.length > 0 ? (
                   <p className="small" style={{ marginTop: 8 }}>
-                    Indicators met: {out.indicator_hits.map((h) => h.indicator_id).join(', ')}.
+                    Indicators met: {w.indicator_hits.map((h) => h.indicator_id).join(', ')}.
                   </p>
                 ) : null}
               </>
             ) : (
-              <p className="small muted">Appears once the assistant has run. The rule description above comes from the TM platform.</p>
+              <p className="small muted">Appears once the assistant has run. The rule description above comes from the monitoring platform.</p>
             )}
           </MachineInk>
         </section>
 
         <section aria-labelledby="col-ev" className="col col-ev">
           <h2 id="col-ev" className="col-h">2 Evidence</h2>
-          <TabSet
-            label="Evidence views"
-            selected={tab}
-            onSelect={setTab}
-            tabs={[
-              { id: 'flows', label: 'Flows', content: tabContent(tabViews.flows) },
-              { id: 'timeline', label: 'Timeline', content: tabContent(tabViews.timeline) },
-              { id: 'network', label: 'Network', content: tabContent(tabViews.network) },
-              { id: 'records', label: 'Records', content: tabContent(tabViews.records) },
-            ]}
-          />
+          {w?.run ? (
+            <table className="data" aria-label="Evidence items">
+              <thead>
+                <tr>
+                  <th scope="col">Evidence</th>
+                  <th scope="col">Query</th>
+                  <th scope="col" className="num">Rows</th>
+                </tr>
+              </thead>
+              <tbody>
+                {w.evidence.map((e) => (
+                  <tr key={e.evidence_id}>
+                    <td><EvidenceChip meta={ev.meta(e.evidence_id)} onOpen={ev.open} /></td>
+                    <td className="mono">{e.tool}</td>
+                    <td className="num">{e.row_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <Notice>No evidence has been gathered yet.</Notice>
+          )}
           <div className="two-sided">
             <section aria-labelledby="sup-h">
               <h3 id="sup-h">Supports suspicion</h3>
@@ -222,12 +239,12 @@ export function Triage() {
               <ClaimList claims={mitigates} empty={<>None found. Checks done: {checked.join(', ') || 'none'}.</>} />
             </section>
           </div>
-          {out ? (
+          {w?.run ? (
             <p className="small" data-testid="not-checked">
               <strong>Not checked:</strong>{' '}
-              {failed.length + out.not_evaluated.length === 0
+              {failed.length + w.not_evaluated.length === 0
                 ? 'nothing was skipped.'
-                : [...failed.map((f) => `${f} source failed`), ...out.not_evaluated.map((n) => `${n} not evaluated`)].join('; ') + '.'}
+                : [...failed.map((f) => `${f} source failed`), ...w.not_evaluated.map((n) => `${n} not evaluated`)].join('; ') + '.'}
             </p>
           ) : null}
         </section>
@@ -238,9 +255,9 @@ export function Triage() {
             <legend>Your provisional view</legend>
             <RadioGroup
               aria-label="Your provisional view"
-              value={local.view ?? ''}
+              value={w?.assessment?.view ?? draft.view ?? ''}
               onChange={(v) => store.patch(alertId, { view: v })}
-              isDisabled={local.revealed}
+              isDisabled={Boolean(w?.assessment)}
             >
               {DISPOSITION_ORDER.map((d) => (
                 <Radio key={d} value={d} className="radio">
@@ -256,21 +273,22 @@ export function Triage() {
               id="reason"
               className="field"
               rows={2}
-              value={local.reason}
-              disabled={local.revealed}
+              value={w?.assessment?.reason ?? draft.reason}
+              disabled={Boolean(w?.assessment)}
               onChange={(e) => store.patch(alertId, { reason: e.target.value })}
             />
-            {!local.revealed ? (
-              <button type="button" className="btn btn-primary" style={{ marginTop: 8 }} aria-disabled={!canReveal} onClick={reveal}>
-                Reveal assistant view <kbd>r</kbd>
+            {!w?.assessment ? (
+              <button type="button" className="btn btn-primary" style={{ marginTop: 8 }} aria-disabled={!canRecord || assess.isPending} onClick={record}>
+                Record my view and show the assistant view <kbd>r</kbd>
               </button>
             ) : null}
           </fieldset>
           <p className="visually-hidden" role="status" aria-live="polite">{say}</p>
           {say ? <p className="small" aria-hidden="true">{say}</p> : null}
+          {assess.isError ? <Notice role="alert">{errText(assess.error)}</Notice> : null}
 
-          {!local.revealed ? (
-            <section className="hidden-rec" aria-label="Assistant view, hidden">
+          {!w?.revealed ? (
+            <section className="hidden-rec" aria-label="Assistant view, hidden" data-testid="rec-hidden">
               <p className="small muted">
                 The assistant view is not shown until you record your own. Both are kept side by side afterwards.
               </p>
@@ -278,14 +296,14 @@ export function Triage() {
                 <span /><span /><span />
               </div>
             </section>
-          ) : rec && out ? (
-            <MachineInk as="section" aria-label="Assistant recommendation">
+          ) : rec && w ? (
+            <MachineInk as="section" aria-label="Assistant recommendation" data-testid="rec-shown">
               <p className="small" style={{ margin: '0 0 6px' }}>
                 Based on: {checked.length ? checked.join(', ') : 'nothing'}.
                 {failed.length ? ` Not checked: ${failed.join(', ')}.` : ''}
               </p>
               <p className="small" style={{ margin: '0 0 6px' }}>
-                Evidence reviewed: {out.evidence.length} items. Indicators: {out.indicator_hits.length} met, {out.not_evaluated.length} not evaluated.
+                Evidence reviewed: {w.evidence.length} items. Indicators: {w.indicator_hits.length} met, {w.not_evaluated.length} not evaluated.
               </p>
               <h3 style={{ fontSize: '0.85rem' }}>Gaps</h3>
               {rec.gaps.length ? (
@@ -305,92 +323,92 @@ export function Triage() {
                 Suggested disposition: <DispositionTag value={rec.disposition} />
               </p>
               <p className="small muted" style={{ margin: 0 }}>
-                Run {out.run_id}. Model {rec.pins.model_id ?? 'unknown'}, indicator pack {rec.pins.indicator_pack_version ?? 'unknown'}.
+                Run {w.run?.run_id}. Model {rec.pins.model_id ?? w.run?.model_id ?? 'unknown'}, indicator pack {rec.pins.indicator_pack_version ?? 'unknown'}.
               </p>
             </MachineInk>
           ) : null}
 
-          {local.revealed && rec ? (
+          {w?.revealed && rec && w.assessment ? (
             <section className="feedback" aria-label="Your decision on the recommendation">
               <p>
-                Your view: <DispositionTag value={local.view ?? 'NOT_SURE'} /> Assistant: <DispositionTag value={rec.disposition} />
+                Your view: <DispositionTag value={w.assessment.view} /> Assistant: <DispositionTag value={rec.disposition} />
               </p>
-              {local.view !== rec.disposition ? (
-                <>
-                  <label className="lbl" htmlFor="why">Why do you differ?</label>
-                  <select id="why" className="field" value={local.disagreeWhy} onChange={(e) => store.patch(alertId, { disagreeWhy: e.target.value })}>
-                    <option value="">Choose</option>
-                    {WHY.map((w) => <option key={w}>{w}</option>)}
-                  </select>
-                </>
+              {w.feedback ? (
+                <p className="small" role="status" data-testid="feedback-recorded">
+                  Your feedback is recorded: {w.feedback.agrees ? 'you agree with the assistant' : `you differ (${String(w.feedback.differs_because ?? '').replace(/_/g, ' ')})`}.
+                </p>
               ) : (
-                <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-                  <legend className="small">Which evidence did you review? Agreeing needs at least one.</legend>
-                  {out?.evidence.map((e) => (
-                    <label key={e.evidence_id} className="small" style={{ display: 'flex', gap: 6, minHeight: 24 }}>
-                      <input
-                        type="checkbox"
-                        checked={local.reviewed.includes(e.evidence_id)}
-                        onChange={() =>
-                          store.patch(alertId, {
-                            reviewed: local.reviewed.includes(e.evidence_id) ? local.reviewed.filter((x) => x !== e.evidence_id) : [...local.reviewed, e.evidence_id],
-                          })
-                        }
-                      />
-                      <span className="mono">{e.evidence_id}</span> {e.tool}
-                    </label>
-                  ))}
-                  <label className="small" style={{ display: 'flex', gap: 6, minHeight: 24 }}>
-                    <input type="checkbox" checked={local.independent} onChange={(e) => store.patch(alertId, { independent: e.target.checked })} />
-                    I reviewed independently
-                  </label>
-                </fieldset>
+                <>
+                  {!agrees ? (
+                    <>
+                      <label className="lbl" htmlFor="why">Why do you differ?</label>
+                      <select id="why" className="field" value={draft.disagreeWhy} onChange={(e) => store.patch(alertId, { disagreeWhy: e.target.value })}>
+                        <option value="">Choose</option>
+                        {WHY.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                      </select>
+                    </>
+                  ) : (
+                    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+                      <legend className="small">Which evidence did you review? Agreeing needs at least one.</legend>
+                      {w.evidence.map((e) => (
+                        <label key={e.evidence_id} className="small" style={{ display: 'flex', gap: 6, minHeight: 24 }}>
+                          <input
+                            type="checkbox"
+                            checked={draft.reviewed.includes(e.evidence_id)}
+                            onChange={() =>
+                              store.patch(alertId, {
+                                reviewed: draft.reviewed.includes(e.evidence_id) ? draft.reviewed.filter((x) => x !== e.evidence_id) : [...draft.reviewed, e.evidence_id],
+                              })
+                            }
+                          />
+                          <span className="mono">{e.evidence_id}</span> {e.tool}
+                        </label>
+                      ))}
+                      <label className="small" style={{ display: 'flex', gap: 6, minHeight: 24 }}>
+                        <input type="checkbox" checked={draft.independent} onChange={(e) => store.patch(alertId, { independent: e.target.checked })} />
+                        I reviewed independently
+                      </label>
+                    </fieldset>
+                  )}
+                  <button
+                    type="button"
+                    className="btn"
+                    style={{ marginTop: 8 }}
+                    aria-disabled={!feedbackReady || feedback.isPending}
+                    onClick={() => {
+                      if (feedbackReady) feedback.mutate();
+                      else setSay('Choose a reason, or tick what you reviewed.');
+                    }}
+                  >
+                    Record my feedback
+                  </button>
+                  {feedback.isError ? <Notice role="alert">{errText(feedback.error)}</Notice> : null}
+                </>
               )}
-              <button
-                type="button"
-                className="btn"
-                style={{ marginTop: 8 }}
-                aria-disabled={local.view !== rec.disposition ? !local.disagreeWhy : !(local.reviewed.length || local.independent)}
-                onClick={() => {
-                  const ok = local.view !== rec.disposition ? Boolean(local.disagreeWhy) : local.reviewed.length > 0 || local.independent;
-                  if (ok) store.patch(alertId, { saved: true });
-                  else setSay('Choose a reason, or tick what you reviewed.');
-                }}
-              >
-                Keep my feedback
-              </button>
-              {local.saved ? <p className="small" role="status">Kept in this browser session only. The API has no feedback endpoint yet.</p> : null}
             </section>
           ) : null}
 
           <section aria-label="Notes" style={{ marginTop: 14 }}>
             <h3 className="small">Notes</h3>
-            {local.notes.map((n, i) => (
-              <HumanInk key={i} by="You" at={n.at}>{n.text}</HumanInk>
+            {(w?.notes ?? []).map((n, i) => (
+              <HumanInk key={i} by="You" at={n.recorded_at.slice(0, 16).replace('T', ' ')}>{n.text}</HumanInk>
             ))}
             <label className="lbl" htmlFor="note-box">Add a note <kbd>n</kbd></label>
             <textarea id="note-box" className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-            <button
-              type="button"
-              className="btn"
-              disabled={!note.trim()}
-              onClick={() => {
-                store.patch(alertId, { notes: [...local.notes, { text: note.trim(), at: config.mode === 'mock' ? config.mockAsOf.slice(11) : new Date().toISOString().slice(11, 16) }] });
-                setNote('');
-              }}
-            >
+            <button type="button" className="btn" disabled={!note.trim() || addNote.isPending} onClick={() => addNote.mutate()}>
               Add note
             </button>
+            {addNote.isError ? <Notice role="alert">{errText(addNote.error)}</Notice> : null}
           </section>
         </section>
       </div>
       <div className="triage-keys small muted no-print">
-        <kbd>e</kbd> evidence <kbd>g</kbd> network <kbd>t</kbd> timeline <kbd>n</kbd> note <kbd>c</kbd> copy rationale <kbd>r</kbd> reveal <kbd>[</kbd> <kbd>]</kbd> previous, next alert
+        <kbd>e</kbd> evidence <kbd>n</kbd> note <kbd>c</kbd> copy rationale <kbd>r</kbd> record view <kbd>[</kbd> <kbd>]</kbd> previous, next alert
       </div>
       <Overlay title="Evidence for this alert" isOpen={evOpen} onClose={() => setEvOpen(false)} side="right">
-        {out ? (
+        {w?.run ? (
           <ul style={{ listStyle: 'none', padding: 0 }}>
-            {out.evidence.map((e) => (
+            {w.evidence.map((e) => (
               <li key={e.evidence_id} style={{ marginBottom: 8 }}>
                 <EvidenceChip meta={ev.meta(e.evidence_id)} onOpen={(id) => { setEvOpen(false); ev.open(id); }} /> {e.tool}, {e.row_count} rows
               </li>

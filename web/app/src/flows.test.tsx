@@ -101,28 +101,32 @@ describe('Alert queue', () => {
 
 describe('Triage with assess before reveal', () => {
   const recommendation = () => screen.queryByRole('region', { name: 'Assistant recommendation' });
+  /** Opens an alert and runs the assistant on it, as an analyst would. */
+  async function open(path: string) {
+    const r = renderApp(path);
+    await userEvent.click(await screen.findByRole('button', { name: 'Run the assistant' }));
+    await screen.findByRole('table', { name: 'Evidence items' });
+    return r;
+  }
 
   it('does not put the recommendation in the page until the analyst has recorded a view', async () => {
-    renderApp('/alerts/ALT-0001');
-    await screen.findByRole('region', { name: 'Explain this alert' });
-    await screen.findAllByText(/Escalate/);
+    await open('/alerts/ALT-0001');
     expect(recommendation()).toBeNull();
     expect(screen.queryByText('Suggested disposition:')).toBeNull();
     expect(document.body.textContent).not.toMatch(/Suggested disposition/);
     // r before recording a view does nothing but say why
     await userEvent.keyboard('r');
     expect(recommendation()).toBeNull();
-    expect((await screen.findAllByText(/Record your own view/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Choose your own view/)).length).toBeGreaterThan(0);
   });
 
   it('requires a view and a reason, then reveals both side by side', async () => {
-    renderApp('/alerts/ALT-0001');
-    await screen.findByRole('region', { name: 'Explain this alert' });
+    await open('/alerts/ALT-0001');
     await userEvent.click(screen.getByRole('radio', { name: /Recommend close/ }));
     await userEvent.keyboard('r'); // no reason yet, and focus is on the radio
     expect(recommendation()).toBeNull();
     await userEvent.type(screen.getByLabelText('Reason, one line'), 'Looks like payroll');
-    await userEvent.click(screen.getByRole('button', { name: /Reveal assistant view/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Record my view and show the assistant view/ }));
     const rec = await screen.findByRole('region', { name: 'Assistant recommendation' });
     expect(within(rec).getByText('AI DRAFT')).toBeInTheDocument();
     // evidence and gaps come before the disposition
@@ -136,11 +140,10 @@ describe('Triage with assess before reveal', () => {
   });
 
   it('asks which evidence was reviewed when the analyst agrees', async () => {
-    renderApp('/alerts/ALT-0001');
-    await screen.findByRole('region', { name: 'Explain this alert' });
+    await open('/alerts/ALT-0001');
     await userEvent.click(screen.getByRole('radio', { name: /Escalate/ }));
     await userEvent.type(screen.getByLabelText('Reason, one line'), 'Fast pass-through');
-    await userEvent.click(screen.getByRole('button', { name: /Reveal assistant view/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Record my view and show the assistant view/ }));
     const fb = await screen.findByRole('region', { name: 'Your decision on the recommendation' });
     expect(within(fb).getByText(/Which evidence did you review/)).toBeInTheDocument();
     expect(within(fb).getByLabelText('I reviewed independently')).toBeInTheDocument();
@@ -148,33 +151,31 @@ describe('Triage with assess before reveal', () => {
   });
 
   it('shows both sides of the evidence and what was not checked', async () => {
-    renderApp('/alerts/ALT-0001');
+    await open('/alerts/ALT-0001');
     expect(await screen.findByRole('heading', { name: 'Supports suspicion' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Mitigates suspicion' })).toBeInTheDocument();
     expect(await screen.findByTestId('not-checked')).toHaveTextContent('screening source failed');
   });
 
   it('says "none found" with the checks done when one side is empty', async () => {
-    renderApp('/alerts/ALT-0002');
-    await screen.findByRole('region', { name: 'Explain this alert' });
+    await open('/alerts/ALT-0002');
     const sup = screen.getByRole('heading', { name: 'Supports suspicion' }).parentElement as HTMLElement;
     expect(await within(sup).findByText(/None found. Checks done: alert, kyc, transactions, screening/)).toBeInTheDocument();
   });
 
   it('has no axe violations', async () => {
-    const { container } = renderApp('/alerts/ALT-0001');
-    await screen.findByRole('region', { name: 'Explain this alert' });
+    const { container } = await open('/alerts/ALT-0001');
     await screen.findByRole('heading', { name: 'Supports suspicion' });
     await expectNoViolations(container);
   });
 
   it('keeps notes in human ink', async () => {
-    renderApp('/alerts/ALT-0001');
+    await open('/alerts/ALT-0001');
     await screen.findByRole('region', { name: 'Notes' });
     await userEvent.keyboard('n');
     expect(screen.getByLabelText(/Add a note/)).toHaveFocus();
     await userEvent.type(screen.getByLabelText(/Add a note/), 'Ask about ADDR_003');
     await act(async () => userEvent.click(screen.getByRole('button', { name: 'Add note' })));
-    expect(screen.getByText('Ask about ADDR_003').closest('[data-ink="human"]')).not.toBeNull();
+    expect((await screen.findByText('Ask about ADDR_003')).closest('[data-ink="human"]')).not.toBeNull();
   });
 });

@@ -52,6 +52,12 @@ export function useRowSource(): RowSource {
         });
         return { status: 'ok', rows };
       },
+      // Runs a read-only query on the server for one node, then reads back the two new result sets.
+      async expand(edgesHandle, node) {
+        const r = await api.neighbours(edgesHandle, node);
+        const [nodes, edges] = await Promise.all([api.rows(r.nodes), api.rows(r.edges)]);
+        return { nodes, edges };
+      },
     }),
     [api],
   );

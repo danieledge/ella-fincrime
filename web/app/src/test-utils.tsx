@@ -15,7 +15,7 @@ function Rows({ children }: { children: React.ReactNode }) {
 /** Whole app on the mock client with no delays, starting at `path`. */
 export function renderApp(path = '/') {
   resetAskForTests();
-  useTriage.setState({ byAlert: {}, opened: [] });
+  useTriage.setState({ drafts: {}, opened: [] });
   const client = createMockClient({ delayMs: 0 });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createAppRouter(createMemoryHistory({ initialEntries: [path] }));

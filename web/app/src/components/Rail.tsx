@@ -8,7 +8,7 @@ const SAVED = ['Rapid movement, last 14 days', 'Cash just under the threshold', 
 export function Rail() {
   const api = useApi();
   const { turns, ask, select } = useAsk();
-  const conns = useQuery({ queryKey: ['connectors', api.mode], queryFn: () => api.connectors(), retry: false, staleTime: 30_000 });
+  const conns = useQuery({ queryKey: ['status', api.mode], queryFn: () => api.status(), retry: false, staleTime: 30_000 });
   const alerts = useQuery({ queryKey: ['alerts', api.mode], queryFn: () => api.alerts(), retry: false, staleTime: 30_000 });
   return (
     <nav className="rail" aria-label="Workspace">
@@ -54,7 +54,7 @@ export function Rail() {
         <h2>Sources in scope</h2>
         {conns.data ? (
           <ul>
-            {conns.data.map((c) => (
+            {conns.data.connectors.map((c) => (
               <li key={c.id} className="small">
                 <span className="mono">{c.id}</span>{' '}
                 <span className="tag">{c.state === 'ok' ? 'connected' : c.state}</span>

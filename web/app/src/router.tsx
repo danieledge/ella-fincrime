@@ -1,27 +1,25 @@
-import { createRootRoute, createRoute, createRouter, type RouterHistory } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, type RouterHistory } from '@tanstack/react-router';
 import { AppShell } from './components/AppShell';
-import { Alerts } from './screens/Alerts';
-import { ExploreData, ExploreGraph } from './screens/Explore';
-import { Home } from './screens/Home';
 import { Placeholder } from './screens/Placeholder';
-import { Sources } from './screens/Sources';
-import { Triage } from './screens/Triage';
+
+// Each screen is its own chunk, so the first page does not carry the code of screens that may never
+// be opened. The shell and the placeholders stay in the entry chunk.
 
 const root = createRootRoute({ component: AppShell });
 
-const home = createRoute({ getParentRoute: () => root, path: '/', component: Home });
-const alerts = createRoute({ getParentRoute: () => root, path: '/alerts', component: Alerts });
-const triage = createRoute({ getParentRoute: () => root, path: '/alerts/$alertId', component: Triage });
+const home = createRoute({ getParentRoute: () => root, path: '/', component: lazyRouteComponent(() => import('./screens/Home'), 'Home') });
+const alerts = createRoute({ getParentRoute: () => root, path: '/alerts', component: lazyRouteComponent(() => import('./screens/Alerts'), 'Alerts') });
+const triage = createRoute({ getParentRoute: () => root, path: '/alerts/$alertId', component: lazyRouteComponent(() => import('./screens/Triage'), 'Triage') });
 const explore = createRoute({
   getParentRoute: () => root,
   path: '/explore',
-  component: ExploreData,
+  component: lazyRouteComponent(() => import('./screens/Explore'), 'ExploreData'),
   validateSearch: (s: Record<string, unknown>): { handle?: string } => ({
     handle: typeof s.handle === 'string' ? s.handle : undefined,
   }),
 });
-const exploreGraph = createRoute({ getParentRoute: () => root, path: '/explore/graph', component: ExploreGraph });
-const sources = createRoute({ getParentRoute: () => root, path: '/sources', component: Sources });
+const exploreGraph = createRoute({ getParentRoute: () => root, path: '/explore/graph', component: lazyRouteComponent(() => import('./screens/Explore'), 'ExploreGraph') });
+const sources = createRoute({ getParentRoute: () => root, path: '/sources', component: lazyRouteComponent(() => import('./screens/Sources'), 'Sources') });
 const investigations = createRoute({
   getParentRoute: () => root,
   path: '/investigations',

@@ -1,8 +1,17 @@
 import type { StreamEvent } from '@ella/stream-client';
-import { ApiError, type ApiClient, type Connector, type RespondBody } from '../types';
-import { ALERTS, mockTriage } from './alerts';
-import { EV, mockHandleRows } from './data';
-import { DISCOVERY } from './discovery';
+import type { HandleRows, Row } from '@ella/view-registry';
+import {
+  ApiError,
+  type ApiClient,
+  type Assessment,
+  type EvidenceSnapshot,
+  type RespondBody,
+  type SourceStatus,
+  type Workspace,
+} from '../types';
+import { ALERTS, mockTriage, ruleText } from './alerts';
+import { EV, EVIDENCE_TOOLS, mockHandleRows } from './data';
+import { MAPPING } from './discovery';
 import {
   specComparison,
   specDistribution,
@@ -46,8 +55,8 @@ class Run {
 }
 
 const QUERIES = [
-  { handle: 'h_flow01', language: 'SQL', text: "SELECT counterparty_from, counterparty_to, SUM(amount_base) AS amount_base\nFROM transactions\nWHERE account_id = 'ACCT_A' AND booked_at BETWEEN '2026-03-01' AND '2026-03-14'\nGROUP BY 1, 2" },
-  { handle: 'h_daily01', language: 'SQL', text: "SELECT booked_at::date AS day, SUM(CASE WHEN direction = 'CR' THEN amount_base END) AS credits,\n       SUM(CASE WHEN direction = 'DR' THEN amount_base END) AS debits\nFROM transactions\nWHERE account_id = 'ACCT_A' GROUP BY 1 ORDER BY 1" },
+  { handle: 'h_flow01', label: 'flows', language: 'sql' as const, text: "SELECT counterparty_from, counterparty_to, SUM(amount_base) AS amount_base\nFROM transactions\nWHERE account_id = 'ACCT_A' AND booked_at BETWEEN '2026-03-01' AND '2026-03-14'\nGROUP BY 1, 2" },
+  { handle: 'h_daily01', label: 'daily totals', language: 'sql' as const, text: "SELECT booked_at::date AS day, SUM(CASE WHEN direction = 'CR' THEN amount_base END) AS credits,\n       SUM(CASE WHEN direction = 'DR' THEN amount_base END) AS debits\nFROM transactions\nWHERE account_id = 'ACCT_A' GROUP BY 1 ORDER BY 1" },
 ];
 
 function scenario(question: string, run: Run, resumed = false): StreamEvent[] {
@@ -68,11 +77,14 @@ function scenario(question: string, run: Run, resumed = false): StreamEvent[] {
     out.push(
       run.ev('run_finished', {
         status: 'done',
-        answer: 'PERSON_001 and PERSON_007 share an address, and three accounts share one device.',
-        handles: { h_net1n: { rowCount: 14 }, h_net1e: { rowCount: 18 }, h_net1t: { rowCount: 4 } },
+        answer: { text: 'PERSON_001 and PERSON_007 share an address, and three accounts share one device.', figures: [] },
+        handles: ['h_net1n', 'h_net1e', 'h_net1t'],
         assumptions: ['Two hops from PERSON_001, all relationship types.'],
+        assumption: false,
         followups: ['List the shared devices', 'Compare PERSON_001 and PERSON_007', 'Show the flows into ACCT_A'],
-        queries: [{ handle: 'h_net1n', language: 'graph', text: 'MATCH (s:Person {id: "PERSON_001"})-[*1..2]-(n) RETURN n' }],
+        queries: [{ handle: 'h_net1n', label: 'network', language: 'sql', text: "SELECT * FROM links WHERE source = 'PERSON_001' OR target = 'PERSON_001' -- two hops, all link types" }],
+        concepts: [],
+        evidence: [{ handle: 'h_net1n', evidence_id: EV.network, row_count: 14 }],
       }),
     );
     return out;
@@ -88,11 +100,14 @@ function scenario(question: string, run: Run, resumed = false): StreamEvent[] {
       run.ev('view_spec', { spec: specComparison() }),
       run.ev('run_finished', {
         status: 'done',
-        answer: 'ACCT_A is far above its segment and the peer group.',
-        handles: { h_dist01: { rowCount: 37 }, h_dist02: { rowCount: 120 } },
+        answer: { text: 'ACCT_A is far above its segment and the peer group.', figures: [] },
+        handles: ['h_dist01', 'h_dist02'],
         assumptions: ['Segment means accounts with the same customer segment code.', 'Peers are all personal and business accounts, March only.'],
+        assumption: false,
         followups: ['Show the flows through ACCT_A', 'Who else shares an address with PERSON_001?'],
-        queries: [{ handle: 'h_dist01', language: 'SQL', text: "SELECT account, SUM(amount_base) AS monthly_credits\nFROM transactions WHERE direction = 'CR' AND booked_at >= '2026-03-01' GROUP BY 1" }],
+        concepts: [],
+        evidence: [{ handle: 'h_dist01', evidence_id: EV.daily, row_count: 37 }],
+        queries: [{ handle: 'h_dist01', label: 'peer totals', language: 'sql', text: "SELECT account, SUM(amount_base) AS monthly_credits\nFROM transactions WHERE direction = 'CR' AND booked_at >= '2026-03-01' GROUP BY 1" }],
       }),
     );
     return out;
@@ -112,9 +127,15 @@ function scenario(question: string, run: Run, resumed = false): StreamEvent[] {
     run.ev('view_spec', { spec: specTransactions() }),
     run.ev('run_finished', {
       status: 'done',
-      answer: 'ACCT_A passed on 94% of its credits within a day.',
-      handles: { h_flow01: { rowCount: 13 }, h_daily01: { rowCount: 14 }, h_tx01: { rowCount: 12 } },
+      answer: { text: 'ACCT_A passed on 94% of its credits within a day.', figures: [] },
+      handles: ['h_flow01', 'h_daily01', 'h_tx01'],
       assumptions: ['Window is 1 to 14 March 2026, the alert window.', 'Amounts are in the base currency.'],
+      assumption: false,
+      concepts: resumed ? [{ concept_id: 'high_risk_customer', scope: 'shared', version: 2 }] : [],
+      evidence: [
+        { handle: 'h_flow01', evidence_id: EV.flows, row_count: 13 },
+        { handle: 'h_daily01', evidence_id: EV.daily, row_count: 14 },
+      ],
       followups: ['Who else shares an address with PERSON_001?', 'Compare ACCT_A with its peer group', 'Show only credits above 9,000'],
       queries: QUERIES,
     }),
@@ -122,33 +143,86 @@ function scenario(question: string, run: Run, resumed = false): StreamEvent[] {
   return out;
 }
 
+const GOLD = [
+  { id: 'shared:high_risk_customer@2', concept_id: 'high_risk_customer', version: 2, scope: 'shared' as const, status: 'approved', basis: 'approved', label: 'High-risk customer', definition_text: 'Customers whose source risk rating is High.', count: 41 },
+  { id: 'shared:high_risk_jurisdiction@1', concept_id: 'high_risk_jurisdiction', version: 1, scope: 'shared' as const, status: 'approved', basis: 'approved', label: 'High-risk jurisdiction', definition_text: 'Counterparties in a country on the high-risk list.', count: 17 },
+];
+
 function ambiguity(question: string, run: Run): StreamEvent[] {
+  const prompt = "'high-risk' could mean more than one thing. Which one do you mean?";
   return [
     run.ev('run_started', { kind: 'ask', question }),
-    run.ev('step_started', { step: 'resolve_concepts' }),
-    run.ev('ambiguity', {
+    run.ev('step_started', { step: 'resolve_terms' }),
+    run.ev('ambiguity', { term: 'high-risk', allow_assumption: true, candidates: GOLD }),
+    run.ev('interrupt', {
+      interrupt_id: 'int_mock0001',
+      kind: 'choose_concept',
       term: 'high-risk',
+      prompt,
+      reason: 'several',
+      options: GOLD,
       allow_assumption: true,
-      candidates: [
-        { concept_id: 'high_risk_customer', version: 2, label: 'High-risk customer', definition_text: 'Customers whose source risk rating is High.', count: 41 },
-        { concept_id: 'high_risk_jurisdiction', version: 1, label: 'High-risk jurisdiction', definition_text: 'Counterparties in a country on the high-risk list.', count: 17 },
-      ],
+      preview: null,
     }),
-    run.ev('run_finished', { status: 'waiting' }),
+    run.ev('run_finished', { status: 'waiting', answer: null, handles: [], assumptions: [], assumption: false, followups: [], queries: [], evidence: [], concepts: [] }),
   ];
 }
 
-const CONNECTORS: Connector[] = [
-  { id: 'payments-store', state: 'ok', write_access: false, verified: true, banner: null, acknowledged_by: null },
-  { id: 'tm-alert-feed', state: 'ok', write_access: false, verified: true, banner: null, acknowledged_by: null },
-  { id: 'kyc-store', state: 'ok', write_access: false, verified: true, banner: null, acknowledged_by: null },
-  { id: 'screening-index', state: 'degraded', write_access: false, verified: true, banner: 'Slow responses. Some lookups time out.', acknowledged_by: null },
+const src = (id: string, datasets: string[], extra: Partial<SourceStatus> = {}): SourceStatus => ({
+  id,
+  state: 'ok',
+  write_access: false,
+  verified: true,
+  banner: '',
+  acknowledged_by: null,
+  acknowledged_at: null,
+  expires_at: null,
+  datasets,
+  connector_class: 'sql',
+  classification: 'synthetic',
+  ...extra,
+});
+
+const SOURCES: SourceStatus[] = [
+  src('payments-store', ['transactions', 'accounts']),
+  src('tm-alert-feed', ['alerts'], { connector_class: 'file-drop' }),
+  src('kyc-store', ['customers']),
+  src('screening-index', ['watchlist'], {
+    connector_class: 'search-index',
+    state: 'acknowledged',
+    write_access: true,
+    banner: 'account has write access, acknowledged by an administrator on 2026-03-01',
+    acknowledged_by: 'admin',
+    acknowledged_at: '2026-03-01T09:00:00+00:00',
+  }),
 ];
+
+const NEIGHBOUR_NODES = [
+  { id: 'ORG_099', label: 'ORG_099', type: 'org' },
+  { id: 'ACCT_Z', label: 'ACCT_Z', type: 'account' },
+];
+
+/** What the mock evidence viewer shows: a few masked rows per evidence item. */
+function evidenceRows(id: string): { columns: string[]; rows: Row[] } {
+  const rows: Row[] = [
+    { account_id: 'ACCT_A', amount: 9800, direction: 'credit', counterparty_id: 'MERCHANT_204' },
+    { account_id: 'ACCT_A', amount: 8400, direction: 'credit', counterparty_id: 'MERCHANT_31' },
+    { account_id: 'ACCT_A', amount: 7900, direction: 'debit', counterparty_id: 'ORG_014' },
+  ];
+  return { columns: Object.keys(rows[0] as Row), rows: id === EV.screening ? [] : rows };
+}
 
 export function createMockClient(opts: MockOptions = {}): ApiClient {
   const delay = opts.delayMs ?? 120;
   let n = 0;
   const pending = new Map<string, { question: string; nextSeq: number }>(); // runs waiting on a reply
+  const ran = new Set<string>();
+  const assessed = new Map<string, Assessment>();
+  const outcomes = new Map<string, NonNullable<Workspace['feedback']>>();
+  const notes = new Map<string, { text: string; recorded_at: string }[]>();
+  const extra = new Map<string, HandleRows>();
+  let expanded = 0;
+  const stamp = () => new Date(0).toISOString();
 
   async function* play(events: StreamEvent[], signal?: AbortSignal): AsyncGenerator<StreamEvent> {
     for (const e of events) {
@@ -158,9 +232,44 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
     }
   }
 
+  /** Same rules as the server: the recommendation is withheld until a view has been recorded. */
+  function workspace(alertId: string): Workspace {
+    const alert = ALERTS.find((a) => a.alert_id === alertId);
+    if (!alert) throw new ApiError('alert not found', 404);
+    const t = ran.has(alertId) ? mockTriage(alertId) : null;
+    const a = assessed.get(alertId) ?? null;
+    return {
+      alert: {
+        alert_id: alertId,
+        scenario: alert.scenario,
+        rule_text: ruleText(alert.scenario),
+        status: alert.status,
+        score: alert.score,
+        created_date: alert.created_date,
+        window_start: alert.window_start,
+        window_end: alert.window_end,
+        customer: alert.customer_id,
+        account: alert.account_id,
+      },
+      explain: [ruleText(alert.scenario), ...(t?.claims.filter((c) => c.polarity === 'neutral').map((c) => c.text) ?? [])],
+      run: t ? { run_id: t.run_id, created_at: stamp(), status: t.status, model_id: 'mock-model', prompt_version: 'p0' } : null,
+      evidence: t?.evidence ?? [],
+      claims: t?.claims ?? [],
+      indicator_hits: t?.indicator_hits ?? [],
+      not_evaluated: t?.not_evaluated ?? [],
+      coverage: t?.coverage ?? {},
+      assessment: a,
+      revealed: a !== null,
+      recommendation: a && t ? t.recommendation : null,
+      feedback: a ? (outcomes.get(alertId) ?? null) : null,
+      notes: notes.get(alertId) ?? [],
+    };
+  }
+
   return {
     mode: 'mock',
-    ask(question, signal) {
+    ask(question, o) {
+      const signal = o?.signal;
       const run = new Run(`run_mock_${String(++n).padStart(3, '0')}`);
       if (/high[- ]risk/i.test(question)) {
         const events = ambiguity(question, run);
@@ -177,7 +286,7 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
       pending.delete(runId);
       // The same run carries on: sequence numbers continue after the paused part.
       const run = new Run(runId, p.nextSeq);
-      const label = body.choice === 'high_risk_jurisdiction' ? 'High-risk jurisdiction' : 'High-risk customer';
+      const label = body.choice.includes('high_risk_jurisdiction') ? 'High-risk jurisdiction' : 'High-risk customer';
       const events = [
         run.ev('text_delta', { text: `Using "${label}" as the meaning of high-risk. ` }),
         ...scenario('flows through ACCT_A', run, true),
@@ -186,33 +295,94 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
     },
     async rows(handle, o) {
       if (delay > 0) await sleep(Math.min(delay, 80), o?.signal);
-      const r = mockHandleRows(handle, o?.limit);
+      const r = extra.get(handle) ?? mockHandleRows(handle, o?.limit);
       if (!r) throw new ApiError(`Handle ${handle} was not found.`, 404);
       return r;
     },
     async alerts() {
       return ALERTS;
     },
-    async triage(alertId) {
+    async workspace(alertId) {
+      return workspace(alertId);
+    },
+    async runTriage(alertId) {
+      if (!ALERTS.some((a) => a.alert_id === alertId)) throw new ApiError('alert not found', 404);
+      ran.add(alertId);
+      return workspace(alertId);
+    },
+    async assess(alertId, body) {
+      if (!ran.has(alertId)) throw new ApiError('run not found', 404);
+      if (assessed.has(alertId)) throw new ApiError('you have already recorded a view on this run', 409);
+      if (body.view !== 'NOT_SURE' && body.reason.trim().length < 3) throw new ApiError('give a short reason for your view', 422);
+      assessed.set(alertId, { view: body.view, reason: body.reason.trim(), recorded_at: stamp() });
+      return workspace(alertId);
+    },
+    async feedback(alertId, body) {
+      const a = assessed.get(alertId);
       const t = mockTriage(alertId);
-      if (!t) throw new ApiError('Alert not found.', 404);
-      return t;
+      if (!a || !t) throw new ApiError('record your own view before giving feedback', 409);
+      const agrees = a.view === t.recommendation.disposition;
+      if (agrees && !(body.reviewed_evidence_ids?.length || body.independent_review)) {
+        throw new ApiError('agreeing needs at least one reviewed item, or an independent review', 422);
+      }
+      if (!agrees && !body.differs_because) throw new ApiError('say why your view differs', 422);
+      outcomes.set(alertId, {
+        agrees,
+        differs_because: agrees ? null : (body.differs_because ?? null),
+        reviewed_evidence_ids: body.reviewed_evidence_ids ?? [],
+        independent_review: body.independent_review ?? false,
+        final_disposition: body.final_disposition ?? null,
+        recorded_at: stamp(),
+      });
+      return workspace(alertId);
     },
-    async triageViews(alertId) {
-      const a = ALERTS.find((x) => x.alert_id === alertId);
-      if (!a) return [];
-      return [
-        { ...specSankey(a.account_id), id: `vs_flow${alertId.slice(-4)}` },
-        { ...specTimeseries(a.account_id), id: `vs_ts${alertId.slice(-4)}` },
-        { ...specGraph(), id: `vs_net${alertId.slice(-4)}` },
-        { ...specTransactions(a.account_id), id: `vs_tx${alertId.slice(-4)}` },
-      ];
+    async note(alertId, text) {
+      notes.set(alertId, [...(notes.get(alertId) ?? []), { text, recorded_at: stamp() }]);
+      return workspace(alertId);
     },
-    async connectors() {
-      return CONNECTORS;
+    async evidence(id, o): Promise<EvidenceSnapshot> {
+      const tool = EVIDENCE_TOOLS[id];
+      if (!tool) throw new ApiError('evidence not found', 404);
+      const { columns, rows } = evidenceRows(id);
+      return {
+        evidence_id: id,
+        run_id: 'run_mock',
+        tool: tool.tool,
+        connector: tool.connector,
+        content_hash: id.slice(3).padEnd(64, '0'),
+        intact: true,
+        row_count: tool.rows,
+        truncated: false,
+        offset: o?.offset ?? 0,
+        limit: o?.limit ?? 50,
+        columns,
+        rows,
+        view: 'masked',
+      };
     },
-    async discovery() {
-      return DISCOVERY;
+    async status() {
+      return {
+        read_only: true,
+        advisory: true,
+        as_of: '2026-03-14 10:42',
+        model: { id: 'mock-model', tier: 'scripted' },
+        masking: { default: 'masked', raw_allowed: false },
+        connectors: SOURCES,
+        attention: SOURCES.filter((c) => c.state !== 'ok').map((c) => `${c.id}: ${c.banner}`),
+      };
+    },
+    async mapping() {
+      return MAPPING;
+    },
+    async neighbours(edges, node) {
+      if (!mockHandleRows(edges) && !extra.has(edges)) throw new ApiError('handle not found or expired', 404);
+      const k = ++expanded;
+      const nodes = `h_xn${k}`;
+      const edgeHandle = `h_xe${k}`;
+      const edgeRows: Row[] = NEIGHBOUR_NODES.map((m) => ({ source: node, target: m.id, type: 'pays', amount: 1200 * k }));
+      extra.set(nodes, { handle: nodes, columns: [{ field: 'id' }, { field: 'label' }, { field: 'type' }], rows: NEIGHBOUR_NODES, rowCount: 2 });
+      extra.set(edgeHandle, { handle: edgeHandle, columns: [{ field: 'source' }, { field: 'target' }, { field: 'type' }], rows: edgeRows, rowCount: 2 });
+      return { nodes, edges: edgeHandle, node_count: 2, edge_count: 2, evidence_id: EV.network };
     },
   };
 }

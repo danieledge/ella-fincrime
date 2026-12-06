@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { reduceEvent, startAsk } from '@ella/stream-client';
 import { Notice } from '@ella/ui';
-import { GraphView, TableView, fallbackTableSpec, resolveSpec, useEvidence, type GraphSpec } from '@ella/view-registry';
+import { GraphView, TableView, fallbackTableSpec, resolveSpec, toGraphRows, useEvidence, type GraphSpec } from '@ella/view-registry';
 import { useApi, useRowSource } from '../api';
 import { useKeys } from '../lib/keys';
 
@@ -61,16 +61,36 @@ export function ExploreData() {
   );
 }
 
-/** Pulls the first graph spec out of an answer to a fixed question, so the screen works the same in mock and real mode. */
-function useGraphSpec(question: string) {
+/**
+ * The questions asked, in order, to get a graph on this screen. The mock answers a network question
+ * directly. The real API builds a graph from the rows of an earlier answer, so it is asked for a
+ * small set of customers first and then for those as a graph.
+ */
+const GRAPH_STEPS: Record<'mock' | 'real', string[]> = {
+  mock: ['Who shares an address or device with PERSON_001?'],
+  real: ['Show me 5 wholesale customers', 'Show those as a graph'],
+};
+
+/** Runs the steps and pulls the first graph spec out of the last answer. */
+function useGraphSpec(steps: string[]) {
   const api = useApi();
   const [state, setState] = useState<{ status: 'loading' | 'ok' | 'none' | 'error'; spec?: GraphSpec; message?: string }>({ status: 'loading' });
+  const key = steps.join('|');
   useEffect(() => {
     const ctl = new AbortController();
     (async () => {
-      let s = startAsk(question);
+      let s = startAsk(steps[0] ?? '');
       try {
-        for await (const ev of api.ask(question, ctl.signal)) s = reduceEvent(s, ev);
+        let previous: string | null = null;
+        for (const q of steps) {
+          s = startAsk(q);
+          for await (const ev of api.ask(q, { previousRunId: previous, signal: ctl.signal })) s = reduceEvent(s, ev);
+          if (s.status === 'waiting') {
+            setState({ status: 'error', message: 'The question needs a choice from you first. Ask it on the Ask screen.' });
+            return;
+          }
+          previous = s.runId;
+        }
         const g = s.specs.map((x) => resolveSpec(x).spec).find((x) => x?.kind === 'graph');
         setState(g ? { status: 'ok', spec: g as GraphSpec } : { status: 'none' });
       } catch (e) {
@@ -78,16 +98,23 @@ function useGraphSpec(question: string) {
       }
     })();
     return () => ctl.abort();
-  }, [api, question]);
+    // `steps` is a stable constant per mode; `key` stands in for it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, key]);
   return state;
 }
 
 export function ExploreGraph() {
-  const g = useGraphSpec('Who shares an address or device with PERSON_001?');
+  const api = useApi();
+  const g = useGraphSpec(GRAPH_STEPS[api.mode]);
   const src = useRowSource();
   const ev = useEvidence();
   const spec = g.spec;
   const r = src.useRows(spec ? [spec.data.nodes, spec.data.edges] : []);
+  const graphRows = toGraphRows(
+    spec && r.status === 'ok' ? r.rows[spec.data.nodes] : undefined,
+    spec && r.status === 'ok' ? r.rows[spec.data.edges] : undefined,
+  );
   useKeys({});
   return (
     <div className="page">
@@ -104,7 +131,13 @@ export function ExploreGraph() {
       {spec && r.status === 'ok' ? (
         <section className="panel" aria-label="Link graph">
           <div className="panel-b">
-            <GraphView spec={spec} nodeRows={r.rows[spec.data.nodes]?.rows ?? []} edgeRows={r.rows[spec.data.edges]?.rows ?? []} full />
+            <GraphView
+              spec={spec}
+              nodeRows={graphRows.nodeRows}
+              edgeRows={graphRows.edgeRows}
+              full
+              onExpand={src.expand ? (node) => (src.expand as NonNullable<typeof src.expand>)(spec.data.edges, node).then((x) => toGraphRows(x.nodes, x.edges)) : undefined}
+            />
             {spec.evidence?.length ? (
               <p className="small muted" style={{ marginTop: 6 }}>
                 Evidence: {spec.evidence.join(', ')} ({ev.meta(spec.evidence[0] as string).tool ?? 'no detail'})

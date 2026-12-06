@@ -9,7 +9,8 @@ dependencies = [
   "ella-orchestration", "ella-synth", "ella-connector-sql-warehouse",
   "ella-connector-file-drop", "ella-api",
   "ella-connector-search-index", "ella-connector-sql-server", "ella-connector-rest-json",
-  "ella-connector-mcp-bridge", "ella-concepts", "ella-vault",
+  "ella-connector-mcp-bridge", "ella-concepts", "ella-vault", "ella-discovery",
+  "ella-knowledge",
 ]
 
 [dependency-groups]
@@ -41,11 +42,16 @@ ella-connector-rest-json = { workspace = true }
 ella-connector-mcp-bridge = { workspace = true }
 ella-concepts = { workspace = true }
 ella-vault = { workspace = true }
+ella-knowledge = { workspace = true }
+ella-discovery = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "connectors", "services", "synth", "tools", "tests"]
 addopts = "--import-mode=importlib -q -m 'not integration'"
-markers = ["integration: needs docker and a real server; not run by default (pytest -m integration)"]
+markers = [
+  "integration: needs docker and a real server; not run by default (pytest -m integration)",
+  "ner: needs the ella-vault `ner` extra (spaCy, Presidio) and a spaCy model; skipped when absent",
+]
 pythonpath = ["tools", "."]
 
 [tool.ruff]
@@ -72,14 +78,16 @@ packages = [
   "ella_orchestration", "ella_synth", "ella_connector_sql_warehouse",
   "ella_connector_file_drop", "ella_api", "ella_connector_search_index",
   "ella_connector_sql_server", "ella_connector_rest_json", "ella_connector_mcp_bridge", "ella_concepts",
-  "ella_vault",
+  "ella_vault", "ella_discovery",
+  "ella_knowledge",
 ]
 mypy_path = [
   "packages/ella-domain/src", "packages/ella-audit/src", "packages/ella-connector-sdk/src",
   "packages/ella-tools/src", "packages/ella-llm/src", "packages/ella-orchestration/src",
   "synth/src", "connectors/sql-warehouse/src", "connectors/file-drop/src", "services/api/src", "connectors/search-index/src",
   "connectors/sql-server/src", "connectors/rest-json/src", "connectors/mcp-bridge/src",
-  "packages/ella-concepts/src", "packages/ella-vault/src",
+  "packages/ella-concepts/src", "packages/ella-vault/src", "packages/ella-discovery/src",
+  "packages/ella-knowledge/src",
 ]
 
 [[tool.mypy.overrides]]

@@ -82,3 +82,54 @@ Build and test only:
 
 Not used on purpose: Highcharts, AG Grid Enterprise, tldraw, elkjs, BlockNote XL packages.
 ESLint rejects imports of them.
+
+## Local NER redactor (ella-vault extra `ner`, optional, not in the base install)
+
+Read from package metadata on 2026-12-06 in a separate environment (`tools/licence_check.py`
+reports 0 not allowed there). Used by `ella_vault.redact_ner` for free-text redaction inside the
+perimeter (docs/adr/0042). The base install and the default tests do not need any of it.
+
+| Package | Version | Licence | Notes |
+|---|---|---|---|
+| spacy | 3.8.18 | MIT | NLP pipeline. Pulls thinc (MIT), blis (BSD), cymem, preshed, murmurhash, srsly, catalogue, wasabi, weasel, confection, spacy-legacy, spacy-loggers (all MIT), numpy (BSD-3-Clause and others), typer, rich, jinja2, smart_open, cloudpathlib, requests, tqdm |
+| presidio-analyzer | 2.2.366 | MIT | Optional engine around the same spaCy model. Pulls regex, tldextract (BSD-3-Clause), phonenumbers (Apache-2.0), PyYAML |
+| regex | 2026.12.2 | Apache-2.0 AND CNRI-Python | Via presidio-analyzer. CNRI-Python is a permissive, OSI-approved licence; `tools/licence_check.py` now allows it |
+| tqdm | 4.70.1 | MPL-2.0 AND MIT | Via spaCy. Unmodified, same treatment as the other MPL-2.0 packages above |
+| en_core_web_sm | 3.8.0 | MIT | spaCy English model, 15 MB. Installed as a wheel from the spaCy models release page, not from PyPI. Trained on OntoNotes 5, which Explosion states it licenses for commercial use; WordNet 3.0 licence (permissive) for the lemmatiser tables |
+| en_core_web_md | 3.8.0 | MIT | Same as sm with word vectors, 55 MB. Evaluated; better recall than sm |
+
+Considered and not adopted, licences read from the model cards on 2026-12-06:
+
+| Candidate | Licence | Decision |
+|---|---|---|
+| gliner (code) and urchade/gliner_multi-v2.1 (model) | Apache-2.0 | Permissive. Not evaluated: needs PyTorch and a 1 GB model, which is a different footprint. Recorded as the next candidate for other scripts and for names small spaCy models label as organisations |
+| urchade/gliner_multi_pii-v1, knowledgator/gliner-pii-base-v1.0 | Apache-2.0 | Same as above |
+| dslim/bert-base-NER | MIT | Permissive model licence over CoNLL-2003 training data (a Reuters corpus with its own research terms). Not adopted until that data licence is cleared |
+| spaCy `xx_ent_wiki_sm` | MIT (model), CC BY 4.0 (WikiNER training data) | Permissive with attribution. Not evaluated; a candidate for non-English names |
+| any model whose card says CC BY-NC | non-commercial | Refused. `NerRedactor` also refuses to load a spaCy model whose metadata licence is not on `ALLOWED_MODEL_LICENCES` |
+
+`httpx` (BSD-3-Clause, already listed) is now also a direct dependency of ella-vault, for the
+local-LLM redactor's calls to an OpenAI-compatible endpoint on localhost.
+
+## ella-knowledge (knowledge bootstrap)
+
+| Package | Version | Licence | Use |
+|---|---|---|---|
+| sqlglot | 30.x | MIT | Reads SQL (lineage, CASE, WHERE, joins). Parsing only; nothing is executed |
+| pypdf | 7.3.0 | BSD-3-Clause | Extracts text from PDF uploads. Pure Python, no rendering |
+| PyYAML | 6.x | MIT | dbt schema files and the optional column mapping file (safe_load only) |
+| gitleaks | 8.x, optional | MIT | Secret scan, used when the binary is on the path; the built-in rules run either way. Not a Python dependency |
+
+DOCX is read with the standard library (zipfile and ElementTree, after refusing DOCTYPE and entity
+declarations). Considered and not installed: Docling and MarkItDown (MIT) for richer PDF and Office
+conversion; they pull heavy dependency trees and can be added behind the same text interface.
+
+## ella-discovery
+
+Direct dependencies added by `packages/ella-discovery`, read from package metadata on 2026-12-06.
+Everything else it imports is already listed above or is in the standard library.
+
+| Package | Licence | Use |
+|---|---|---|
+| PyYAML | MIT | Reading and writing the versioned mapping documents |
+| pydantic | MIT | Models for runs, proposals and mappings (already a dependency of other packages) |

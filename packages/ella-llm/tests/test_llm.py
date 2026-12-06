@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import json
 
-import pytest
-from ella_llm import ChatMessage, ChatRequest, FakeChatModel, OpenAICompatibleChatModel
+from ella_llm import ChatMessage, ChatRequest, FakeChatModel
 
 
 def req(payload: dict[str, object]) -> ChatRequest:
@@ -46,8 +45,3 @@ def test_fake_default_claims_cite_the_hit_evidence() -> None:
     assert out["proposed_disposition"] == "ESCALATE"
     assert out["claims"][0]["evidence_ids"] == ["EV-1"]
     assert out["claims"][-1]["kind"] == "inference"
-
-
-def test_real_adapter_is_a_stub() -> None:
-    with pytest.raises(NotImplementedError):
-        OpenAICompatibleChatModel("http://gateway.invalid", "m").complete(req(payload()))

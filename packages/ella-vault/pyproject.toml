@@ -1,0 +1,18 @@
+[project]
+name = "ella-vault"
+version = "0.0.1"
+description = "Tokenisation vault, field classification, free-text scrubber and outbound leak scanner."
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["ella-domain", "ella-connector-sdk", "cryptography>=44"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ella_vault"]
+
+[tool.uv.sources]
+ella-domain = { workspace = true }
+ella-connector-sdk = { workspace = true }

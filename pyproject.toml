@@ -1,0 +1,67 @@
+[project]
+name = "ella-fincrime"
+version = "0.0.1"
+description = "ELLA workspace root. Not published."
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = [
+  "ella-domain", "ella-audit", "ella-connector-sdk", "ella-tools", "ella-llm",
+  "ella-orchestration", "ella-synth", "ella-connector-sql-warehouse",
+  "ella-connector-file-drop", "ella-api",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "httpx>=0.27", "ruff>=0.8", "mypy>=1.13"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "connectors/*", "services/*", "synth"]
+
+[tool.uv.sources]
+ella-domain = { workspace = true }
+ella-audit = { workspace = true }
+ella-connector-sdk = { workspace = true }
+ella-tools = { workspace = true }
+ella-llm = { workspace = true }
+ella-orchestration = { workspace = true }
+ella-synth = { workspace = true }
+ella-connector-sql-warehouse = { workspace = true }
+ella-connector-file-drop = { workspace = true }
+ella-api = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "connectors", "services", "synth", "tools", "tests"]
+addopts = "--import-mode=importlib -q"
+pythonpath = ["tools"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S608", "S105", "S106"]
+"tests/**" = ["S101", "S608", "S105", "S106"]
+"tools/**" = ["S101"]
+"synth/**" = ["S311"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+explicit_package_bases = true
+packages = [
+  "ella_domain", "ella_audit", "ella_connector_sdk", "ella_tools", "ella_llm",
+  "ella_orchestration", "ella_synth", "ella_connector_sql_warehouse",
+  "ella_connector_file_drop", "ella_api",
+]
+mypy_path = [
+  "packages/ella-domain/src", "packages/ella-audit/src", "packages/ella-connector-sdk/src",
+  "packages/ella-tools/src", "packages/ella-llm/src", "packages/ella-orchestration/src",
+  "synth/src", "connectors/sql-warehouse/src", "connectors/file-drop/src", "services/api/src",
+]

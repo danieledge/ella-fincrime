@@ -56,6 +56,9 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 dist/
 build/
 *.egg-info/

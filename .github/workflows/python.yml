@@ -1,0 +1,26 @@
+name: python
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  LANGSMITH_TRACING: "false"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      - name: Install from the lockfile
+        run: uv sync --frozen
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Types
+        run: uv run mypy
+      - name: Licence allow-list
+        run: uv run python tools/licence_check.py
+      - name: Tests (no network, no API key)
+        run: uv run pytest

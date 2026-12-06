@@ -1,0 +1,100 @@
+"""Stable surrogate tokens for the ask path, kept in the platform's own store.
+
+The triage vault numbers tokens per run. A chat user types a token from an earlier answer
+("PERSON_148"), so these have to survive between requests: each (kind, raw value) gets the
+next number of its kind once and keeps it. This is still a stand-in for the tokenisation
+gateway (docs/adr/0003); it is not a privacy control on its own.
+"""
+
+from __future__ import annotations
+
+import re
+import sqlite3
+import threading
+from pathlib import Path
+from typing import Any
+
+_RAW_ID_SHAPE = re.compile(r"\b(?:CUST|ACC|CP)-\d{4}\b")
+TOKEN_SHAPE = re.compile(r"\b(?:PERSON|ACCT|MERCHANT|NAME)_\d+\b")
+
+
+class TokenLeak(Exception):
+    """A raw identifying value is about to leave the boundary."""
+
+
+class PersistentTokenVault:
+    def __init__(self, path: str | Path) -> None:
+        self._lock = threading.RLock()
+        self._db = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        self._db.execute(
+            "CREATE TABLE IF NOT EXISTS tokens (kind TEXT NOT NULL, raw TEXT NOT NULL, "
+            "n INTEGER NOT NULL, PRIMARY KEY (kind, raw), UNIQUE (kind, n))"
+        )
+        self._fwd: dict[tuple[str, str], str] = {}
+        self._rev: dict[str, str] = {}
+        for kind, raw, n in self._db.execute("SELECT kind, raw, n FROM tokens"):
+            tok = f"{kind}_{n}"
+            self._fwd[(kind, raw)] = tok
+            self._rev[tok] = raw
+
+    def token(self, kind: str, raw: str) -> str:
+        with self._lock:
+            tok = self._fwd.get((kind, raw))
+            if tok is not None:
+                return tok
+            n = self._db.execute(
+                "SELECT COALESCE(MAX(n), 0) + 1 FROM tokens WHERE kind=?", (kind,)
+            ).fetchone()[0]
+            self._db.execute("INSERT INTO tokens (kind, raw, n) VALUES (?,?,?)", (kind, raw, n))
+            tok = f"{kind}_{n}"
+            self._fwd[(kind, raw)] = tok
+            self._rev[tok] = raw
+            return tok
+
+    def register(self, kind: str, values: list[str]) -> None:
+        """Assign tokens in sorted order, so numbering is the same wherever the data came from."""
+        with self._lock:
+            new = [v for v in sorted(set(values)) if (kind, v) not in self._fwd]
+            if not new:
+                return
+            n = self._db.execute(
+                "SELECT COALESCE(MAX(n), 0) FROM tokens WHERE kind=?", (kind,)
+            ).fetchone()[0]
+            rows = [(kind, v, n + i + 1) for i, v in enumerate(new)]
+            self._db.execute("BEGIN")  # one commit for the batch, not one per value
+            try:
+                self._db.executemany("INSERT INTO tokens (kind, raw, n) VALUES (?,?,?)", rows)
+                self._db.execute("COMMIT")
+            except BaseException:
+                self._db.execute("ROLLBACK")
+                raise
+            for k, v, num in rows:
+                self._fwd[(k, v)] = f"{k}_{num}"
+                self._rev[f"{k}_{num}"] = v
+
+    def lookup(self, tok: str) -> str | None:
+        """Token to raw, for the trusted side only (resolving a user's question to a query)."""
+        return self._rev.get(tok)
+
+    def scrub(self, obj: Any) -> Any:
+        if isinstance(obj, str):
+            out = obj
+            for (_, raw), tok in sorted(self._fwd.items(), key=lambda kv: -len(kv[0][1])):
+                if raw in out:
+                    out = out.replace(raw, tok)
+            return out
+        if isinstance(obj, list):
+            return [self.scrub(x) for x in obj]
+        if isinstance(obj, dict):
+            return {k: self.scrub(v) for k, v in obj.items()}
+        return obj
+
+    def assert_clean(self, text: str) -> None:
+        for _, raw in self._fwd:
+            if len(raw) >= 3 and raw in text:
+                raise TokenLeak("a registered raw value is present in outbound text")
+        if _RAW_ID_SHAPE.search(text):
+            raise TokenLeak("an unregistered id-shaped value is present in outbound text")
+
+    def rehydrate(self, text: str) -> str:
+        return TOKEN_SHAPE.sub(lambda m: self._rev.get(m.group(0), m.group(0)), text)

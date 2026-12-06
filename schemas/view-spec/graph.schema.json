@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/graph.schema.json",
+  "title": "View spec: graph",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "data",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "graph"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nodes",
+            "edges"
+          ],
+          "properties": {
+            "nodes": {
+              "$ref": "common.schema.json#/$defs/handle"
+            },
+            "edges": {
+              "$ref": "common.schema.json#/$defs/handle"
+            },
+            "nodeCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "edgeCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sampled": {
+              "type": "boolean"
+            }
+          }
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [],
+          "properties": {
+            "focus": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "layout": {
+              "enum": [
+                "force",
+                "hierarchy",
+                "radial"
+              ]
+            },
+            "highlightPaths": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "nodes"
+                ],
+                "properties": {
+                  "nodes": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 64
+                    }
+                  },
+                  "label": {
+                    "$ref": "common.schema.json#/$defs/plainText"
+                  }
+                }
+              }
+            },
+            "clusterBy": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "edgeWeight": {
+              "$ref": "common.schema.json#/$defs/field"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

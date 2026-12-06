@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/sankey.schema.json",
+  "title": "View spec: sankey",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "data",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "sankey"
+        },
+        "data": {
+          "$ref": "common.schema.json#/$defs/dataRef"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "target",
+            "value"
+          ],
+          "properties": {
+            "source": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "target": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "value": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/plainText"
+              },
+              "maxItems": 6
+            },
+            "minFlowShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "valueFormat": {
+              "$ref": "common.schema.json#/$defs/format"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

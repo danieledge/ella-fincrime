@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/table.schema.json",
+  "title": "View spec: table",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "data",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "table"
+        },
+        "data": {
+          "$ref": "common.schema.json#/$defs/dataRef"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "columns"
+          ],
+          "properties": {
+            "columns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "$ref": "common.schema.json#/$defs/column"
+              }
+            },
+            "sort": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field"
+              ],
+              "properties": {
+                "field": {
+                  "$ref": "common.schema.json#/$defs/field"
+                },
+                "direction": {
+                  "enum": [
+                    "asc",
+                    "desc"
+                  ]
+                }
+              }
+            },
+            "highlight": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "field",
+                  "op",
+                  "value"
+                ],
+                "properties": {
+                  "field": {
+                    "$ref": "common.schema.json#/$defs/field"
+                  },
+                  "op": {
+                    "enum": [
+                      "eq",
+                      "gt",
+                      "lt"
+                    ]
+                  },
+                  "value": {
+                    "type": [
+                      "string",
+                      "number",
+                      "boolean"
+                    ]
+                  },
+                  "tone": {
+                    "enum": [
+                      "notice",
+                      "warning"
+                    ]
+                  }
+                }
+              }
+            },
+            "rowEvidenceField": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "pageSize": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 200
+            }
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

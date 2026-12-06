@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Triage graph. The only package that imports langgraph."
 requires-python = ">=3.12"
 classifiers = ["Private :: Do Not Upload"]
-dependencies = ["ella-domain", "ella-tools", "ella-llm", "langgraph>=1.2,<2"]
+dependencies = ["ella-domain", "ella-tools", "ella-llm", "ella-concepts", "ella-connector-sdk", "langgraph>=1.2,<2", "jsonschema>=4"]
 
 [build-system]
 requires = ["hatchling"]
@@ -17,3 +17,5 @@ packages = ["src/ella_orchestration"]
 ella-domain = { workspace = true }
 ella-tools = { workspace = true }
 ella-llm = { workspace = true }
+ella-concepts = { workspace = true }
+ella-connector-sdk = { workspace = true }

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/distribution.schema.json",
+  "title": "View spec: distribution",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "data",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "distribution"
+        },
+        "data": {
+          "$ref": "common.schema.json#/$defs/dataRef"
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "field"
+          ],
+          "properties": {
+            "field": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "chart": {
+              "enum": [
+                "histogram",
+                "box"
+              ]
+            },
+            "bins": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 100
+            },
+            "peerGroup": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "handle"
+              ],
+              "properties": {
+                "handle": {
+                  "$ref": "common.schema.json#/$defs/handle"
+                },
+                "field": {
+                  "$ref": "common.schema.json#/$defs/field"
+                }
+              }
+            },
+            "valueFormat": {
+              "$ref": "common.schema.json#/$defs/format"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

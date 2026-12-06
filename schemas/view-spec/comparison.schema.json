@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/comparison.schema.json",
+  "title": "View spec: comparison",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    },
+    {
+      "type": "object",
+      "required": [
+        "data",
+        "body"
+      ],
+      "properties": {
+        "kind": {
+          "const": "comparison"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "left",
+            "right"
+          ],
+          "properties": {
+            "left": {
+              "$ref": "common.schema.json#/$defs/handle"
+            },
+            "right": {
+              "$ref": "common.schema.json#/$defs/handle"
+            }
+          }
+        },
+        "body": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "attributes"
+          ],
+          "properties": {
+            "leftLabel": {
+              "$ref": "common.schema.json#/$defs/plainText"
+            },
+            "rightLabel": {
+              "$ref": "common.schema.json#/$defs/plainText"
+            },
+            "keyField": {
+              "$ref": "common.schema.json#/$defs/field"
+            },
+            "attributes": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 40,
+              "items": {
+                "$ref": "common.schema.json#/$defs/column"
+              }
+            },
+            "flagDifferences": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "unevaluatedProperties": false
+}

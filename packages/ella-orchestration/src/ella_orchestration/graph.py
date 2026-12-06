@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import lru_cache
 from typing import Any
 
+from ella_concepts import refuse_assumptions
+from ella_concepts.guard import HasBasis
 from ella_domain import AuditSink
 from ella_llm import ChatModelPort
 from ella_tools import ToolRuntime
@@ -54,8 +57,14 @@ def run_triage(
     model: ChatModelPort,
     audit: AuditSink,
     config: TriageConfig | None = None,
+    inputs_from: Sequence[HasBasis] = (),
 ) -> dict[str, Any]:
-    """Run the graph once and return the output record. Same inputs give the same output."""
+    """Run the graph once and return the output record. Same inputs give the same output.
+
+    `inputs_from` are result handles the investigator started from. A result that rests on an
+    assumption or an unapproved definition is refused here, before anything runs.
+    """
+    refuse_assumptions(inputs_from, use="a triage recommendation")
     cfg = config or TriageConfig()
     ctx = TriageContext(tools=tools, model=model, audit=audit, vault=TokenVault(), config=cfg)
     with tools.invocation(run_id):  # fresh call budget for this triage or replay only

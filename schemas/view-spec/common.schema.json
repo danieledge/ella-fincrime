@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/common.schema.json",
+  "$defs": {
+    "handle": {
+      "type": "string",
+      "pattern": "^h_[0-9a-z]{4,32}$"
+    },
+    "evidenceId": {
+      "type": "string",
+      "pattern": "^EV-[0-9A-Za-z]{6,64}$"
+    },
+    "field": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "format": {
+      "enum": [
+        "text",
+        "integer",
+        "number",
+        "currency",
+        "percent",
+        "date",
+        "datetime",
+        "token"
+      ]
+    },
+    "plainText": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^[^<>]*$"
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "field"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/field"
+        },
+        "label": {
+          "$ref": "#/$defs/plainText"
+        },
+        "format": {
+          "$ref": "#/$defs/format"
+        }
+      }
+    },
+    "dataRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handle"
+      ],
+      "properties": {
+        "handle": {
+          "$ref": "#/$defs/handle"
+        },
+        "rowCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sampled": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

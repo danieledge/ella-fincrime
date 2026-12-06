@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ella.invalid/schemas/view-spec/envelope.schema.json",
+  "title": "View spec envelope",
+  "type": "object",
+  "required": [
+    "specVersion",
+    "id",
+    "kind",
+    "title",
+    "a11y",
+    "body"
+  ],
+  "properties": {
+    "specVersion": {
+      "const": "1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^vs_[0-9A-Za-z]{4,32}$"
+    },
+    "kind": {
+      "enum": [
+        "table",
+        "stat-tiles",
+        "timeseries",
+        "sankey",
+        "graph",
+        "distribution",
+        "comparison"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^<>]*$"
+    },
+    "caption": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^[^<>]*$"
+    },
+    "data": {
+      "type": "object"
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/evidenceId"
+      },
+      "uniqueItems": true,
+      "maxItems": 200
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "node": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "engine": {
+          "type": "string",
+          "maxLength": 64
+        }
+      }
+    },
+    "a11y": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary"
+      ],
+      "properties": {
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600,
+          "pattern": "^[^<>]*$"
+        }
+      }
+    },
+    "body": {
+      "type": "object"
+    },
+    "notice": {
+      "type": "string",
+      "maxLength": 500,
+      "pattern": "^[^<>]*$"
+    }
+  }
+}

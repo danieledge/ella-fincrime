@@ -1,0 +1,24 @@
+[project]
+name = "ella-discovery"
+version = "0.0.1"
+description = "Read-only source discovery: profiling, mapping proposals to the canonical model, review state."
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = [
+  "ella-domain", "ella-connector-sdk", "ella-tools", "ella-llm", "ella-vault",
+  "pydantic>=2.12,<3", "pyyaml>=6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ella_discovery"]
+
+[tool.uv.sources]
+ella-domain = { workspace = true }
+ella-connector-sdk = { workspace = true }
+ella-tools = { workspace = true }
+ella-llm = { workspace = true }
+ella-vault = { workspace = true }

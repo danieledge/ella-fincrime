@@ -38,5 +38,5 @@ Design decisions are in docs/adr/0060 to 0064.
 - The synthetic name pools were written alongside the synonym lists, so accuracy on a real source
   will be lower. The evaluation prints a positional-names subset to show how far values alone go.
 - Joins across datasets work on SQL sources in the database and on search indices in the connector, within fixed limits (ADR 0090).
-- Real-server results and the known false auto-accept on denormalised search documents are in ADR 0094.
+- Real-server results are in ADR 0094. The false auto-accept on denormalised search documents it recorded is fixed by ADR 0120 (entity scope, one field per attribute, name-only cap); the current numbers are there.
 - Only customers, accounts and transactions are in the catalogue so far.

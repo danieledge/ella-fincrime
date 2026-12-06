@@ -557,6 +557,10 @@ def _py(v: Any, typ: str) -> Any:
         return date.fromisoformat(v)
     if typ.startswith("datetime2") and isinstance(v, str):
         return datetime.fromisoformat(v)
+    if typ.lower().startswith(("nvarchar", "varchar")) and not isinstance(v, str):
+        # a multi-row VALUES list takes the type with the highest precedence, so a number
+        # among text would turn the whole list numeric and fail on the first real string
+        return str(v)
     return v
 
 

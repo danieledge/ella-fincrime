@@ -33,7 +33,7 @@ from .entities import Assignment, assign_columns, embedded_entities, infer_entit
 from .introspect import introspect_schema
 from .keys import find_joins, key_candidates
 from .llm import apply_llm, run_llm
-from .matching import MIN_CANDIDATE, Col, ObjCtx, propose_transform
+from .matching import MIN_CANDIDATE, NAME_ONLY_CEILING, Col, ObjCtx, propose_transform
 from .model import (
     Alternative,
     CodeList,
@@ -58,6 +58,7 @@ from .model import (
 from .privacy import LeakGate, card, safe_name
 from .profile import ColumnData, apply_personal_bucketing, profile_column
 from .sampling import BudgetExhausted, CircuitOpen, Sampler, flatten
+from .scope import analyse, scope_of
 from .text import has_token, name_similarity
 from .validation import apply_validation, validate_all
 
@@ -339,6 +340,12 @@ def run_pipeline(inp: PipelineInput) -> RunResult:
 
         c.entity_of = entity_of
 
+        def key_of(name: str, _c: dict[str, ObjCtx] = ctxs) -> str | None:
+            o = _c.get(name)
+            return (o.declared_key or (o.key_fields[0] if o.key_fields else None)) if o else None
+
+        c.key_of = key_of
+
     # 8. map -----------------------------------------------------------------------------
     stage("map", "proposing field mappings")
     proposals: list[FieldProposal] = []
@@ -346,12 +353,21 @@ def run_pipeline(inp: PipelineInput) -> RunResult:
     codes: list[CodeList] = []
     for n, ent in entities.items():
         ctx = ctxs[n]
+        groups = analyse(ctx, ent.entity)
+        scopes = scope_of(groups)
+        for gp in groups:
+            for m in gp.members:
+                if gp.verdict != "own" and gp.entity:
+                    ctx.cols[m].foreign = gp.entity  # the name of a copy speaks for the copy
         main = (
-            assign_columns(ctx, ent.entity)
+            assign_columns(ctx, ent.entity, scopes)
             if ent.entity
             else [Assignment(c, [], None) for c in ctx.cols.values()]
         )
+        uncertain = ent.needs_you  # before a denormalised object is flagged for being one
         emb = embedded_entities(ctx, ent.entity, main)
+        copied = sorted({g.entity for g in groups if g.verdict == "copy" and g.entity} - set(emb))
+        emb = [*emb, *copied]
         if emb:
             ent = ent.model_copy(update={"secondary": emb, "denormalised": True, "needs_you": True})
             entities[n] = ent
@@ -365,8 +381,28 @@ def run_pipeline(inp: PipelineInput) -> RunResult:
             for s in emb
         ]
         for entity, primary, reason in plan:
-            asg = main if primary else assign_columns(ctx, entity)
+            if primary:
+                asg = main
+            else:
+                members = {
+                    m
+                    for g in groups
+                    if g.entity == entity and g.verdict != "own"
+                    for m in g.members
+                }
+                for col_ in ctx.cols.values():
+                    col_.foreign = ""  # read as the copy's own entity: its names speak for it
+                asg = assign_columns(ctx, entity, only=members or None)
             ps = [_proposal(a, ctx, entity, primary, lim, inp, codes) for a in asg]
+            if primary and uncertain:
+                # the object's own type is in doubt, so none of its fields is settled
+                note = f"object type uncertain: {n} may not be {entity}"
+                ps = [
+                    q.model_copy(update={"needs_you": True, "flags": [*q.flags, note]})
+                    if q.target
+                    else q
+                    for q in ps
+                ]
             if entity is None:
                 ps = []  # reference data or unknown: inventoried in the dictionary, no field proposals
             proposals.extend(ps)
@@ -826,6 +862,11 @@ def _proposal(
     masks = [m for m, _ in col.prof.masks[:3]]
     if a.chosen is None:
         top = a.ranked[0] if a.ranked else None
+        named = next((x for x in a.ranked if x.parts.get("name", 0.0) >= 0.6), None)
+        if named is not None and not any(f.startswith("copy of") for f in a.flags):
+            a.flags.append(
+                f"named like {named.attr.name} but the values do not fit it: left unmapped"
+            )
         return FieldProposal(
             key=key,
             object=obj,
@@ -835,7 +876,9 @@ def _proposal(
             confidence=round(1 - calibrate(top.raw), 4) if top else 0.9,
             raw_score=top.raw if top else 0.0,
             band="high" if not top or top.raw < MIN_CANDIDATE else "low",
-            needs_you=bool(top and top.raw >= MIN_CANDIDATE),
+            needs_you=bool(top and top.raw >= MIN_CANDIDATE)
+            or named is not None
+            or any(f.startswith(("copy of", "scope unclear")) for f in a.flags),
             critical=False,
             pii_class=pf.data_class,
             alternatives=[
@@ -860,6 +903,8 @@ def _proposal(
     if a.contested:
         adj *= 0.85
     conf = calibrate(adj)
+    if "evidence is the name only" in s.flags:
+        conf = min(conf, NAME_ONLY_CEILING)  # a name alone never reaches the bulk-accept floor
     tr, tev, tfl = propose_transform(col, attr, ctx, list(s.flags))
     flags = [*a.flags, *(f for f in s.flags if f != "minor_units"), *tfl]
     unmapped_share = 0.0
@@ -915,6 +960,11 @@ def _finalise(p: FieldProposal, below: float) -> FieldProposal:
                 "best fit",
                 "look-alike name",
                 "constant value",
+                "signals disagree",
+                "competes with",
+                "scope unclear",
+                "copy of",
+                "object type uncertain",
             )
         )
         or "almost as well" in f

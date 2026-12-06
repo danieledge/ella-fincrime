@@ -13,10 +13,14 @@ from dataclasses import dataclass, field
 from .canonical import ENTITIES, ENTITY_LABELS, ENTITY_NAME_WORDS, Attr
 from .matching import MIN_CANDIDATE, Col, ObjCtx, Scored, score_pair
 from .model import EntityScore, ObjectEntity
+from .scope import Group
 from .text import has_token
 
 NAME_BONUS = 0.18
 MIN_ENTITY = 0.32
+COMPETES = 0.5  # a second field this close to an attribute is a rival for it
+COMPETES_KEY = MIN_CANDIDATE  # for a key chosen on uniqueness alone, any candidate is
+ALIAS_MATCH = 0.99  # share of sampled values two columns must repeat to count as one field
 
 
 def entity_scores(obj: ObjCtx) -> list[EntityScore]:
@@ -110,14 +114,41 @@ class Assignment:
     flags: list[str] = field(default_factory=list)
 
 
-def assign_columns(obj: ObjCtx, entity: str | None) -> list[Assignment]:
-    """Greedy one-to-one assignment, best scores first. Everything else stays unmapped."""
+def _weak_key(s: Scored) -> bool:
+    """A key picked because it is unique, not because its name says so."""
+    return s.attr.key and s.parts.get("name", 0.0) < 0.5
+
+
+def is_alias(a: Col, b: Col) -> bool:
+    """Two columns holding the same values row for row: a duplicate of one field, not two."""
+    va, vb = a.data.values, b.data.values
+    if len(va) < 8 or len(va) != len(vb):
+        return False
+    return bool(sum(x == y for x, y in zip(va, vb, strict=True)) / len(va) >= ALIAS_MATCH)
+
+
+def assign_columns(
+    obj: ObjCtx, entity: str | None, scopes: dict[str, Group] | None = None, *,
+    only: set[str] | None = None,
+) -> list[Assignment]:  # fmt: skip
+    """Greedy one-to-one assignment, best scores first. Everything else stays unmapped.
+
+    `scopes` maps a column to the group that makes it a copy of another entity or unclear (see
+    scope.py). A copy is not a candidate for this entity at all. `only` limits the columns that
+    may be assigned, for the pass that reads a copy as its own entity.
+
+    A second column that fits the same attribute about as well is a rival, and both are flagged
+    unless they hold the same values row for row, which makes one an alias of the other."""
+    scopes = scopes or {}
     attrs: tuple[Attr, ...] = ENTITIES.get(entity or "", ())
     ranked: dict[str, list[Scored]] = {}
     pairs: list[tuple[float, str, Scored]] = []
     for c in obj.cols.values():
         rs = sorted((score_pair(c, a, obj) for a in attrs), key=lambda s: -s.raw)
         ranked[c.path] = rs
+        g = scopes.get(c.path)
+        if (g is not None and g.verdict == "copy") or (only is not None and c.path not in only):
+            continue
         pairs.extend((s.raw, c.path, s) for s in rs if s.raw >= MIN_CANDIDATE)
     pairs.sort(key=lambda t: -t[0])
     taken_cols: dict[str, Scored] = {}
@@ -128,12 +159,36 @@ def assign_columns(obj: ObjCtx, entity: str | None) -> list[Assignment]:
         taken_cols[path] = s
         taken_attrs[s.attr.id] = path
     out: list[Assignment] = []
+    rivals: dict[str, str] = {}  # column -> a rival that also fits what it was given
+    for path, held in taken_cols.items():
+        for other_path in obj.cols:
+            if (
+                other_path == path
+                or other_path in taken_cols
+                or (only is not None and other_path not in only)
+            ):
+                continue
+            og = scopes.get(other_path)
+            if og is not None and og.verdict == "copy":
+                continue
+            rival = next((s for s in ranked[other_path] if s.attr.id == held.attr.id), None)
+            if (
+                rival
+                and rival.raw >= (COMPETES_KEY if _weak_key(held) else COMPETES)
+                and not is_alias(obj.cols[path], obj.cols[other_path])
+            ):
+                rivals.setdefault(path, other_path)
     for path, col in obj.cols.items():
         rs = ranked[path]
         chosen = taken_cols.get(path)
         margin = 0.0
         contested = ""
         flags: list[str] = []
+        g = scopes.get(path)
+        if g is not None and g.verdict == "copy":
+            flags.append(f"copy of {g.entity}: {g.describe()}")
+        elif g is not None:
+            flags.append(f"scope unclear: {g.describe()}")
         if chosen is not None:
             others = [s for s in rs if s.attr.id != chosen.attr.id]
             margin = chosen.raw - (others[0].raw if others else 0.0)
@@ -145,8 +200,13 @@ def assign_columns(obj: ObjCtx, entity: str | None) -> list[Assignment]:
                     contested = other_path
                     flags.append(f"{other_path} fits {chosen.attr.name} almost as well")
                     break
+            if path in rivals and not contested:
+                contested = rivals[path]
+                flags.append(
+                    f"competes with {contested}: both fit {chosen.attr.name}, only one can be it"
+                )
         else:
-            if rs and rs[0].raw >= MIN_CANDIDATE:
+            if rs and rs[0].raw >= MIN_CANDIDATE and not (g is not None and g.verdict == "copy"):
                 holder = taken_attrs.get(rs[0].attr.id)
                 flags.append(f"best fit {rs[0].attr.name} went to {holder}")
         out.append(Assignment(col, rs, chosen, round(margin, 4), contested, flags))

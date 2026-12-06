@@ -45,7 +45,9 @@ from ella_discovery.canonical import BY_ID, is_critical
 from ella_discovery.model import FieldProposal, RunResult, ScopeSpec
 from ella_discovery.pipeline import PipelineInput, run_pipeline
 from ella_discovery.testing import (
+    COPY_STYLES,
     Variant,
+    add_customer_copy,
     make_variant,
     read_world,
     search_connector,
@@ -75,7 +77,9 @@ def run_variant(v: Variant, tmp: Path) -> RunResult:
 
 
 def primary(v: Variant, res: RunResult) -> list[FieldProposal]:
-    return [p for p in res.proposals if p.entity == v.entity_of[p.object] and "@" not in p.key]
+    # every proposal of the primary pass, whatever entity the object was given: a field of an
+    # object that was taken for the wrong entity is scored like any other, and is wrong
+    return [p for p in res.proposals if "@" not in p.key]
 
 
 def collect(variants: list[tuple[Variant, RunResult]]) -> dict[str, Any]:
@@ -97,6 +101,8 @@ def collect(variants: list[tuple[Variant, RunResult]]) -> dict[str, Any]:
             )
             rows.append(
                 {
+                    "adv": v.adversarial.get((p.object, p.source_field.rsplit(".", 1)[-1]), ""),
+                    "obj_field": f"{p.object}.{p.source_field}",
                     "kind": v.kind,
                     "profile": v.profile,
                     "split": v.split,
@@ -185,12 +191,46 @@ def show(title: str, s: dict[str, Any]) -> None:
         )
 
 
-def build(world: Any, seeds: range, split: str, kinds: tuple[str, ...]) -> list[Variant]:
+def show_traps(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """The adversarial rows by kind of trap: how many fields, how many were mapped to something
+    other than the truth, and how many of those a bulk accept would have taken."""
+    out: dict[str, Any] = {}
+    for cat in ("look-alike", "constant", "mixed", "decoy"):
+        sub = [r for r in rows if r["adv"] == cat]
+        wrong = [r for r in sub if r["target"] and not r["top1"]]
+        out[cat] = {
+            "fields": len(sub),
+            "wrong_mappings": len(wrong),
+            "wrong_unflagged": sum(not r["needs_you"] for r in wrong),
+            "false_auto_accept": sum(r["eligible"] and not r["top1"] for r in sub),
+            "bulk_eligible": sum(r["eligible"] for r in sub),
+            "top1": sum(r["top1"] for r in sub),
+        }
+        o = out[cat]
+        print(
+            f"      trap {cat:10s} fields {o['fields']:3d}  top-1 {o['top1']:3d}  wrong {o['wrong_mappings']:3d}"
+            f"  wrong and unflagged {o['wrong_unflagged']:3d}  false auto-accept {o['false_auto_accept']} of {o['bulk_eligible']}"
+        )
+    return out
+
+
+def build(
+    world: Any, seeds: range, split: str, kinds: tuple[str, ...], *,
+    adversarial: bool = False, denormalised: bool = False,
+) -> list[Variant]:  # fmt: skip
+    """`denormalised` copies the customer into every search transaction, in the shape the seed
+    picks (testing.COPY_STYLES). `adversarial` adds the traps of testing._adversarial."""
     out = []
     for s in seeds:
         for k in kinds:
             profile = PROFILES[s % 3]
-            out.append(make_variant(world, s, k, split, profile, multi_currency=s % 4 == 3))  # type: ignore[arg-type]
+            v = make_variant(
+                world, s, k, split, profile,  # type: ignore[arg-type]
+                multi_currency=s % 4 == 3, adversarial=adversarial,
+            )  # fmt: skip
+            if denormalised and k == "search":
+                add_customer_copy(v, COPY_STYLES[s % 3])  # type: ignore[arg-type]
+            out.append(v)
     return out
 
 
@@ -199,7 +239,12 @@ def measure(variants: list[Variant], tmp: Path) -> list[tuple[Variant, RunResult
 
 
 def _real_runs(world: Any, dev: int, held: int) -> dict[str, list[tuple[Variant, RunResult]]]:
-    """The generator's variants on real servers: {backend: [(variant, result)]}."""
+    """The generator's variants on real servers: {backend: [(variant, result)]}.
+
+    `opensearch` and `sql server` are the runs the first real-server evaluation made (customer
+    copy in the `ref` shape, no traps), so their numbers compare with it. The two runs after them
+    use the held-out seeds only, with the three copy shapes (OpenSearch) and the adversarial
+    traps on both servers."""
     import os
 
     from ella_connector_sdk import EnvFileSecretResolver
@@ -215,16 +260,20 @@ def _real_runs(world: Any, dev: int, held: int) -> dict[str, list[tuple[Variant,
     plan = [(s, "dev") for s in range(100, 100 + dev)] + [
         (s, "held") for s in range(500, 500 + held)
     ]
-    out: dict[str, list[tuple[Variant, RunResult]]] = {"opensearch": [], "sql server": []}
+    held_plan = [(s, sp) for s, sp in plan if sp == "held"]
+    out: dict[str, list[tuple[Variant, RunResult]]] = {
+        "opensearch": [], "sql server": [], "opensearch, copy shapes and traps": [],
+        "sql server, traps": [],
+    }  # fmt: skip
 
-    osrv = OpenSearchServer()
-    if not (reuse and osrv.attach()):
-        osrv.start()
-    try:
-        for seed, split in plan:
+    def os_pass(osrv: Any, label: str, seeds: list[tuple[int, str]], **kw: Any) -> None:
+        for seed, split in seeds:
+            extra = dict(kw)
+            if kw.get("adversarial"):
+                extra["copy_style"] = COPY_STYLES[seed % 3]
             sh = shape_opensearch(
                 world, seed, split=split, profile=PROFILES[seed % 3], explicit_minor=False,  # type: ignore[arg-type]
-                multi_currency=seed % 4 == 3,
+                multi_currency=seed % 4 == 3, **extra,
             )  # fmt: skip
             osrv.admin.delete("/*,-.*,-security-*")
             sh.load(osrv)
@@ -251,20 +300,14 @@ def _real_runs(world: Any, dev: int, held: int) -> dict[str, list[tuple[Variant,
                 )
             )
             conn.dispose()
-            out["opensearch"].append((sh.variant, res))
-    finally:
-        if not reuse:
-            osrv.stop()
+            out[label].append((sh.variant, res))
 
-    msrv = MssqlServer()
-    if not (reuse and msrv.attach(DB)):
-        msrv.start()
-    try:
-        for seed, split in plan:
+    def ms_pass(msrv: Any, label: str, seeds: list[tuple[int, str]], **kw: Any) -> None:
+        for seed, split in seeds:
             msrv.attach(DB)  # drops the database and the eval login of the last variant
             sh = shape_mssql(
                 world, seed, split=split, profile=PROFILES[seed % 3], explicit_minor=False,  # type: ignore[arg-type]
-                multi_currency=seed % 4 == 3,
+                multi_currency=seed % 4 == 3, **kw,
             )  # fmt: skip
             sh.load(msrv)
             cfg = mssql_dataset_config(sh)
@@ -288,7 +331,24 @@ def _real_runs(world: Any, dev: int, held: int) -> dict[str, list[tuple[Variant,
                 )
             )
             conn.dispose()
-            out["sql server"].append((sh.variant, res))
+            out[label].append((sh.variant, res))
+
+    osrv = OpenSearchServer()
+    if not (reuse and osrv.attach()):
+        osrv.start()
+    try:
+        os_pass(osrv, "opensearch", plan)
+        os_pass(osrv, "opensearch, copy shapes and traps", held_plan, adversarial=True)
+    finally:
+        if not reuse:
+            osrv.stop()
+
+    msrv = MssqlServer()
+    if not (reuse and msrv.attach(DB)):
+        msrv.start()
+    try:
+        ms_pass(msrv, "sql server", plan)
+        ms_pass(msrv, "sql server, traps", held_plan, adversarial=True)
     finally:
         if not reuse:
             msrv.stop()
@@ -313,8 +373,20 @@ def main(argv: list[str] | None = None) -> int:
     kinds = ("sql", "search")
     dev_v = build(world, range(100, 100 + a.dev), "dev", kinds)
     held_v = build(world, range(500, 500 + a.held), "held", kinds)
+    # the extra sets: a customer copied into every search transaction, and the adversarial traps
+    extra: dict[str, tuple[list[Variant], list[Variant]]] = {
+        "denormalised search": (
+            build(world, range(100, 100 + a.dev), "dev", ("search",), denormalised=True),
+            build(world, range(500, 500 + a.held), "held", ("search",), denormalised=True),
+        ),
+        "adversarial": (
+            build(world, range(100, 100 + a.dev), "dev", kinds, adversarial=True),
+            build(world, range(500, 500 + a.held), "held", kinds, adversarial=True),
+        ),
+    }
     if a.fit:
-        first = collect(measure(dev_v, tmp))["rows"]
+        fit_v = [*dev_v, *(v for d, _ in extra.values() for v in d)]
+        first = collect(measure(fit_v, tmp))["rows"]
         samples = [(r["raw"], bool(r["top1"])) for r in first if r["target"]]
         knots = calibration.fit_knots(samples)
         calibration.save_knots(knots)
@@ -338,6 +410,15 @@ def main(argv: list[str] | None = None) -> int:
         sub = [r for r in held["rows"] if pick(r)]
         res[label] = summarise(sub)
         show(label, res[label])
+    res["extra"] = {}
+    for name, (d_v, h_v) in extra.items():
+        for split, vs in (("dev", d_v), ("held-out", h_v)):
+            rows = collect(measure(vs, tmp))["rows"]
+            res["extra"][f"{name}, {split}"] = summarise(rows)
+            show(f"{name.upper()}, {split} ({len(vs)} variants)", res["extra"][f"{name}, {split}"])
+            if name == "adversarial":
+                cats = show_traps(rows)
+                res["extra"][f"{name}, {split}"]["traps"] = cats
     print(
         f"\nentity-type inference: dev {pct(*dev['entity_accuracy'])}, held-out {pct(*held['entity_accuracy'])}"
     )
@@ -361,6 +442,9 @@ def main(argv: list[str] | None = None) -> int:
                 f"REAL {backend.upper()}, held-out names ({len(pairs)} variants in total)",
                 res["real"][backend]["held"],
             )
+            if "traps" in backend:
+                res["real"][backend]["held"]["traps"] = show_traps(held_rows)
+                continue
             show(
                 f"REAL {backend.upper()}, dev and held-out names together",
                 res["real"][backend]["all"],

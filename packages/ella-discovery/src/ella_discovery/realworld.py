@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from .realsources import MssqlServer, OpenSearchServer, Shaped, load_table, rename_objects
-from .testing import Tables, Variant, make_variant
+from .testing import CopyStyle, Tables, add_customer_copy, make_variant
 
 # ---------------------------------------------------------------------------------------------
 # OpenSearch
@@ -40,19 +40,21 @@ def _month_of(v: Any) -> str:
 
 
 def shape_opensearch(
-    world: Tables, seed: int = 3, *, split: str = "dev", profile: str = "clean", **variant: Any
-) -> Shaped:
+    world: Tables, seed: int = 3, *, split: str = "dev", profile: str = "clean",
+    copy_style: CopyStyle = "ref", copy_group: str | None = None, **variant: Any,
+) -> Shaped:  # fmt: skip
+    """`copy_style` is the shape of the customer copy in every transaction (testing.py); the
+    default `ref` under `cust_ref` is the one the first real-server evaluation used, so its
+    numbers stay comparable."""
     variant.setdefault("explicit_minor", True)  # the end-to-end test must not hang on a guess
     v0 = make_variant(world, seed, "search", split, profile, **variant)  # type: ignore[arg-type]
+    group = add_customer_copy(
+        v0, copy_style, copy_group or ("cust_ref" if copy_style == "ref" else None)
+    )
     txn = next(t for t, e in v0.entity_of.items() if e == "transactions")
     acct = next(t for t, e in v0.entity_of.items() if e == "accounts")
     cust = next(t for t, e in v0.entity_of.items() if e == "customers")
     ts_src = next(f for f, a in v0.truth[txn].items() if a == "transactions.ts")
-    acct_src = next(f for f, a in v0.truth[txn].items() if a == "transactions.account_id")
-    cid_src = next(f for f, a in v0.truth[acct].items() if a == "accounts.customer_id")
-    aid_src = next(f for f, a in v0.truth[acct].items() if a == "accounts.account_id")
-    cust_of = {r[aid_src]: r[cid_src] for r in v0.indices[acct]["docs"]}
-    by_id = {d["_id"]: d for d in v0.indices[cust]["docs"]}  # nested customer docs keyed by _id
     pattern = f"{txn}-*"
     alias_name = acct
     backing = f"{acct}-v1"
@@ -60,47 +62,52 @@ def shape_opensearch(
         f"transactions {txn!r} are read as the pattern {pattern!r}, one index per month",
         f"accounts {acct!r} is an alias over {backing!r}",
         f"customers {cust!r} are nested; the group 'kyc' uses the nested mapping type",
-        "each transaction carries a denormalised copy of its customer under 'cust_ref'",
+        f"each transaction carries a denormalised copy of its customer ({copy_style}, {group!r})",
     ]
+
+    mixed = {k for k, cat in v0.adversarial.items() if cat == "mixed"}
+
+    def maps(index: str, props: dict[str, Any]) -> dict[str, Any]:
+        """A column that holds several formats cannot keep a date or number mapping on a real
+        server (it rejects the odd values), so it is mapped as keyword, as a careless index
+        would have it."""
+
+        def walk(m: dict[str, Any]) -> dict[str, Any]:
+            out: dict[str, Any] = {}
+            for k, x in m.items():
+                x = dict(x)
+                if "properties" in x:
+                    x["properties"] = walk(x["properties"])
+                elif (index, k) in mixed or (index.split("-v")[0], k) in mixed:
+                    x = {"type": "keyword"}
+                out[k] = x
+            return out
+
+        return walk(props)
 
     def load(srv: OpenSearchServer) -> None:
         # customers: object groups, one of them nested
         spec = v0.indices[cust]
-        props = {k: dict(x) for k, x in spec["mappings"].items()}
+        props = maps(cust, spec["mappings"])
         if "kyc" in props:
             props["kyc"] = {"type": "nested", **props["kyc"]}
         srv.create_index(cust, props)
         srv.bulk(cust, spec["docs"])
         # accounts behind an alias
         spec = v0.indices[acct]
-        srv.create_index(backing, spec["mappings"], alias=alias_name)
+        srv.create_index(backing, maps(acct, spec["mappings"]), alias=alias_name)
         srv.bulk(backing, spec["docs"])
-        # transactions by month, with the customer copied in
+        # transactions by month; the customer copy is already in each document
         spec = v0.indices[txn]
         months: dict[str, list[dict[str, Any]]] = {}
         for d in spec["docs"]:
-            cid = cust_of.get(d.get(acct_src))
-            snap = _snapshot(by_id.get(str(cid)), v0, cust)
-            months.setdefault(_month_of(d[ts_src]), []).append({**d, "cust_ref": snap})
-        mp = {
-            **spec["mappings"],
-            "cust_ref": {
-                "properties": {
-                    "id": {"type": "keyword"},
-                    "display_name": {"type": "keyword"},
-                    "ctry_cd": {"type": "keyword"},
-                    "band": {"type": "keyword"},
-                }
-            },
-        }
+            months.setdefault(_month_of(d[ts_src]), []).append(d)
         for m, docs in sorted(months.items()):
             name = f"{txn}-{m}"
-            srv.create_index(name, mp)
+            srv.create_index(name, maps(txn, spec["mappings"]))
             srv.bulk(name, docs)
 
     shaped = rename_objects(v0, {txn: pattern})
-    for f in ("id", "display_name", "ctry_cd", "band"):
-        shaped.truth[pattern][f"cust_ref.{f}"] = None
     return Shaped(
         variant=shaped,
         scope=[cust, alias_name, pattern],
@@ -109,27 +116,6 @@ def shape_opensearch(
         index_scope=[cust, alias_name, pattern],
         kinds={alias_name: "alias"},
     )
-
-
-def _snapshot(doc: dict[str, Any] | None, v: Variant, cust: str) -> dict[str, Any]:
-    if doc is None:
-        return {}
-    flat: dict[str, Any] = {}
-    for k, val in doc.items():
-        if isinstance(val, dict):
-            flat.update(val)
-        else:
-            flat[k] = val
-    t = v.truth[cust]
-    by_attr = {a: f for f, a in t.items() if a}
-    # the denormalised copy keeps three source fields and a coarse band of the risk rating
-    risk = flat.get(by_attr["customers.risk_rating"].split(".")[-1], "")
-    return {
-        "id": doc["_id"],
-        "display_name": flat.get(by_attr["customers.name"].split(".")[-1]),
-        "ctry_cd": flat.get(by_attr["customers.country"].split(".")[-1]),
-        "band": str(risk)[:1],
-    }
 
 
 def huge_index_docs(n: int) -> list[dict[str, Any]]:
@@ -180,6 +166,11 @@ def shape_mssql(
         "wide_extract has 120 columns that mean nothing; typed_edge holds datetimeoffset, money, uniqueidentifier",
     ]
 
+    def text_types(table: str) -> dict[str, str]:
+        """A column that holds several formats is text on a real server: it takes no number."""
+        return {leaf: "NVARCHAR(64)" for (t, leaf), cat in v0.adversarial.items()
+                if t == table and cat == "mixed"}  # fmt: skip
+
     def load(srv: MssqlServer) -> None:
         srv.run("master", [f"CREATE DATABASE {DB}"])
         srv.run(DB, ["CREATE SCHEMA crm", "CREATE SCHEMA ledger", "CREATE SCHEMA core"])
@@ -188,18 +179,24 @@ def shape_mssql(
         cols = list(rows[0])
         base_rows = [{f"c{i + 1:02d}": r[c] for i, c in enumerate(cols)} for r in rows]
         key_i = cols.index(v0.keys[cust])
-        tys = load_table(srv, DB, "crm", f"{cust}_base", base_rows, key=f"c{key_i + 1:02d}")
+        tys = load_table(srv, DB, "crm", f"{cust}_base", base_rows, key=f"c{key_i + 1:02d}",
+            types={f"c{cols.index(k) + 1:02d}": t for k, t in text_types(cust).items() if k in cols},
+        )  # fmt: skip
         sel = ", ".join(f"[c{i + 1:02d}] AS [{c}]" for i, c in enumerate(cols))
         srv.run(DB, [f"CREATE VIEW [dbo].[{cust}] AS SELECT {sel} FROM [crm].[{cust}_base]"])
         del tys
         # accounts behind a synonym
-        load_table(srv, DB, "ledger", f"{acct}_t", v0.tables[acct], key=v0.keys[acct])
+        load_table(
+            srv, DB, "ledger", f"{acct}_t", v0.tables[acct], key=v0.keys[acct],
+            types=text_types(acct),
+        )  # fmt: skip
         srv.run(DB, [f"CREATE SYNONYM [dbo].[{acct}] FOR [ledger].[{acct}_t]"])
         # transactions: a plain table with an index on the time field and on the account
         acct_src = next(f for f, a in v0.truth[txn].items() if a == "transactions.account_id")
         load_table(
-            srv, DB, "core", txn, v0.tables[txn], key=v0.keys[txn], indexes=[ts_src, acct_src]
-        )
+            srv, DB, "core", txn, v0.tables[txn], key=v0.keys[txn], indexes=[ts_src, acct_src],
+            types=text_types(txn),
+        )  # fmt: skip
         # a wide table
         wide = [
             {"row_id": f"W{i:05d}", **{f"m{j:03d}": (i * j) % 97 for j in range(1, 121)}}

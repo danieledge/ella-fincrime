@@ -207,6 +207,9 @@ class Variant:
     code_maps: dict[str, dict[str, str]] = field(
         default_factory=dict
     )  # attr id -> source code -> canonical
+    adversarial: dict[tuple[str, str], str] = field(
+        default_factory=dict
+    )  # (object, last word of the field path) -> category of the trap it is
 
 
 def read_world(db_path: str | Path) -> Tables:
@@ -255,6 +258,7 @@ def make_variant(
     explicit_minor: bool = False,
     minor: bool | None = None,
     name_override: dict[str, str] | None = None,
+    adversarial: bool = False,
 ) -> Variant:
     """One renamed rendering of the canonical world. `explicit_minor` forces minor units and an
     `amount_minor` name, so the end-to-end test is not decided by a guess about units. `minor`
@@ -361,6 +365,8 @@ def make_variant(
                 "iso_dt": "date_prefix",
                 "epoch": "epoch_s",
             }[ts_fmt]
+    if adversarial:
+        _adversarial(v, out_rows, world)
     v.tables = out_rows
     for a, picked in code_pick.items():
         ent = "customers" if a in {"risk_rating", "customer_type", "status"} else "transactions"
@@ -374,6 +380,101 @@ def make_variant(
         _lower_index_names(v)
         _to_indices(v)
     return v
+
+
+# ---- traps ------------------------------------------------------------------------------------
+def _rename(v: Variant, rows: list[dict[str, Any]], tname: str, old: str, new: str) -> None:
+    for r in rows:
+        r[new] = r.pop(old)
+    v.truth[tname][new] = v.truth[tname].pop(old)
+    if v.keys.get(tname) == old:
+        v.keys[tname] = new
+
+
+def _adversarial(v: Variant, out: Tables, world: Tables) -> None:
+    """Add what makes a mapper guess wrong, with the right answer recorded.
+
+    Four kinds of trap, each tagged in `v.adversarial`:
+
+      look-alike  names that differ by one word across entities: `customer_id` beside
+                  `counterparty_id`, `amount` beside `fee_amount`, `created` beside `created_by`
+      constant    a date, a code and a number that hold one value on every row
+      mixed       an amount written as 1,234.50 and 1234.5 and with a currency sign, and a date
+                  in three formats
+      decoy       a column named like a canonical field that holds something else: an `amount`
+                  of batch sizes, a `country` of region names, a `customer_id` of e-mail
+                  addresses
+
+    Even seeds use the canonical names for the real fields so the look-alikes sit next to them;
+    odd seeds keep the renamed fields and add the decoys. Values are invented."""
+    by_entity = {e: t for t, e in v.entity_of.items()}
+    txn, acct, cust = by_entity["transactions"], by_entity["accounts"], by_entity["customers"]
+    rows_t, rows_a, rows_c = out[txn], out[acct], out[cust]
+    src = {a: f for f, a in v.truth[txn].items() if a}
+    srcc = {a: f for f, a in v.truth[cust].items() if a}
+    look_alike = v.seed % 2 == 0
+    tag = v.adversarial
+    if look_alike:
+        for attr, new in (
+            ("transactions.amount", "amount"),
+            ("transactions.ts", "created"),
+            ("transactions.counterparty_id", "counterparty_id"),
+        ):
+            old = src[attr]
+            if old != new and new not in rows_t[0]:
+                _rename(v, rows_t, txn, old, new)
+        cust_of = {r["account_id"]: r["customer_id"] for r in world["accounts"]}
+        acct_of_txn = {r["txn_id"]: r["account_id"] for r in world["transactions"]}
+        for i, r in enumerate(rows_t):
+            r["fee_amount"] = round(float(r["amount"]) * 0.012, 2)
+            r["created_by"] = f"ops_{i % 9:02d}"
+            t_id = world["transactions"][i]["txn_id"]
+            r["customer_id"] = cust_of[acct_of_txn[t_id]]
+        for name in ("fee_amount", "created_by", "customer_id"):
+            v.truth[txn][name] = None
+            tag[(txn, name)] = "look-alike"
+        for name in ("amount", "created", "counterparty_id"):
+            if name in v.truth[txn]:
+                tag[(txn, name)] = "look-alike"
+    for r in rows_t:
+        r["value_date"] = "2026-01-02"
+        r["tenant_code"] = "T1"
+        r["fx_rate"] = 1.0
+    for name in ("value_date", "tenant_code", "fx_rate"):
+        v.truth[txn][name] = None
+        tag[(txn, name)] = "constant"
+    # mixed formats
+    amt_col = next(f for f, a in v.truth[txn].items() if a == "transactions.amount")
+    for i, r in enumerate(rows_t):
+        x = r[amt_col]
+        if isinstance(x, int | float) and not isinstance(x, bool):
+            k = i % 4
+            r[amt_col] = (
+                f"{x:,.2f}" if k == 0 else (f"\u00a3{x}" if k == 1 else (str(x) if k == 2 else x))
+            )
+    tag[(txn, amt_col)] = "mixed"
+    onb = srcc["customers.onboarded"]
+    for i, r in enumerate(rows_c):
+        d = str(r[onb])[:10]
+        if i % 3 == 1 and len(d) == 10 and d[4] == "-":
+            r[onb] = f"{d[8:10]}/{d[5:7]}/{d[:4]}"
+        elif i % 3 == 2 and len(d) == 10 and d[4] == "-":
+            r[onb] = f"{d}T00:00:00"
+    tag[(cust, onb)] = "mixed"
+    if not look_alike:
+        for i, r in enumerate(rows_t):
+            r["amount"] = 1 + (i * 7) % 50  # batch sizes
+        v.truth[txn]["amount"] = None
+        tag[(txn, "amount")] = "decoy"
+        regions = ["North Region", "Harbour District", "Old Town", "Eastern Belt", "Inner Ring"]
+        for i, r in enumerate(rows_c):
+            r["country"] = regions[i % len(regions)]
+        v.truth[cust]["country"] = None
+        tag[(cust, "country")] = "decoy"
+        for i, r in enumerate(rows_a):
+            r["customer_id"] = f"user{i:04d}@mail.example"
+        v.truth[acct]["customer_id"] = None
+        tag[(acct, "customer_id")] = "decoy"
 
 
 def _convert(
@@ -503,6 +604,7 @@ def _lower_index_names(v: Variant) -> None:
     v.truth = {ren[t]: m for t, m in v.truth.items()}
     v.scope = [ren[t] for t in v.scope]
     v.hard_fields = {(ren[t], f) for t, f in v.hard_fields}
+    v.adversarial = {(ren[t], f): c for (t, f), c in v.adversarial.items()}
     v.expect_transform = {
         f"{ren[k.split('.', 1)[0]]}.{k.split('.', 1)[1]}": x for k, x in v.expect_transform.items()
     }
@@ -530,6 +632,98 @@ def _to_indices(v: Variant) -> None:
             }
             v.notes.append(f"{t} is nested under {sorted(groups)}")
         v.indices[t] = {"mappings": props, "docs": docs}
+
+
+# ---- a customer copied into every transaction ------------------------------------------------
+# Search indices often carry a denormalised copy of the customer in each transaction document.
+# The copy has to be recognised as a copy: its country is the customer's, not the counterparty's.
+# Three shapes, each with a group name from a dev pool or a held pool that share nothing:
+#   ref     a nested group with short invented field names (id, display_name, ctry_cd, band)
+#   plain   a nested group whose fields are named like the customer's own (name, country, ...)
+#   flat    sibling fields with a prefix and no group (cust_name, cust_country, cust_id)
+COPY_GROUPS: dict[str, tuple[list[str], list[str]]] = {
+    "ref": (["cust_ref", "owner_snap"], ["party_copy", "kyc_view"]),
+    "plain": (["customer", "holder"], ["subject", "principal"]),
+    "flat": (["cust", "client"], ["party", "subj"]),
+}
+CopyStyle = Literal["ref", "plain", "flat"]
+COPY_STYLES: tuple[CopyStyle, ...] = ("ref", "plain", "flat")
+COPY_FIELDS: dict[str, tuple[str, str, str, str]] = {
+    "ref": ("id", "display_name", "ctry_cd", "band"),
+    "plain": ("customer_id", "name", "country", "risk_rating"),
+    "flat": ("id", "name", "country", "risk"),
+}
+
+
+def customer_copy(
+    v: Variant, cust: str, style: CopyStyle, group: str, doc: dict[str, Any] | None
+) -> dict[str, Any]:
+    """The snapshot of one customer (a nested search document of `v`) as it is copied into a
+    transaction document, with the fields named for `style` and `group`. Flat copies come back
+    already prefixed. Four values are kept: id, name, country and a coarse risk band."""
+    if doc is None:
+        return {}
+    flat: dict[str, Any] = {}
+    for k, val in doc.items():
+        if isinstance(val, dict):
+            flat.update(val)
+        else:
+            flat[k] = val
+    by_attr = {a: f for f, a in v.truth[cust].items() if a}
+
+    def leaf(attr: str) -> str:
+        return by_attr[attr].split(".")[-1]
+
+    risk = str(flat.get(leaf("customers.risk_rating"), ""))
+    f_id, f_name, f_country, f_risk = COPY_FIELDS[style]
+    risk_v: Any = risk[:1] if style == "ref" else risk
+    snap = {
+        f_id: doc["_id"],
+        f_name: flat.get(leaf("customers.name")),
+        f_country: flat.get(leaf("customers.country")),
+        f_risk: risk_v,
+    }
+    if style == "flat":
+        return {f"{group}_{k}": x for k, x in snap.items()}
+    return snap
+
+
+def copy_fields(style: CopyStyle, group: str) -> list[str]:
+    """Source paths the copy adds to a transaction document."""
+    names = COPY_FIELDS[style]
+    return [f"{group}_{n}" for n in names] if style == "flat" else [f"{group}.{n}" for n in names]
+
+
+def add_customer_copy(v: Variant, style: CopyStyle = "ref", group: str | None = None) -> str:
+    """Copy each transaction's customer into its document, in place, on a search variant, and
+    record the new fields as having no canonical target. Returns the group name used."""
+    txn = next(t for t, e in v.entity_of.items() if e == "transactions")
+    acct = next(t for t, e in v.entity_of.items() if e == "accounts")
+    cust = next(t for t, e in v.entity_of.items() if e == "customers")
+    acct_src = next(f for f, a in v.truth[txn].items() if a == "transactions.account_id")
+    cid_src = next(f for f, a in v.truth[acct].items() if a == "accounts.customer_id")
+    aid_src = next(f for f, a in v.truth[acct].items() if a == "accounts.account_id")
+    cust_of = {r[aid_src]: r[cid_src] for r in v.indices[acct]["docs"]}
+    by_id = {d["_id"]: d for d in v.indices[cust]["docs"]}
+    pool = COPY_GROUPS[style][0 if v.split == "dev" else 1]
+    group = group or pool[v.seed % len(pool)]
+    spec = v.indices[txn]
+    for d in spec["docs"]:
+        snap = customer_copy(v, cust, style, group, by_id.get(str(cust_of.get(d.get(acct_src)))))
+        if style == "flat":
+            d.update(snap)
+        else:
+            d[group] = snap
+    names = COPY_FIELDS[style]
+    if style == "flat":
+        for n in names:
+            spec["mappings"][f"{group}_{n}"] = {"type": "keyword"}
+    else:
+        spec["mappings"][group] = {"properties": {n: {"type": "keyword"} for n in names}}
+    for f in copy_fields(style, group):
+        v.truth[txn][f] = None
+    v.notes.append(f"transactions carry a {style} copy of the customer under {group!r}")
+    return group
 
 
 def sql_connector(

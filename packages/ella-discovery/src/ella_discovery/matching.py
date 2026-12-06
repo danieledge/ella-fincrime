@@ -32,6 +32,10 @@ from .text import has_token, name_similarity, tokens
 W_NAME, W_VALUE, W_STRUCT, W_SIB = 0.85, 0.80, 0.50, 0.30
 MIN_CANDIDATE = 0.30  # below this a column is left unmapped
 MINOR_WORDS = ("minor", "cents", "cent", "pence", "penny", "subunit")
+# When the only support for a mapping is that the name resembles the attribute, the confidence
+# is capped below the bulk-accept floor: a name is the cheapest evidence to fake by accident.
+NAME_ONLY_CEILING = 0.84
+VALUE_CORROBORATES = 0.6  # a value fit at or above this counts as evidence beyond the name
 
 
 @dataclass
@@ -41,6 +45,7 @@ class Col:
     prof: ColumnProfile
     data: ColumnData
     pii: PiiFinding
+    foreign: str = ""  # entity whose copy the field's group looks like (scope.py), else ""
 
 
 @dataclass
@@ -51,6 +56,7 @@ class ObjCtx:
     key_fields: list[str] = field(default_factory=list)  # unique candidates, best first
     joins: list[JoinCandidate] = field(default_factory=list)  # joins where this object is child
     entity_of: Callable[[str], str | None] = lambda _: None  # object name -> entity guess
+    key_of: Callable[[str], str | None] = lambda _: None  # object name -> its best key field
     limits: SamplingLimits = field(default_factory=SamplingLimits)
 
     @property
@@ -191,6 +197,12 @@ def _value_fit(col: Col, attr: Attr, obj: ObjCtx) -> tuple[float | None, str, li
 
 def _name_fit(col: Col, attr: Attr) -> tuple[float, str]:
     leaf = col.path.rsplit(".", 1)[-1].replace("[]", "")
+    if col.foreign and attr.entity != col.foreign:
+        # the field sits in a group that looks like a copy of another entity: its name, read
+        # with that group, describes the other entity's attribute, not this one
+        return 0.25 * max(
+            name_similarity(leaf, attr.synonyms), 0.0
+        ), f"name sits in a copy of {col.foreign}"
     s = max(
         name_similarity(col.path.replace("[]", ""), attr.synonyms),
         name_similarity(leaf, attr.synonyms),
@@ -207,7 +219,7 @@ def _name_fit(col: Col, attr: Attr) -> tuple[float, str]:
                 name_similarity(leaf, other.synonyms),
             )
             if so >= s + 0.25 and so >= 0.7:
-                return s * 0.5, f"name fits {other.name} better"
+                return s * 0.5, f"name fits {other.name} better ({other.entity})"
     return s, f"name resembles {attr.name.replace('_', ' ')}" if s else "name says nothing about it"
 
 
@@ -276,6 +288,22 @@ def score_pair(col: Col, attr: Attr, obj: ObjCtx) -> Scored:
     if attr.type in {"date", "datetime"} and col.prof.constant:
         raw *= 0.4  # one value on every row is a batch stamp, not a business date
         flags.append("constant value")
+    # signals that disagree: a person should look at these, whatever the score came to
+    if name_txt.startswith("name fits"):
+        flags.append(f"signals disagree: {name_txt}")
+    if name_txt.startswith("name sits in a copy"):
+        flags.append(f"signals disagree: {name_txt}")
+    if name_s >= 0.6 and val_s is not None and val_s <= 0.3:
+        flags.append("signals disagree: the name fits but the values do not")
+    if name_s >= 0.6 and fit < 0.5:
+        flags.append("signals disagree: the name fits but the values are of another type")
+    corroborated = (
+        (val_s is not None and val_s >= VALUE_CORROBORATES)
+        or (struct_s is not None and struct_s >= 0.7)
+        or sib_s is not None
+    )
+    if name_s >= 0.5 and not corroborated:
+        flags.append("evidence is the name only")
     if col.pii.data_class == "secret":
         raw = 0.0
     return Scored(

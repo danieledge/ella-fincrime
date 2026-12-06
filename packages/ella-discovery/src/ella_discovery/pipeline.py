@@ -289,6 +289,11 @@ def run_pipeline(inp: PipelineInput) -> RunResult:
         except BudgetExhausted as e:
             gaps.append(f"{o.name}: not sampled ({e})")
             circuit_open = True  # the budget is shared: nothing further can be read
+        if o.name in profiles and any(x.get("note") == "budget" for x in profiles[o.name].strata):
+            open_items.append(
+                f"{o.name}: sampled only in part because the run's budget (queries, rows or time) "
+                "ran out; figures describe a smaller sample than planned."
+            )
         for kc in key_candidates(o, profiles[o.name]) if o.name in profiles else []:
             keys.setdefault(o.name, []).append(kc)
     if circuit_open:
@@ -546,13 +551,21 @@ def run_pipeline(inp: PipelineInput) -> RunResult:
     )
     val: dict[str, Any] = {}
     if not circuit_open:
-        vlim = lim.model_copy(update={"max_queries": 400, "max_rows_total": 10_000})
-        val, vlog = validate_all(
-            inp.connector, partial, inp.connector_id, inp.run_id, inp.scope.datasets, vlim
-        )
-        base = len(log)
-        for i, entry in enumerate(vlog, 1):
-            log.append(entry.model_copy(update={"n": base + i}))
+        # on the run's own budget: the checks are source queries like any other, so they count
+        # against the query and row caps and wait out the throttle
+        val, _ = validate_all(
+            inp.connector, partial, inp.connector_id, inp.run_id, inp.scope.datasets, lim,
+            sampler=sampler,
+        )  # fmt: skip
+        if (
+            sampler.queries >= lim.max_queries
+            or sampler.rows >= lim.max_rows_total
+            or sampler.elapsed > lim.timeout_s
+        ):
+            open_items.append(
+                "The run's budget ran out during validation, so some mappings were not checked "
+                "against the source and carry no validation result."
+            )
     proposals = apply_validation(proposals, val)
     proposals = [_finalise(p, inp.needs_you_below) for p in proposals]
 

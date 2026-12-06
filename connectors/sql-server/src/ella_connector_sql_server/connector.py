@@ -30,12 +30,12 @@ from ella_connector_sdk import (
     SearchRequest,
     Secret,
     UnknownDataset,
-    refuse_where,
 )
 from ella_domain import AuditSink
 
 from .config import SqlServerConfig
 from .introspect import SchemaProfileInput, read_columns, read_schema
+from .predicate import compile_where
 from .privileges import inspect_privileges
 from .session import DbApi, ReadOnlySqlServerSession, Validator
 from .validator import validate_tsql_select
@@ -50,9 +50,11 @@ def _q(name: str) -> str:
 
 
 def _norm(v: Any) -> Any:
-    """JSON-friendly values. Decimals become floats, so very wide decimals lose digits."""
+    """JSON-friendly values. A decimal becomes a float when that loses nothing, and its exact
+    text otherwise (a decimal(38,10) holds more digits than a float can)."""
     if isinstance(v, decimal.Decimal):
-        return float(v)
+        f = float(v)
+        return f if decimal.Decimal(repr(f)) == v else str(v)
     if isinstance(v, dt.datetime | dt.date | dt.time):
         return v.isoformat()
     if isinstance(v, bytes | bytearray):
@@ -94,7 +96,11 @@ class SqlServerConnector:
         try:
             self._monitor.check()
             self._columns = {
-                n: [(c.name, c.type) for c in read_columns(self._session, s.schema_name, s.table)]
+                n: [
+                    (c.name, c.type)
+                    for c in read_columns(self._session, s.schema_name, s.table)
+                    if c.selectable  # a column the account cannot select would fail every query
+                ]
                 for n, s in cfg.datasets.items()
             }
         except Exception:
@@ -152,6 +158,17 @@ class SqlServerConnector:
                 params.append(f.value)
         return (" WHERE " + " AND ".join(parts)) if parts else "", params
 
+    def _where_all(
+        self, dataset: str, request: SearchRequest | AggregateRequest
+    ) -> tuple[str, list[Any]]:
+        """Flat filters and the predicate tree, joined with AND, as one WHERE clause."""
+        where, params = self._where(dataset, request.filters)
+        if request.where is None:
+            return where, params
+        frag, more = compile_where(request.where, dataset, self._cols, self._from)
+        joined = f"{where} AND {frag}" if where else f" WHERE {frag}"
+        return joined, [*params, *more]
+
     def _run(self, sql: str, params: list[Any], limit: int) -> ConnectorResult:
         cols, rows, fp = self._session.query(sql, params)
         out = [{c: _norm(v) for c, v in zip(cols, r, strict=True)} for r in rows]
@@ -168,7 +185,6 @@ class SqlServerConnector:
         )
 
     def search(self, request: SearchRequest) -> ConnectorResult:
-        refuse_where(request)
         cols = self._cols(request.dataset)
         fields = request.fields or [c for c, _ in self._columns[request.dataset]]
         for c in fields:
@@ -181,7 +197,7 @@ class SqlServerConnector:
             if name not in cols:
                 raise InvalidRequest(f"unknown order field {name!r}")
             order_sql.append(_q(name) + (" DESC" if o.startswith("-") else ""))
-        where, params = self._where(request.dataset, request.filters)
+        where, params = self._where_all(request.dataset, request)
         limit = min(request.limit, self._max_rows)
         sql = (
             f"SELECT TOP {limit + 1} {', '.join(_q(c) for c in fields)} "  # noqa: S608
@@ -197,7 +213,8 @@ class SqlServerConnector:
         return self._run(sql, [request.key], 1)
 
     def aggregate(self, request: AggregateRequest) -> ConnectorResult:
-        refuse_where(request)
+        if request.order_by:
+            raise InvalidRequest("this connector does not support ordering an aggregate")
         cols = self._cols(request.dataset)
         for g in request.group_by:
             if g not in cols:
@@ -217,7 +234,7 @@ class SqlServerConnector:
             else:
                 raise InvalidRequest(f"unknown metric field {m.field!r}")
             selects.append(f"{m.fn.upper()}({arg}) AS {m.alias}")
-        where, params = self._where(request.dataset, request.filters)
+        where, params = self._where_all(request.dataset, request)
         grp = ", ".join(_q(g) for g in request.group_by)
         group = f" GROUP BY {grp} ORDER BY {grp}" if grp else ""
         limit = min(request.limit, self._max_rows)

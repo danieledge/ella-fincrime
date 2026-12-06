@@ -115,7 +115,7 @@ def introspect_schema(
         if search is not None:
             _enrich_search(obj, search)
         if mssql is not None:
-            _enrich_mssql(obj, mssql)
+            _enrich_mssql(obj, mssql, snap.gaps)
         snap.objects.append(obj)
     snap.gaps.extend(g for g in (getattr(search, "gaps", None) or []) if g not in snap.gaps)
     return snap
@@ -191,21 +191,30 @@ def _enrich_search(obj: ObjectSchema, schema: Any) -> None:
     nested = [f.path for f in obj.fields if f.nested]
     if nested:
         obj.flags.append(f"nested documents: {len(nested)} fields sit under a nested object")
+        # the server's document counts include every nested document, so they overstate the rows
+        obj.row_estimate = None
+        obj.row_estimate_basis = ""
     dotted = [f.path for f in obj.fields if "." in f.path]
     if dotted and not nested:
         obj.flags.append(f"object fields: {len(dotted)} dotted paths")
 
 
-def _enrich_mssql(obj: ObjectSchema, schema: Any) -> None:
+def _enrich_mssql(obj: ObjectSchema, schema: Any, snap_gaps: list[str]) -> None:
     for t in schema.tables:
         if t.dataset != obj.name:
             continue
         obj.row_estimate = t.row_estimate
         obj.row_estimate_basis = "sys.partitions estimate (metadata)"
+        obj.indexed = list(t.indexed_columns) if t.indexed_columns is not None else None
         obj.primary_key = list(t.primary_key)
         obj.foreign_keys = [fk.model_dump() for fk in t.foreign_keys]
         if t.primary_key and not obj.key:
             obj.key = t.primary_key[0]
+        if t.hidden_columns:
+            snap_gaps.append(
+                f"{obj.name}: {len(t.hidden_columns)} columns exist but this account may not select "
+                f"them, so they are not described, sampled or mapped: {', '.join(t.hidden_columns[:20])}"
+            )
         nul = {c.name: c.nullable for c in t.columns}
         for f in obj.fields:
             f.nullable = nul.get(f.path)

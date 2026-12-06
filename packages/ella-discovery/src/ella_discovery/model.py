@@ -30,6 +30,9 @@ class SamplingLimits(_M):
     wide_columns: int = Field(default=60, ge=5)  # above this, the model gets batches
     top_k_min_freq: int = Field(default=5, ge=1)  # a value is shown only if it occurs this often
     code_list_max_distinct: int = Field(default=200, ge=2)
+    # On a table at least this big, a "newest first" read on a column with no index would scan the
+    # whole table. Sampling then orders by the key instead, and says so.
+    scan_guard_rows: int = Field(default=100_000, ge=1)
 
 
 class ScopeSpec(_M):
@@ -64,6 +67,7 @@ class ObjectSchema(_M):
     flags: list[str] = []
     visible: bool = True
     missing_reason: str | None = None  # why the object could not be read
+    indexed: list[str] | None = None  # columns that lead an index; None when the source cannot say
 
 
 class SchemaSnapshot(_M):

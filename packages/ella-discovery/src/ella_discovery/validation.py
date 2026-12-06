@@ -213,8 +213,13 @@ def validate_all(
     limits: SamplingLimits,
     *,
     on_query: Callable[[Any], None] | None = None,
+    sampler: Sampler | None = None,
 ) -> tuple[dict[str, Validation], list[Any]]:
-    """Validate every proposal whose object can be queried. Returns (by key, query-log entries)."""
+    """Validate every proposal whose object can be queried. Returns (by key, query-log entries).
+
+    With `sampler` (the run's own), the checks draw on the run's budget, wait out its throttle
+    and log through it; the returned log is then empty because the entries are already there.
+    """
     from .model import Decision
 
     accept = {
@@ -224,7 +229,8 @@ def validate_all(
     }
     doc: MappingDoc = build_doc(connector_id, run_id, result, accept, scope)
     mc = MappedConnector(connector, doc)
-    sampler = Sampler(mc, limits, on_query=on_query)
+    shared = sampler is not None
+    vs = sampler.over(mc) if sampler is not None else Sampler(mc, limits, on_query=on_query)
     out: dict[str, Validation] = {}
     for key, issues in schema_checks(result, result.proposals).items():
         out[key] = Validation(
@@ -247,10 +253,10 @@ def validate_all(
         for ent, ps in by_ent.items():
             if ent not in mc.datasets:
                 continue
-            out.update(validate_object(mc, sampler, ent, ps))
+            out.update(validate_object(mc, vs, ent, ps))
     except (BudgetExhausted, CircuitOpen):
         pass
-    return out, sampler.log
+    return out, [] if shared else vs.log
 
 
 def apply_validation(props: list[FieldProposal], val: dict[str, Validation]) -> list[FieldProposal]:

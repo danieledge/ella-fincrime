@@ -47,6 +47,19 @@ def flatten(doc: dict[str, Any], prefix: str = "") -> Row:
     return out
 
 
+class _Spent:
+    """What a run has used so far. One of these is shared by every sampler of the run, so a
+    second view of the source (the mapped one used for validation) draws on the same budget and
+    waits out the same throttle instead of starting its own."""
+
+    def __init__(self, t0: float) -> None:
+        self.t0 = t0
+        self.queries = 0
+        self.rows = 0
+        self.failures = 0
+        self.log: list[QueryLogEntry] = []
+
+
 class Sampler:
     def __init__(
         self,
@@ -56,17 +69,53 @@ class Sampler:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         on_query: Callable[[QueryLogEntry], None] | None = None,
+        spent: _Spent | None = None,
     ) -> None:
         self._c = connector
         self.limits = limits
         self._clock = clock
         self._sleep = sleep
         self._on_query = on_query
-        self._t0 = clock()
-        self.queries = 0
-        self.rows = 0
-        self.log: list[QueryLogEntry] = []
-        self._failures = 0
+        self._spent = spent or _Spent(clock())
+
+    def over(self, connector: ReadOnlyConnector, limits: SamplingLimits | None = None) -> Sampler:
+        """A sampler for another connector (the mapped view of this source) on the same budget."""
+        return Sampler(
+            connector, limits or self.limits, clock=self._clock, sleep=self._sleep,
+            on_query=self._on_query, spent=self._spent,
+        )  # fmt: skip
+
+    @property
+    def queries(self) -> int:
+        return self._spent.queries
+
+    @queries.setter
+    def queries(self, v: int) -> None:
+        self._spent.queries = v
+
+    @property
+    def rows(self) -> int:
+        return self._spent.rows
+
+    @rows.setter
+    def rows(self, v: int) -> None:
+        self._spent.rows = v
+
+    @property
+    def log(self) -> list[QueryLogEntry]:
+        return self._spent.log
+
+    @property
+    def _failures(self) -> int:
+        return self._spent.failures
+
+    @_failures.setter
+    def _failures(self, v: int) -> None:
+        self._spent.failures = v
+
+    @property
+    def _t0(self) -> float:
+        return self._spent.t0
 
     @property
     def elapsed(self) -> float:
@@ -153,7 +202,21 @@ class Sampler:
         strata: list[dict[str, Any]] = []
         rows: list[Row] = []
         plans: list[tuple[str, list[str]]] = []
-        if time_field and time_field in names:
+        guarded = (
+            time_field is not None
+            and obj.indexed is not None
+            and time_field not in obj.indexed
+            and (obj.row_estimate or 0) >= self.limits.scan_guard_rows
+        )
+        if guarded and key_field and key_field in names:
+            plans.append(
+                (
+                    f"recent by key ({time_field} has no index on a table of about "
+                    f"{obj.row_estimate:,} rows; ordering by it would read the whole table)",
+                    [f"-{key_field}"],
+                )
+            )
+        elif time_field and time_field in names:
             plans.append(("recent by " + time_field, [f"-{time_field}"]))
         elif key_field and key_field in names:
             plans.append(("recent by key (no time field found)", [f"-{key_field}"]))

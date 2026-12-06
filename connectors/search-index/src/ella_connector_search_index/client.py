@@ -13,7 +13,13 @@ from collections.abc import Callable, Iterable
 from typing import Any
 from urllib.parse import quote
 
-from ella_connector_sdk import ConnectorError, HttpResponse, InvalidRequest, ReadOnlyHttpClient
+from ella_connector_sdk import (
+    ConnectorError,
+    HttpResponse,
+    InvalidRequest,
+    PermissionDenied,
+    ReadOnlyHttpClient,
+)
 
 from .dsl import DslLimits, validate_msearch_body, validate_search_body
 from .scope import check_index_expression
@@ -27,6 +33,10 @@ class HttpStatusError(ConnectorError):
     def __init__(self, status: int, what: str) -> None:
         super().__init__(f"{what}: HTTP {status}")
         self.status = status
+
+
+class HttpForbidden(HttpStatusError, PermissionDenied):
+    """The server refused the account (403). Callers that report gaps treat it as a permission."""
 
 
 class SearchIndexClient:
@@ -56,6 +66,8 @@ class SearchIndexClient:
 
     @staticmethod
     def _ok(resp: HttpResponse, what: str) -> Any:
+        if resp.status == 403:
+            raise HttpForbidden(resp.status, what)
         if not 200 <= resp.status < 300:
             raise HttpStatusError(resp.status, what)
         return resp.body
@@ -77,8 +89,29 @@ class SearchIndexClient:
         return body if isinstance(body, list) else []
 
     def aliases(self, expr: str) -> dict[str, Any]:
-        body = self._get(f"/_alias/{self._index(expr)}", "list aliases")
+        """Aliases of the named indices. `/_alias/<name>` needs the alias permission on every
+        index the name expands to, which a role written for the alias itself lacks; the
+        index-first form (`/<name>/_alias`) is checked against the name that was asked for."""
+        resp = self._http.get(f"/_alias/{self._index(expr)}", self._headers)
+        if resp.status in (403, 404):
+            resp = self._http.get(f"/{self._index(expr)}/_alias", self._headers)
+        body = self._ok(resp, "list aliases")
         return body if isinstance(body, dict) else {}
+
+    def resolve(self, expr: str) -> dict[str, Any]:
+        """Indices, aliases and data streams a name expands to (needs only the read rights)."""
+        body = self._get(f"/_resolve/index/{self._index(expr)}", "resolve index names")
+        return body if isinstance(body, dict) else {}
+
+    def doc_counts(self, expr: str) -> dict[str, int]:
+        """Document count per concrete index, from the stats API (read rights are enough)."""
+        body = self._get(f"/{self._index(expr)}/_stats/docs?level=indices", "index document counts")
+        out: dict[str, int] = {}
+        for name, st in ((body or {}).get("indices") or {}).items():
+            n = ((st.get("primaries") or {}).get("docs") or {}).get("count")
+            if isinstance(n, int):
+                out[name] = n
+        return out
 
     def data_streams(self, expr: str) -> list[dict[str, Any]]:
         resp = self._http.get(f"/_data_stream/{self._index(expr)}", self._headers)

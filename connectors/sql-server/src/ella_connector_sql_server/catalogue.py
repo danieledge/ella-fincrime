@@ -33,8 +33,30 @@ TEMPLATES: dict[str, str] = {
     "server_info": ("SELECT CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(50)), DB_NAME()"),
     "columns": (
         "SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, CHARACTER_MAXIMUM_LENGTH, NUMERIC_PRECISION, "
-        "NUMERIC_SCALE, ORDINAL_POSITION FROM INFORMATION_SCHEMA.COLUMNS "
+        "NUMERIC_SCALE, ORDINAL_POSITION, "
+        "HAS_PERMS_BY_NAME(QUOTENAME(TABLE_SCHEMA) + '.' + QUOTENAME(TABLE_NAME), 'OBJECT', "
+        "'SELECT', COLUMN_NAME, 'COLUMN') FROM INFORMATION_SCHEMA.COLUMNS "
         "WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION"
+    ),
+    # INFORMATION_SCHEMA does not list synonyms. This gives the target of one, as `[s].[t]`.
+    "synonym_base": "SELECT base_object_name FROM sys.synonyms WHERE object_id = OBJECT_ID(?)",
+    # Write permissions granted to the account or to a database role it belongs to, on any
+    # object or schema, not only the configured datasets. Rows are the permission, the class and
+    # the securable's name.
+    "granted_writes": (
+        "SELECT p.permission_name, p.class_desc, "
+        "COALESCE(OBJECT_SCHEMA_NAME(p.major_id) + '.' + OBJECT_NAME(p.major_id), "
+        "CASE WHEN p.class = 3 THEN SCHEMA_NAME(p.major_id) END, DB_NAME()) "
+        "FROM sys.database_permissions p WHERE p.state IN ('G', 'W') "
+        "AND p.grantee_principal_id IN (SELECT USER_ID() UNION "
+        "SELECT role_principal_id FROM sys.database_role_members WHERE member_principal_id = USER_ID())"
+    ),
+    # Columns that lead some index (the primary key's included). A sort or filter on any other
+    # column of a big table reads the whole table.
+    "indexed_columns": (
+        "SELECT DISTINCT c.name FROM sys.index_columns ic "
+        "JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id "
+        "WHERE ic.object_id = OBJECT_ID(?) AND ic.key_ordinal = 1 AND ic.is_included_column = 0"
     ),
     "primary_key": (
         "SELECT k.COLUMN_NAME FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS t "

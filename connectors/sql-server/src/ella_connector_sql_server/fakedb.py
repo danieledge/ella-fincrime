@@ -68,13 +68,15 @@ class FakeDb:
             return ["v", "d"], [("16.0.0", "ella_test")]
         if name == "columns":
             cols = self._tables.get(f"{params[0]}.{params[1]}", [])
-            return ["n", "t", "nul", "len", "prec", "scale", "pos"], [
-                (n, t, "YES" if nul else "NO", None, None, None, i + 1)
+            return ["n", "t", "nul", "len", "prec", "scale", "pos", "sel"], [
+                (n, t, "YES" if nul else "NO", None, None, None, i + 1, 1)
                 for i, (n, t, nul) in enumerate(cols)
             ]
         if name == "primary_key":
             pk_cols = self._tables.get(f"{params[0]}.{params[1]}", [])
             return ["c"], [(pk_cols[0][0],)] if pk_cols else []
+        if name in {"granted_writes", "synonym_base", "indexed_columns"}:
+            return ["a"] * 3, []
         if name in {"foreign_keys"}:
             return ["a"] * 5, []
         if name == "row_estimate":

@@ -45,6 +45,22 @@
       "path": "/_alias(/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254})?"
     },
     {
+      "id": "index_alias",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_alias(/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254})?"
+    },
+    {
+      "id": "stats_docs",
+      "host": "{host}",
+      "methods": [
+        "GET"
+      ],
+      "path": "/[A-Za-z0-9][A-Za-z0-9._*,-]{0,254}/_stats/docs"
+    },
+    {
       "id": "resolve_index",
       "host": "{host}",
       "methods": [

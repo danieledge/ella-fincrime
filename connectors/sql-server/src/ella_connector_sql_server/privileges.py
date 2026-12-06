@@ -46,6 +46,10 @@ def inspect_privileges(session: ReadOnlySqlServerSession, objects: Iterable[str]
                 for perm, flag in zip(OBJECT_WRITE_PERMS, rows[0], strict=True):
                     if flag == 1:
                         found.add(f"{perm} on {obj}")
+        _, rows = session.catalogue("granted_writes")
+        for perm, cls, target in rows:
+            if is_write_permission(str(perm)):
+                found.add(f"{perm} on {target} ({str(cls).lower()} grant)")
     except ConnectorError as e:
         # Cannot tell what the account may do, so do not proceed.
         raise ConnectorError(f"privilege check could not run: {e}") from None

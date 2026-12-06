@@ -18,6 +18,7 @@ from ella_connector_sdk import (
     Between,
     Cmp,
     Column,
+    ConnectorError,
     ConnectorResult,
     DatasetDescription,
     EgressPolicy,
@@ -35,6 +36,7 @@ from ella_connector_sdk import (
     PrivilegeMonitor,
     PrivilegeStatus,
     ReadOnlyHttpClient,
+    Related,
     SearchRequest,
     SecretResolver,
     SsrfPolicy,
@@ -55,6 +57,12 @@ log = logging.getLogger(__name__)
 _MANIFEST = Path(__file__).with_name("manifest.json")
 _RANGE = {"gt": "gt", "gte": "gte", "lt": "lt", "lte": "lte"}
 _TEXTY = {"text", "match_only_text", "search_as_you_type"}
+# A relation to another index is resolved here, in the client, by reading the related index first
+# and carrying the distinct join values into a `terms` filter. These bound that work. Going over
+# any of them refuses the request: a silently partial join would return wrong customers.
+RELATED_MAX_ROWS = 2000  # rows read from the related index for one relation
+RELATED_MAX_VALUES = 1000  # distinct join values carried over (the DSL caps `terms` at 1000)
+RELATED_MAX_SEARCHES = 6  # extra searches one request may cause
 _NUMERIC = {"long", "integer", "short", "byte", "double", "float", "half_float", "scaled_float"}
 
 
@@ -107,6 +115,7 @@ class SearchIndexConnector:
             pit_enabled=pit,
         )
         self._fields: dict[str, list[FieldInfo]] = {}
+        self._alias_targets: set[str] | None = None
         if self._product == "auto":
             self._product = self._detect_product()
         self._monitor = PrivilegeMonitor(base.id, gate or PrivilegeGate(audit=audit), self._inspect)
@@ -124,6 +133,7 @@ class SearchIndexConnector:
 
     def recheck(self) -> PrivilegeStatus:
         self._fields.clear()
+        self._alias_targets = None
         return self._monitor.check()
 
     def dispose(self) -> None:
@@ -156,6 +166,37 @@ class SearchIndexConnector:
             )
         return elasticsearch_findings(self._ops, scope, self._cfg.attest_read_only)
 
+    # ---- scope of a hit -----------------------------------------------------------------
+
+    def _backing_of_scope_aliases(self) -> set[str]:
+        """Concrete indices behind the aliases named literally in the scope.
+
+        A search through an alias returns hits whose `_index` is the backing index, which the
+        scope patterns do not name. An administrator who lists an alias accepts what it points
+        at, so those names count as in scope. Wildcard entries are not expanded: a pattern is
+        judged by the name of the index itself. If the alias cannot be read the set stays empty
+        and the hits are filtered, which fails closed.
+        """
+        if self._alias_targets is None:
+            found: set[str] = set()
+            for entry in self._cfg.indices:
+                if "*" in entry:
+                    continue
+                try:
+                    body = self._ops.aliases(entry)
+                except ConnectorError:
+                    continue
+                for index, spec in body.items():
+                    if isinstance(spec, dict) and entry in (spec.get("aliases") or {}):
+                        found.add(index)
+            self._alias_targets = found
+        return self._alias_targets
+
+    def _hit_ok(self, index_name: str) -> bool:
+        return hit_in_scope(index_name, self._cfg.indices) or (
+            index_name in self._backing_of_scope_aliases()
+        )
+
     # ---- mapping ------------------------------------------------------------------------
 
     def _dataset_fields(self, dataset: str) -> list[FieldInfo]:
@@ -186,6 +227,17 @@ class SearchIndexConnector:
                 return name
         raise InvalidRequest(f"unknown field {name!r}")
 
+    def _nested_path(self, dataset: str, name: str) -> str | None:
+        for f in self._dataset_fields(dataset):
+            if f.path == name:
+                return f.nested_path
+        return None
+
+    def _in_nested(self, dataset: str, name: str, clause: dict[str, Any]) -> dict[str, Any]:
+        """A field under a `nested` mapping is invisible to a plain query; wrap it."""
+        path = self._nested_path(dataset, name)
+        return {"nested": {"path": path, "query": clause}} if path else clause
+
     def describe(self, dataset: str) -> DatasetDescription:
         fields = self._dataset_fields(dataset)
         return DatasetDescription(
@@ -200,40 +252,99 @@ class SearchIndexConnector:
         must: list[dict[str, Any]] = []
         for f in filters:
             field = self._field(dataset, f.field)
+            clause: dict[str, Any]
             if f.op == "in":
                 if not isinstance(f.value, list):
                     raise InvalidRequest("'in' needs a list")
-                must.append({"terms": {field: list(f.value)}})
+                clause = {"terms": {field: list(f.value)}}
             elif isinstance(f.value, list):
                 raise InvalidRequest(f"{f.op!r} needs a scalar")
             elif f.op == "eq":
-                must.append({"term": {field: f.value}})
+                clause = {"term": {field: f.value}}
             elif f.op == "ne":
-                must.append({"bool": {"must_not": [{"term": {field: f.value}}]}})
+                clause = {
+                    "bool": {
+                        "must_not": [self._in_nested(dataset, f.field, {"term": {field: f.value}})]
+                    }
+                }
+                must.append(clause)
+                continue
             else:
-                must.append({"range": {field: {_RANGE[f.op]: f.value}}})
+                clause = {"range": {field: {_RANGE[f.op]: f.value}}}
+            must.append(self._in_nested(dataset, f.field, clause))
         return must
 
-    def _tree(self, dataset: str, node: Predicate | None) -> list[dict[str, Any]]:
-        """Boolean tree to bool clauses. Relations across datasets cannot be expressed here."""
+    def _related_values(self, rel: Related, left: list[int]) -> list[Any]:
+        """Distinct values of `rel.remote` over the rows of `rel.dataset` that match `rel.where`.
+
+        Reads through the same compile, validate and send path as any search, so scope, the DSL
+        validator and the row caps apply to it. Nested relations recurse and share the budget.
+        """
+        if left[0] <= 0:
+            raise InvalidRequest("this question needs too many related searches for search-index")
+        left[0] -= 1
+        remote = rel.dataset
+        self._dataset_fields(remote)  # scope check and mapping of the related dataset
+        self._field(remote, rel.remote)  # refuses an unknown field before anything is sent
+        body: dict[str, Any] = {
+            "query": {"bool": {"filter": self._tree(remote, rel.where, left)}},
+            "sort": self._sort(remote, []),
+            "_source": [rel.remote],
+            "track_total_hits": False,
+        }
+        hits, truncated, _ = self._run_search(remote, body, RELATED_MAX_ROWS)
+        if truncated:
+            raise InvalidRequest(
+                f"more than {RELATED_MAX_ROWS} rows in {remote!r} match the relation; narrow it"
+            )
+        seen: dict[Any, None] = {}
+        for h in hits:
+            v = _dig(h.get("_source") or {}, rel.remote)
+            for x in v if isinstance(v, list) else [v]:
+                if x is not None:
+                    seen.setdefault(x, None)
+        if len(seen) > RELATED_MAX_VALUES:
+            raise InvalidRequest(
+                f"more than {RELATED_MAX_VALUES} distinct values relate to {remote!r}; narrow it"
+            )
+        return list(seen)
+
+    def _tree(
+        self, dataset: str, node: Predicate | None, left: list[int] | None = None
+    ) -> list[dict[str, Any]]:
+        """Boolean tree to bool clauses. A relation is resolved by reading the related index."""
         if node is None:
             return []
+        if left is None:  # one budget per request, shared by every relation in the tree
+            left = [RELATED_MAX_SEARCHES]
+        budget = left
 
         def go(p: Predicate) -> dict[str, Any]:
             if isinstance(p, Cmp):
                 return self._filters(dataset, [Filter(field=p.field, op=p.op, value=p.value)])[0]
             if isinstance(p, InList):
-                return {"terms": {self._field(dataset, p.field): list(p.value)}}
+                return self._in_nested(
+                    dataset, p.field, {"terms": {self._field(dataset, p.field): list(p.value)}}
+                )
             if isinstance(p, Between):
                 f = self._field(dataset, p.field)
-                return {"range": {f: {"gte": p.low, "lte": p.high}}}
+                return self._in_nested(
+                    dataset, p.field, {"range": {f: {"gte": p.low, "lte": p.high}}}
+                )
             if isinstance(p, And):
                 return {"bool": {"filter": [go(a) for a in p.args]}}
             if isinstance(p, Or):
                 return {"bool": {"should": [go(a) for a in p.args], "minimum_should_match": 1}}
             if isinstance(p, Not):
                 return {"bool": {"must_not": [go(p.arg)]}}
-            raise InvalidRequest("relations across datasets are not supported by search-index")
+            if isinstance(p, Related):
+                vals = self._related_values(p, budget)
+                if not vals:
+                    return {"match_none": {}}
+                return self._in_nested(
+                    dataset, p.local, {"terms": {self._field(dataset, p.local): vals}}
+                )
+            raise InvalidRequest("unsupported predicate")
 
         return [go(node)]
 
@@ -241,9 +352,10 @@ class SearchIndexConnector:
         sort: list[Any] = []
         for o in order_by:
             name = o.lstrip("-")
-            sort.append(
-                {self._field(dataset, name, for_sort=True): "desc" if o[0] == "-" else "asc"}
-            )
+            order = "desc" if o[0] == "-" else "asc"
+            npath = self._nested_path(dataset, name)
+            key = self._field(dataset, name, for_sort=True)
+            sort.append({key: {"order": order, "nested": {"path": npath}} if npath else order})
         tie = self._cfg.tiebreaker_field
         if tie != "_id":
             tie = self._field(dataset, tie, for_sort=True)
@@ -265,7 +377,7 @@ class SearchIndexConnector:
             resp = self._ops.search(dataset, req)
             got = (resp.get("hits") or {}).get("hits") or []
             for h in got:
-                if hit_in_scope(str(h.get("_index", "")), self._cfg.indices):
+                if self._hit_ok(str(h.get("_index", ""))):
                     hits.append(h)
                 else:
                     self._audit.record(
@@ -309,7 +421,7 @@ class SearchIndexConnector:
         hits = [
             h
             for h in (resp.get("hits") or {}).get("hits") or []
-            if hit_in_scope(str(h.get("_index", "")), self._cfg.indices)
+            if self._hit_ok(str(h.get("_index", "")))
         ]
         return ConnectorResult(
             rows=[dict(h.get("_source") or {}) for h in hits[:1]],
@@ -320,6 +432,11 @@ class SearchIndexConnector:
         ds = request.dataset
         self._dataset_fields(ds)
         limit = min(request.limit, self._manifest.limits.max_rows)
+        for name in [*request.group_by, *(m.field for m in request.metrics if m.field != "*")]:
+            if self._nested_path(ds, name):
+                raise InvalidRequest(
+                    f"{name!r} is inside a nested object; aggregating it is not supported"
+                )
         group = [(g, self._field(ds, g)) for g in request.group_by]
         if len(group) > 3:
             raise InvalidRequest("at most three group fields")
@@ -385,6 +502,18 @@ class SearchIndexConnector:
             truncated=truncated,
             fingerprint=hash_json({"dataset": ds, "body": body})[:16],
         )
+
+
+def _dig(doc: dict[str, Any], path: str) -> Any:
+    """A value by dotted path, for documents that come back nested."""
+    if path in doc:
+        return doc[path]
+    cur: Any = doc
+    for part in path.split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return None
+        cur = cur[part]
+    return cur
 
 
 def _sorter(key: str) -> Callable[[dict[str, Any]], tuple[bool, Any]]:

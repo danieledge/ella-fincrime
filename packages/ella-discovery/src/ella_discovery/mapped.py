@@ -40,6 +40,7 @@ from ella_connector_sdk import (
 from .canonical import CURRENCY_EXPONENT, currency_exponent
 from .mapping import MappingDoc
 from .model import Transform
+from .sampling import flatten
 
 Scalar = str | int | float
 _END = "23:59:59.999999"
@@ -344,8 +345,12 @@ class MappedConnector:
                 limit=request.limit,
             )
         )
+        # a search index returns nested documents; the mapping names their fields by dotted path
+        src_rows = [
+            flatten(r) if any(isinstance(x, dict) for x in r.values()) else r for r in res.rows
+        ]
         return ConnectorResult(
-            rows=self._rows(ds, res.rows, names),
+            rows=self._rows(ds, src_rows, names),
             truncated=res.truncated,
             fingerprint=res.fingerprint,
         )

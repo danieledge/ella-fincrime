@@ -19,6 +19,14 @@ where about a third of the names are positional (f01, f02), shows how far the va
 
     uv run python evals/discovery_eval.py            # measure with the committed calibration
     uv run python evals/discovery_eval.py --fit      # refit on dev, then measure
+    uv run python evals/discovery_eval.py --real     # also run on real OpenSearch and SQL Server
+
+`--real` renders the same generator's variants on real servers in docker (ELLA_IT_REUSE=1 attaches
+to ella-it-os and ella-it-mssql if they are running) and scores them with the same code. What
+changes against the in-process run is the source, not the generator: aliases, index generations,
+nested documents, a denormalised customer copy (OpenSearch); a view, a synonym, other schemas and
+typed columns (SQL Server). The numbers are therefore still on synthetic data whose name pools
+were written alongside the synonym lists, and the two runs differ in more than the backend.
 """
 
 from __future__ import annotations
@@ -190,12 +198,114 @@ def measure(variants: list[Variant], tmp: Path) -> list[tuple[Variant, RunResult
     return [(v, run_variant(v, tmp)) for v in variants]
 
 
+def _real_runs(world: Any, dev: int, held: int) -> dict[str, list[tuple[Variant, RunResult]]]:
+    """The generator's variants on real servers: {backend: [(variant, result)]}."""
+    import os
+
+    from ella_connector_sdk import EnvFileSecretResolver
+    from ella_connector_search_index import create_connector as os_connector
+    from ella_connector_sql_server import create_connector as ms_connector
+    from ella_discovery.realsources import MssqlServer, OpenSearchServer, docker_available
+    from ella_discovery.realworld import DB, mssql_dataset_config, shape_mssql, shape_opensearch
+
+    if not docker_available():
+        print("docker is not available; skipping the real-backend evaluation")
+        return {}
+    reuse = os.environ.get("ELLA_IT_REUSE") == "1"
+    plan = [(s, "dev") for s in range(100, 100 + dev)] + [
+        (s, "held") for s in range(500, 500 + held)
+    ]
+    out: dict[str, list[tuple[Variant, RunResult]]] = {"opensearch": [], "sql server": []}
+
+    osrv = OpenSearchServer()
+    if not (reuse and osrv.attach()):
+        osrv.start()
+    try:
+        for seed, split in plan:
+            sh = shape_opensearch(
+                world, seed, split=split, profile=PROFILES[seed % 3], explicit_minor=False,  # type: ignore[arg-type]
+                multi_currency=seed % 4 == 3,
+            )  # fmt: skip
+            osrv.admin.delete("/*,-.*,-security-*")
+            sh.load(osrv)
+            role = {
+                "cluster_permissions": ["cluster_composite_ops_ro", "cluster:monitor/main"],
+                "index_permissions": [{
+                    "index_patterns": sh.index_scope,
+                    "allowed_actions": ["read", "indices:admin/mappings/get", "indices:admin/get",
+                                        "indices:admin/aliases/get", "indices:monitor/stats"],
+                }],
+            }  # fmt: skip
+            acct = osrv.make_account("ella_ro", "ella_reader", role)
+            conn = os_connector(
+                {"base_url": osrv.url, "indices": sh.index_scope, "verify_tls": False,
+                 "allow_loopback": True, "role_definitions": {"ella_reader": role},
+                 "auth": {"mode": "basic", "username": acct.user, "password_ref": "env://EVAL_PW"}},
+                audit=MemoryAudit(), resolver=EnvFileSecretResolver({"EVAL_PW": acct.password}),
+            )  # fmt: skip
+            res = run_pipeline(
+                PipelineInput(
+                    conn,
+                    f"os-{seed}",
+                    ScopeSpec(datasets=sh.scope, kinds=sh.kinds, as_of="2026-06-30"),
+                )
+            )
+            conn.dispose()
+            out["opensearch"].append((sh.variant, res))
+    finally:
+        if not reuse:
+            osrv.stop()
+
+    msrv = MssqlServer()
+    if not (reuse and msrv.attach(DB)):
+        msrv.start()
+    try:
+        for seed, split in plan:
+            msrv.attach(DB)  # drops the database and the eval login of the last variant
+            sh = shape_mssql(
+                world, seed, split=split, profile=PROFILES[seed % 3], explicit_minor=False,  # type: ignore[arg-type]
+                multi_currency=seed % 4 == 3,
+            )  # fmt: skip
+            sh.load(msrv)
+            cfg = mssql_dataset_config(sh)
+            grants = [
+                f"GRANT SELECT ON OBJECT::{d['schema']}.{d['table']} TO [ella_ro]"
+                for d in cfg.values()
+            ]
+            acct_name = next(n for n in cfg if sh.kinds.get(n) == "synonym")
+            grants.append(f"GRANT SELECT ON OBJECT::ledger.{acct_name}_t TO [ella_ro]")
+            pw = msrv.make_login(DB, "ella_ro", grants)
+            conn = ms_connector(
+                {"host": "127.0.0.1", "port": msrv.port, "database": DB, "username": "ella_ro",
+                 "password_ref": "env://EVAL_PW", "allow_plaintext": True, "datasets": cfg},
+                audit=MemoryAudit(), resolver=EnvFileSecretResolver({"EVAL_PW": pw}),
+            )  # fmt: skip
+            res = run_pipeline(
+                PipelineInput(
+                    conn,
+                    f"ms-{seed}",
+                    ScopeSpec(datasets=sh.scope, kinds=sh.kinds, as_of="2026-06-30"),
+                )
+            )
+            conn.dispose()
+            out["sql server"].append((sh.variant, res))
+    finally:
+        if not reuse:
+            msrv.stop()
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dev", type=int, default=12, help="dev seeds")
     ap.add_argument("--held", type=int, default=12, help="held-out seeds")
     ap.add_argument("--fit", action="store_true", help="refit calibration on dev and save it")
     ap.add_argument("--json", type=Path, help="also write the numbers here")
+    ap.add_argument(
+        "--real", action="store_true", help="also run on real OpenSearch and SQL Server"
+    )
+    ap.add_argument("--real-dev", type=int, default=6, help="dev seeds on the real servers")
+    ap.add_argument("--real-held", type=int, default=6, help="held-out seeds on the real servers")
     a = ap.parse_args(argv)
     t0 = time.time()
     tmp = Path(tempfile.mkdtemp(prefix="discovery-eval-"))
@@ -233,6 +343,37 @@ def main(argv: list[str] | None = None) -> int:
     )
     kinds_c = Counter(r["profile"] for r in held["rows"])
     print(f"held-out fields by profile: {dict(kinds_c)}; {time.time() - t0:.0f}s")
+    if a.real:
+        real = _real_runs(world, a.real_dev, a.real_held)
+        # the in-process control: the same seeds, same generator, no real server
+        ctl_dev = collect(measure(build(world, range(100, 100 + a.real_dev), "dev", kinds), tmp))[
+            "rows"
+        ]
+        ctl_held = collect(
+            measure(build(world, range(500, 500 + a.real_held), "held", kinds), tmp)
+        )["rows"]
+        res["real"] = {}
+        for backend, pairs in real.items():
+            rows = collect(pairs)["rows"]
+            held_rows = [r for r in rows if r["split"] == "held"]
+            res["real"][backend] = {"all": summarise(rows), "held": summarise(held_rows)}
+            show(
+                f"REAL {backend.upper()}, held-out names ({len(pairs)} variants in total)",
+                res["real"][backend]["held"],
+            )
+            show(
+                f"REAL {backend.upper()}, dev and held-out names together",
+                res["real"][backend]["all"],
+            )
+        same = {"opensearch": "search", "sql server": "sql"}
+        for backend, kind in same.items():
+            sub = [r for r in ctl_held if r["kind"] == kind]
+            res["real"][backend + " in-process control, held-out"] = summarise(sub)
+            show(
+                f"CONTROL in-process {kind}, the same held-out seeds",
+                res["real"][backend + " in-process control, held-out"],
+            )
+        del ctl_dev
     if a.json:
         a.json.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     return 0

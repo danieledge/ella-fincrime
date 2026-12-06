@@ -391,13 +391,15 @@ def test_ir_compiles_to_search_dsl_and_passes_the_dsl_validator(world: World) ->
     assert {r["segment_code"] for r in got} == {"W1", "R2"}
     assert any("should" in str(r.body) for r in cluster.sent if r.method == "POST")
 
-    # a relation across datasets cannot be a search clause: refused, not guessed
-    with pytest.raises(InvalidRequest, match="not supported"):
+    # a relation is joined in the connector (ADR 0090), but only onto a dataset in scope
+    with pytest.raises(InvalidRequest):
         conn.search(
             _rows(
                 QueryIR(
                     entity="customers",
-                    where=Related(dataset="accounts", local="customer_id", remote="customer_id"),
+                    where=Related(
+                        dataset="not_in_scope", local="customer_id", remote="customer_id"
+                    ),
                 )
             )
         )

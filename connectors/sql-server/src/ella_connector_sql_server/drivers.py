@@ -33,6 +33,21 @@ def _preamble(cfg: SqlServerConfig) -> list[str]:
     return out
 
 
+def typed_params(params: Sequence[Any]) -> tuple[Any, ...]:
+    """python-tds sends a Python str as nvarchar. Compared with a varchar column that makes the
+    server convert the column, which turns an index seek into a scan. Plain ASCII text is the
+    same in either type, so it is sent as varchar; anything else stays nvarchar."""
+    from pytds import tds_base, tds_types
+
+    out: list[Any] = []
+    for p in params:
+        if isinstance(p, str) and p.isascii() and len(p) <= 8000:
+            out.append(tds_base.Param(type=tds_types.VarCharType(size=8000), value=p))
+        else:
+            out.append(p)
+    return tuple(out)
+
+
 class TdsDb:
     def __init__(self, cfg: SqlServerConfig, password: Secret, *, timeout_s: float) -> None:
         self._cfg = cfg
@@ -84,7 +99,7 @@ class TdsDb:
                 self._connect()
             cur = self._conn.cursor()
             try:
-                cur.execute(to_pyformat(sql), tuple(params) or None)
+                cur.execute(to_pyformat(sql), typed_params(params) if params else None)
                 cols = [d[0] for d in cur.description or []]
                 rows = [tuple(r) for r in cur.fetchmany(fetch)] if cols else []
                 return cols, rows

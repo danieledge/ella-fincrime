@@ -26,6 +26,7 @@ class FieldInfo(_M):
     path: str
     type: str
     nested: bool = False  # sits under a `nested` object, so it needs a nested query
+    nested_path: str | None = None  # the closest `nested` ancestor, which that query names
     analyzer: str | None = None
     index: bool = True
     ignore_above: int | None = None
@@ -63,7 +64,7 @@ class SearchIndexSchema(_M):
 
 
 def flatten_mapping(
-    props: dict[str, Any], prefix: str = "", nested: bool = False
+    props: dict[str, Any], prefix: str = "", nested: bool = False, nested_path: str | None = None
 ) -> list[FieldInfo]:
     out: list[FieldInfo] = []
     for name, spec in sorted(props.items()):
@@ -77,15 +78,17 @@ def flatten_mapping(
             if isinstance(v, dict)
         ]
         child_nested = nested or ftype == "nested"
+        child_path = path if ftype == "nested" else nested_path
         if "properties" in spec:
-            out.append(FieldInfo(path=path, type=ftype, nested=nested))
-            out += flatten_mapping(spec["properties"], path + ".", child_nested)
+            out.append(FieldInfo(path=path, type=ftype, nested=nested, nested_path=nested_path))
+            out += flatten_mapping(spec["properties"], path + ".", child_nested, child_path)
             continue
         out.append(
             FieldInfo(
                 path=path,
                 type=ftype,
                 nested=nested,
+                nested_path=nested_path,
                 analyzer=spec.get("analyzer"),
                 index=bool(spec.get("index", True)),
                 ignore_above=spec.get("ignore_above"),

@@ -19,12 +19,14 @@ from ella_connector_sdk import (
     GetRequest,
     InvalidRequest,
     Manifest,
+    Predicate,
     PrivilegeGate,
     PrivilegeStatus,
     ReadOnlySqlSession,
     SearchRequest,
     UnknownDataset,
     connect_with_monitor,
+    predicate_to_sql,
     validate_select,
 )
 from ella_connector_sdk.sqlsession import Validator
@@ -37,6 +39,7 @@ DEFAULT_DATASETS: dict[str, str] = {
 }
 _OPS = {"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 _ALIAS = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,30}$")
+_BUCKETS = {"day": 10, "month": 7, "year": 4}
 _MANIFEST = Path(__file__).with_name("manifest.json")
 
 
@@ -95,10 +98,16 @@ class SqlWarehouseConnector:
             key=self._datasets[dataset],
         )
 
-    def _where(self, dataset: str, filters: list[Filter]) -> tuple[str, list[Any]]:
+    def _where(
+        self, dataset: str, filters: list[Filter], tree: Predicate | None = None
+    ) -> tuple[str, list[Any]]:
         cols = self._cols(dataset)
         parts: list[str] = []
         params: list[Any] = []
+        if tree is not None:
+            frag, tparams = predicate_to_sql(tree, dataset, self._cols)
+            parts.append(frag)
+            params.extend(tparams)
         for f in filters:
             if f.field not in cols:
                 raise InvalidRequest(f"unknown field {f.field!r}")
@@ -136,7 +145,7 @@ class SqlWarehouseConnector:
             if name not in cols:
                 raise InvalidRequest(f"unknown order field {name!r}")
             order_sql.append(f'"{name}"' + (" DESC" if o.startswith("-") else ""))
-        where, params = self._where(request.dataset, request.filters)
+        where, params = self._where(request.dataset, request.filters, request.where)
         limit = min(request.limit, self._manifest.limits.max_rows)
         sql = (
             f'SELECT {", ".join(_q(c) for c in fields)} FROM "{request.dataset}"'  # noqa: S608
@@ -153,10 +162,22 @@ class SqlWarehouseConnector:
 
     def aggregate(self, request: AggregateRequest) -> ConnectorResult:
         cols = self._cols(request.dataset)
+        selects: list[str] = []
+        group_sql: list[str] = []
+        names: set[str] = set()
+        group_names: list[str] = []
         for g in request.group_by:
-            if g not in cols:
+            field, _, bucket = g.partition("@")  # "ts@month" groups by calendar month
+            if field not in cols:
                 raise InvalidRequest(f"unknown group field {g!r}")
-        selects = [f'"{g}"' for g in request.group_by]
+            if bucket and bucket not in _BUCKETS:
+                raise InvalidRequest(f"unknown bucket {bucket!r}")
+            expr = f'SUBSTR("{field}", 1, {_BUCKETS[bucket]})' if bucket else f'"{field}"'
+            out = f"{field}_{bucket}" if bucket else field
+            selects.append(f'{expr} AS "{out}"')
+            group_sql.append(expr)
+            names.add(out)
+            group_names.append(out)
         for m in request.metrics:
             if not _ALIAS.match(m.alias):
                 raise InvalidRequest(f"bad alias {m.alias!r}")
@@ -169,17 +190,18 @@ class SqlWarehouseConnector:
             else:
                 raise InvalidRequest(f"unknown metric field {m.field!r}")
             selects.append(f"{m.fn.upper()}({arg}) AS {m.alias}")
-        where, params = self._where(request.dataset, request.filters)
-        group = (
-            (" GROUP BY " + ", ".join(f'"{g}"' for g in request.group_by))
-            if request.group_by
-            else ""
-        )
-        order = (
-            (" ORDER BY " + ", ".join(f'"{g}"' for g in request.group_by))
-            if request.group_by
-            else ""
-        )
+            names.add(m.alias)
+        where, params = self._where(request.dataset, request.filters, request.where)
+        group = (" GROUP BY " + ", ".join(group_sql)) if group_sql else ""
+        order_parts = []
+        for o in request.order_by:
+            n = o.lstrip("-")
+            if n not in names:
+                raise InvalidRequest(f"unknown order field {n!r}")
+            order_parts.append(f'"{n}"' + (" DESC" if o.startswith("-") else ""))
+        if not order_parts and group_sql:
+            order_parts = [f'"{n}"' for n in group_names]
+        order = (" ORDER BY " + ", ".join(order_parts)) if order_parts else ""
         limit = min(request.limit, self._manifest.limits.max_rows)
         sql = f'SELECT {", ".join(selects)} FROM "{request.dataset}"{where}{group}{order} LIMIT {limit + 1}'  # noqa: S608
         return self._run(sql, params, limit)

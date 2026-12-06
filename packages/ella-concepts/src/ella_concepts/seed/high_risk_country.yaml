@@ -1,0 +1,22 @@
+apiVersion: ella.concepts/v1
+kind: Concept
+id: high_risk_country
+type: predicate
+entity: transactions
+names:
+  preferred: high-risk country
+  synonyms: [high-risk countries, high risk countries, high-risk jurisdiction, high risk jurisdiction]
+description: Payments whose counterparty country is on the synthetic high-risk list (XA, XB, XC).
+definition:
+  expr:
+    in: {field: counterparty_country, values: [XA, XB, XC]}
+governance:
+  owner: group:fc-policy
+effective:
+  from: 2026-01-01
+provenance:
+  citations:
+    - {source: "synthetic country risk list", locator: "XA, XB and XC"}
+tests:
+  - {kind: count_range, min: 1, max: 200}
+examples: ["do payments reach high-risk countries"]

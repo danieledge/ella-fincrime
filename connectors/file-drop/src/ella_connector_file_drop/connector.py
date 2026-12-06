@@ -28,6 +28,7 @@ from ella_connector_sdk import (
     ReadOnlyViolation,
     SearchRequest,
     UnknownDataset,
+    refuse_where,
 )
 from ella_domain import AuditSink, sha256_hex
 
@@ -143,6 +144,7 @@ class FileDropConnector:
         )
 
     def search(self, request: SearchRequest) -> ConnectorResult:
+        refuse_where(request)
         rows = self._load(request.dataset)
         key = self._datasets[request.dataset][1]
         rows = [r for r in rows if all(_matches(r, f) for f in request.filters)]
@@ -164,6 +166,7 @@ class FileDropConnector:
         return ConnectorResult(rows=rows[:1], fingerprint=self._fp("get", request))
 
     def aggregate(self, request: AggregateRequest) -> ConnectorResult:
+        refuse_where(request)
         rows = [
             r for r in self._load(request.dataset) if all(_matches(r, f) for f in request.filters)
         ]

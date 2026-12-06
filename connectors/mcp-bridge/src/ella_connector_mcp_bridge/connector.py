@@ -39,6 +39,7 @@ from ella_connector_sdk import (
     SecretResolver,
     SourceTimeout,
     UnknownDataset,
+    refuse_where,
 )
 from ella_connector_sdk.privileges import PrivilegeMonitor
 from ella_domain import AuditSink, sha256_hex
@@ -300,6 +301,7 @@ class McpBridgeConnector:
         raise UnknownDataset(dataset)
 
     def search(self, request: SearchRequest) -> ConnectorResult:
+        refuse_where(request)
         self._monitor.require_usable()
         st = self._tools.get(request.dataset)
         if st is None:
@@ -383,6 +385,7 @@ class McpBridgeConnector:
         return ConnectorResult(rows=[row], truncated=truncated, fingerprint=fp)
 
     def aggregate(self, request: AggregateRequest) -> ConnectorResult:
+        refuse_where(request)
         raise InvalidRequest("the MCP bridge does not aggregate")
 
     def dispose(self) -> None:

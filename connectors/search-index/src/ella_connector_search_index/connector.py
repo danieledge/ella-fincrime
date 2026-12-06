@@ -8,11 +8,15 @@ query body. Datasets are indices or aliases inside the configured scope.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from ella_connector_sdk import (
     AggregateRequest,
+    And,
+    Between,
+    Cmp,
     Column,
     ConnectorResult,
     DatasetDescription,
@@ -21,8 +25,12 @@ from ella_connector_sdk import (
     Filter,
     GetRequest,
     HttpxTransport,
+    InList,
     InvalidRequest,
     Manifest,
+    Not,
+    Or,
+    Predicate,
     PrivilegeGate,
     PrivilegeMonitor,
     PrivilegeStatus,
@@ -206,6 +214,29 @@ class SearchIndexConnector:
                 must.append({"range": {field: {_RANGE[f.op]: f.value}}})
         return must
 
+    def _tree(self, dataset: str, node: Predicate | None) -> list[dict[str, Any]]:
+        """Boolean tree to bool clauses. Relations across datasets cannot be expressed here."""
+        if node is None:
+            return []
+
+        def go(p: Predicate) -> dict[str, Any]:
+            if isinstance(p, Cmp):
+                return self._filters(dataset, [Filter(field=p.field, op=p.op, value=p.value)])[0]
+            if isinstance(p, InList):
+                return {"terms": {self._field(dataset, p.field): list(p.value)}}
+            if isinstance(p, Between):
+                f = self._field(dataset, p.field)
+                return {"range": {f: {"gte": p.low, "lte": p.high}}}
+            if isinstance(p, And):
+                return {"bool": {"filter": [go(a) for a in p.args]}}
+            if isinstance(p, Or):
+                return {"bool": {"should": [go(a) for a in p.args], "minimum_should_match": 1}}
+            if isinstance(p, Not):
+                return {"bool": {"must_not": [go(p.arg)]}}
+            raise InvalidRequest("relations across datasets are not supported by search-index")
+
+        return [go(node)]
+
     def _sort(self, dataset: str, order_by: list[str]) -> list[Any]:
         sort: list[Any] = []
         for o in order_by:
@@ -253,7 +284,11 @@ class SearchIndexConnector:
         names = {f.path for f in fields}
         limit = min(request.limit, self._manifest.limits.max_rows)
         body: dict[str, Any] = {
-            "query": {"bool": {"filter": self._filters(ds, request.filters)}},
+            "query": {
+                "bool": {
+                    "filter": self._filters(ds, request.filters) + self._tree(ds, request.where)
+                }
+            },
             "sort": self._sort(ds, request.order_by),
             "track_total_hits": False,
         }
@@ -297,7 +332,11 @@ class SearchIndexConnector:
             fn = "value_count" if m.fn == "count" else m.fn
             metrics[m.alias] = {fn: {"field": self._field(ds, m.field)}}
         body: dict[str, Any] = {
-            "query": {"bool": {"filter": self._filters(ds, request.filters)}},
+            "query": {
+                "bool": {
+                    "filter": self._filters(ds, request.filters) + self._tree(ds, request.where)
+                }
+            },
             "size": 0,
             "track_total_hits": True,
         }
@@ -334,12 +373,22 @@ class SearchIndexConnector:
         total = int(((resp.get("hits") or {}).get("total") or {}).get("value", 0))
         walk(resp.get("aggregations") or {}, 0, {}, total)
         rows.sort(key=lambda r: tuple(str(r[g]) for g, _ in group))
+        known = {g for g, _ in group} | {m.alias for m in request.metrics}
+        for o in reversed(request.order_by):
+            key = o.lstrip("-")
+            if key not in known:
+                raise InvalidRequest(f"unknown order field {key!r}")
+            rows.sort(key=_sorter(key), reverse=o.startswith("-"))
         truncated = truncated or len(rows) > limit
         return ConnectorResult(
             rows=rows[:limit],
             truncated=truncated,
             fingerprint=hash_json({"dataset": ds, "body": body})[:16],
         )
+
+
+def _sorter(key: str) -> Callable[[dict[str, Any]], tuple[bool, Any]]:
+    return lambda r: (r[key] is None, r[key])
 
 
 def create_connector(

@@ -161,7 +161,10 @@ class FakeCluster:
             for c in _as_list(spec.get("filter")) + _as_list(spec.get("must")):
                 if not self._match(doc, c):
                     return False
-            return not any(self._match(doc, c) for c in _as_list(spec.get("must_not")))
+            if any(self._match(doc, c) for c in _as_list(spec.get("must_not"))):
+                return False
+            should = _as_list(spec.get("should"))
+            return not should or any(self._match(doc, c) for c in should)
         if kind == "term":
             ((f, v),) = spec.items()
             return bool(_get(doc, _base(f)) == (v["value"] if isinstance(v, dict) else v))

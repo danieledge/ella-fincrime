@@ -1,0 +1,22 @@
+apiVersion: ella.concepts/v1
+kind: Concept
+id: recent
+type: predicate
+entity: transactions
+names:
+  preferred: recent
+  synonyms: [recently, lately]
+description: Dated within the last N days up to the reference date of the question.
+parameters:
+  - {name: days, type: integer, default: 30, min: 1, max: 365}
+definition:
+  expr:
+    within_last: {field: ts, days: {param: days}}
+governance:
+  owner: group:fc-policy
+effective:
+  from: 2026-01-01
+provenance:
+  citations:
+    - {source: "synthetic house style", locator: "recent means the last 30 days"}
+examples: ["transactions in the last 90 days"]

@@ -115,6 +115,8 @@ class World:
 class _Builder:
     def __init__(self, seed: int) -> None:
         self.rng = random.Random(seed)
+        # Own stream, so adding segments did not move any earlier draw.
+        self.seg = random.Random(f"segments-{seed}")
         self.customers: list[dict[str, Any]] = []
         self.accounts: list[dict[str, Any]] = []
         self.txns: list[dict[str, Any]] = []
@@ -143,6 +145,13 @@ class _Builder:
         else:
             name = f"{FIRST[n % len(FIRST)]} {LAST[(n * 7 + n // len(FIRST)) % len(LAST)]}"
             occupation = self.rng.choice(["teacher", "nurse", "electrician", "analyst", "driver"])
+        if kind == "business":
+            segment = "W1" if self.seg.random() < 0.5 else "W2"
+        elif self.seg.random() < 0.15:
+            segment = "W2"
+        else:
+            segment = "R1" if self.seg.random() < 0.6 else "R2"
+        status = self.seg.choices(["active", "dormant", "closed"], weights=[80, 12, 8])[0]
         self.customers.append(
             {
                 "customer_id": cid,
@@ -153,6 +162,8 @@ class _Builder:
                 "occupation": occupation,
                 "expected_monthly_turnover": expected,
                 "onboarded": "2024-03-01",
+                "segment_code": segment,
+                "status": status,
             }
         )
         self.accounts.append(
@@ -375,7 +386,7 @@ def _write_sqlite(path: Path, b: _Builder) -> None:
     db = sqlite3.connect(path)
     db.executescript("""
     CREATE TABLE customers (customer_id TEXT PRIMARY KEY, name TEXT, customer_type TEXT, country TEXT,
-        risk_rating TEXT, occupation TEXT, expected_monthly_turnover REAL, onboarded TEXT);
+        risk_rating TEXT, occupation TEXT, expected_monthly_turnover REAL, onboarded TEXT, segment_code TEXT, status TEXT);
     CREATE TABLE accounts (account_id TEXT PRIMARY KEY, customer_id TEXT, account_type TEXT,
         currency TEXT, opened TEXT);
     CREATE TABLE transactions (txn_id TEXT PRIMARY KEY, account_id TEXT, ts TEXT, amount REAL,

@@ -1,0 +1,25 @@
+apiVersion: ella.concepts/v1
+kind: Concept
+id: wholesale_customer
+type: predicate
+entity: customers
+names:
+  preferred: wholesale customer
+  synonyms: [wholesale, wholesale client, wholesale customers]
+  near_misses: [corporate customer]
+description: A customer in the wholesale segment that is not closed.
+definition:
+  expr:
+    all:
+      - in: {field: segment_code, values: [W1, W2]}
+      - ne: {field: status, value: closed}
+governance:
+  owner: group:segment-data-owners
+effective:
+  from: 2026-01-01
+provenance:
+  citations:
+    - {source: "synthetic segmentation note", locator: "segments W1 and W2 are wholesale"}
+tests:
+  - {kind: count_range, min: 5, max: 20}
+examples: ["show me 5 wholesale customers"]

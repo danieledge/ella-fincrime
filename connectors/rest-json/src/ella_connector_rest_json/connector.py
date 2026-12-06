@@ -47,6 +47,7 @@ from ella_connector_sdk import (
     SsrfPolicy,
     UnknownDataset,
     build_auth_headers,
+    refuse_where,
 )
 from ella_connector_sdk.netguard import Resolver, system_resolver
 from ella_domain import AuditSink, sha256_hex
@@ -666,6 +667,7 @@ class RestJsonConnector:
         )
 
     def search(self, request: SearchRequest) -> ConnectorResult:
+        refuse_where(request)
         self._monitor.require_usable()
         ds = self._ds(request.dataset)
         self._check_filters(ds, request.filters)
@@ -716,6 +718,7 @@ class RestJsonConnector:
         return ConnectorResult(rows=rows[:1], fingerprint=fp)
 
     def aggregate(self, request: AggregateRequest) -> ConnectorResult:
+        refuse_where(request)
         self._monitor.require_usable()
         ds = self._ds(request.dataset)
         self._check_filters(ds, request.filters)

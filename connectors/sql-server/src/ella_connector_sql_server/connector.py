@@ -30,6 +30,7 @@ from ella_connector_sdk import (
     SearchRequest,
     Secret,
     UnknownDataset,
+    refuse_where,
 )
 from ella_domain import AuditSink
 
@@ -167,6 +168,7 @@ class SqlServerConnector:
         )
 
     def search(self, request: SearchRequest) -> ConnectorResult:
+        refuse_where(request)
         cols = self._cols(request.dataset)
         fields = request.fields or [c for c, _ in self._columns[request.dataset]]
         for c in fields:
@@ -195,6 +197,7 @@ class SqlServerConnector:
         return self._run(sql, [request.key], 1)
 
     def aggregate(self, request: AggregateRequest) -> ConnectorResult:
+        refuse_where(request)
         cols = self._cols(request.dataset)
         for g in request.group_by:
             if g not in cols:

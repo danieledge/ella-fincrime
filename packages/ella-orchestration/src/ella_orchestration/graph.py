@@ -1,0 +1,67 @@
+"""Graph assembly and the run entry point. The only module that builds a LangGraph graph."""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import Any
+
+from ella_domain import AuditSink
+from ella_llm import ChatModelPort
+from ella_tools import ToolRuntime
+from langgraph.graph import END, START, StateGraph
+
+from .nodes import (
+    check_citations,
+    compute_indicators,
+    draft_recommendation,
+    finalise,
+    gather_evidence,
+    load_alert,
+    route_after_check,
+)
+from .state import TriageConfig, TriageContext, TriageState
+from .tokens import TokenVault
+
+
+@lru_cache(maxsize=1)
+def build_triage_graph() -> Any:
+    g = StateGraph(TriageState, context_schema=TriageContext)
+    g.add_node("load_alert", load_alert)
+    g.add_node("gather_evidence", gather_evidence)
+    g.add_node("compute_indicators", compute_indicators)
+    g.add_node("draft_recommendation", draft_recommendation)
+    g.add_node("check_citations", check_citations)
+    g.add_node("finalise", finalise)
+    g.add_edge(START, "load_alert")
+    g.add_edge("load_alert", "gather_evidence")
+    g.add_edge("gather_evidence", "compute_indicators")
+    g.add_edge("compute_indicators", "draft_recommendation")
+    g.add_edge("draft_recommendation", "check_citations")
+    g.add_conditional_edges(
+        "check_citations",
+        route_after_check,
+        {"draft_recommendation": "draft_recommendation", "finalise": "finalise"},
+    )
+    g.add_edge("finalise", END)
+    return g.compile()
+
+
+def run_triage(
+    alert_id: str,
+    run_id: str,
+    *,
+    tools: ToolRuntime,
+    model: ChatModelPort,
+    audit: AuditSink,
+    config: TriageConfig | None = None,
+) -> dict[str, Any]:
+    """Run the graph once and return the output record. Same inputs give the same output."""
+    cfg = config or TriageConfig()
+    ctx = TriageContext(tools=tools, model=model, audit=audit, vault=TokenVault(), config=cfg)
+    final = build_triage_graph().invoke(
+        {"run_id": run_id, "alert_id": alert_id, "guard_events": [], "evidence_refs": []},
+        context=ctx,
+        config={"recursion_limit": 6 + 2 * (cfg.max_repair_rounds + 1)},
+    )
+    out: dict[str, Any] = final["output"]
+    return out

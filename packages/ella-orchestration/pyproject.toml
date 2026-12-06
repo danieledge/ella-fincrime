@@ -1,0 +1,19 @@
+[project]
+name = "ella-orchestration"
+version = "0.0.1"
+description = "Triage graph. The only package that imports langgraph."
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["ella-domain", "ella-tools", "ella-llm", "langgraph>=1.2,<2"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ella_orchestration"]
+
+[tool.uv.sources]
+ella-domain = { workspace = true }
+ella-tools = { workspace = true }
+ella-llm = { workspace = true }

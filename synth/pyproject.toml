@@ -1,0 +1,14 @@
+[project]
+name = "ella-synth"
+version = "0.0.1"
+description = "Deterministic synthetic data generator and mock TM feed."
+requires-python = ">=3.12"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ella_synth"]

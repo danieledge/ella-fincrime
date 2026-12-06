@@ -108,3 +108,26 @@ main { overflow: auto; min-height: 0; outline: none; }
 @media (prefers-reduced-motion: no-preference) {
   .panel, .overlay { transition: opacity var(--t-pane) ease; }
 }
+
+/* Triage: recommendation panel and evidence tabs */
+.ink-machine .two-sided { font-size: var(--text-small); }
+.ink-machine details > summary { cursor: pointer; }
+.ink-machine h4 { text-transform: none; letter-spacing: 0; }
+[data-struck='true'], s { text-decoration-thickness: 1.5px; }
+.col-as .ink-machine { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Investigations */
+.inv-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; align-items: start; }
+.inv-list { border-right: 1px solid var(--hairline); padding-right: 14px; }
+.inv-link { color: var(--accent); }
+.inv-link[aria-current='page'] { color: var(--ink); font-weight: 700; text-decoration: none; border-bottom: 2px solid var(--accent); }
+.inv-board { display: grid; gap: 12px; }
+.inv-card .panel-h h3 { text-transform: none; letter-spacing: 0; font-size: 0.9rem; color: var(--ink); }
+.inv-notebook { max-width: 90ch; }
+
+/* Governance */
+.gov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; align-items: start; }
+.gov-section { margin-bottom: 18px; }
+.gov-section h2 { font-size: 0.95rem; margin: 0 0 6px; }
+.gov-na { color: var(--muted); font-style: italic; }
+@media (max-width: 1100px) { .inv-layout { grid-template-columns: 1fr; } .inv-list { border-right: 0; padding-right: 0; } }

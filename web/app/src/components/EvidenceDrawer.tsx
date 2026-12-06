@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Notice, Overlay } from '@ella/ui';
 import { useApi } from '../api';
+import { PinToInvestigation } from './PinToInvestigation';
 import { useEvidenceStore } from '../state/evidence';
 
 /** The record behind one evidence id, as the API returns it: masked, with a check that it is unchanged. */
@@ -72,6 +73,7 @@ export function EvidenceDrawer() {
                 </div>
               )}
               <p className="small muted">Values are shown masked, as tokens.</p>
+              <PinToInvestigation pin={{ kind: 'evidence', evidence_id: d.evidence_id }} />
             </>
           ) : null}
         </div>

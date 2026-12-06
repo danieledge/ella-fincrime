@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Link } from '@tanstack/react-router';
+import { PinToInvestigation } from './PinToInvestigation';
 import { EvidenceChip, Glyph, Overlay } from '@ella/ui';
 import { SpecView, resolveSpec, specHandles, useEvidence } from '@ella/view-registry';
 
@@ -60,6 +61,7 @@ export function WidgetFrame({
           <button type="button" className="btn btn-quiet" onClick={() => setExpanded(true)}>
             Expand
           </button>
+          {hidePin || !spec ? null : <PinToInvestigation pin={{ kind: 'widget', spec: raw as Record<string, unknown>, title }} label="To investigation" />}
         </div>
       </header>
       <div className="panel-b">

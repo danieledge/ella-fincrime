@@ -1,6 +1,5 @@
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, type RouterHistory } from '@tanstack/react-router';
 import { AppShell } from './components/AppShell';
-import { Placeholder } from './screens/Placeholder';
 
 // Each screen is its own chunk, so the first page does not carry the code of screens that may never
 // be opened. The shell and the placeholders stay in the entry chunk.
@@ -23,21 +22,10 @@ const sources = createRoute({ getParentRoute: () => root, path: '/sources', comp
 const investigations = createRoute({
   getParentRoute: () => root,
   path: '/investigations',
-  component: () => (
-    <Placeholder title="Investigations">
-      Investigation workbenches are not built yet. Pin widgets on the Ask screen to keep evidence in view while you work.
-    </Placeholder>
-  ),
+  component: lazyRouteComponent(() => import('./screens/Investigations'), 'Investigations'),
+  validateSearch: (s: Record<string, unknown>): { id?: string } => ({ id: typeof s.id === 'string' ? s.id : undefined }),
 });
-const governance = createRoute({
-  getParentRoute: () => root,
-  path: '/governance',
-  component: () => (
-    <Placeholder title="Governance">
-      Governance dashboards are not built yet. They need validation and feedback endpoints, which the API does not have.
-    </Placeholder>
-  ),
-});
+const governance = createRoute({ getParentRoute: () => root, path: '/governance', component: lazyRouteComponent(() => import('./screens/Governance'), 'Governance') });
 
 const routeTree = root.addChildren([home, alerts, triage, explore, exploreGraph, sources, investigations, governance]);
 

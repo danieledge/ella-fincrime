@@ -25,6 +25,53 @@ export type FeedbackInput = S['FeedbackBody'];
 export type ProvisionalView = S['AssessmentBody']['view'];
 export type Disposition = NonNullable<S['FeedbackBody']['final_disposition']>;
 export type StreamEventSchema = S['StreamEvent'];
+export type TriageViews = S['TriageViews'];
+export type TriageViewSlot = S['TriageViewSlot'];
+export type RecommendationPanel = S['RecommendationPanel'];
+export type ConfidenceInfo = S['ConfidenceInfo'];
+export type IndicatorStatus = S['IndicatorStatus'];
+export type TraceStep = S['TraceStep'];
+export type ClaimCheck = S['ClaimCheck'];
+export type ChallengeResult = S['ChallengeResult'];
+export type RationaleText = S['RationaleText'];
+export type PromoteResult = S['PromoteResult'];
+export type Investigation = S['Investigation'];
+export type InvSummary = S['InvSummary'];
+export type InvItem = S['InvItem'];
+export type InvAnnotation = S['InvAnnotation'];
+export type InvPin = S['InvPin'];
+export type NarrativeExport = S['NarrativeExport'];
+export type GovernanceSummary = S['GovernanceSummary'];
+export type GovChart = S['GovChart'];
+/** Fields a person fills in to define a term. The server validates and compiles them. */
+export interface ConceptDraft {
+  id: string;
+  entity: string;
+  label: string;
+  synonyms: string[];
+  description: string;
+  expr: Record<string, unknown>;
+}
+export interface ConceptPreview {
+  count: number;
+  text: string;
+  params: Record<string, unknown>;
+  tests: { ok: boolean }[];
+}
+export interface ConceptRecord {
+  id: string;
+  version: number;
+  scope: 'personal' | 'shared';
+  status: string;
+  label: string;
+  basis: string;
+  author: string;
+}
+export interface ReplayResult {
+  run_id: string;
+  match: boolean;
+  output_sha256?: string;
+}
 
 export type Polarity = 'supports_suspicion' | 'mitigates' | 'neutral';
 
@@ -106,6 +153,37 @@ export interface ApiClient {
   mapping(): Promise<MappingReview>;
   /** Edges and nodes around one node of a graph, as two new handles. */
   neighbours(edgesHandle: string, node: string): Promise<Neighbours>;
+  /** Flows, timeline, network and records for an alert, as view specs over result handles. */
+  views(alertId: string): Promise<TriageViews>;
+  /** The full recommendation panel. The server refuses until the analyst has recorded a view. */
+  panel(alertId: string): Promise<RecommendationPanel>;
+  /** A devil's-advocate pass on the same evidence. Nothing is stored. */
+  challenge(alertId: string, runId: string): Promise<ChallengeResult>;
+  /** Runs the stored run again with the pinned model and compares the bytes. */
+  replay(runId: string): Promise<ReplayResult>;
+  /** Plain text for a case note. The call is audited; the caller puts it on the clipboard. */
+  rationale(alertId: string): Promise<RationaleText>;
+  /** Opens an investigation with the alert's evidence and views pinned. Asking again returns it. */
+  promote(alertId: string): Promise<PromoteResult>;
+  investigations(): Promise<InvSummary[]>;
+  investigation(id: string): Promise<Investigation>;
+  createInvestigation(title: string): Promise<Investigation>;
+  pin(id: string, body: InvPin): Promise<Investigation>;
+  unpin(id: string, itemId: number): Promise<Investigation>;
+  moveItem(id: string, itemId: number, direction: 'up' | 'down'): Promise<Investigation>;
+  annotate(id: string, text: string, itemId?: number | null): Promise<Investigation>;
+  /** A draft narrative as plain text. The server audits each call; the browser downloads or copies it. */
+  exportNarrative(id: string): Promise<NarrativeExport>;
+  governance(): Promise<GovernanceSummary>;
+  previewConcept(d: ConceptDraft): Promise<ConceptPreview>;
+  /** A new personal draft version. Usable straight away and labelled as a draft. */
+  saveConceptDraft(d: ConceptDraft): Promise<ConceptRecord>;
+  /** Copies a personal draft to a shared draft and submits it. An approver other than the author has to approve it. */
+  submitForSharing(id: string, version: number, owner: string): Promise<ConceptRecord>;
+  /** A personal draft as written, for editing. This is the raw view, which the server audits. */
+  concept(id: string): Promise<ConceptDraft & { version: number; status: string }>;
+  /** Dataset field names, for the definition form. */
+  fieldsByEntity(): Promise<Record<string, string[]>>;
 }
 
 export class ApiError extends Error {

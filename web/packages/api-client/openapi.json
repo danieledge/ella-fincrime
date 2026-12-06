@@ -1,6 +1,30 @@
 {
   "components": {
     "schemas": {
+      "AcceptBody": {
+        "additionalProperties": false,
+        "properties": {
+          "approve": {
+            "default": false,
+            "title": "Approve",
+            "type": "boolean"
+          },
+          "edits": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edits"
+          }
+        },
+        "title": "AcceptBody",
+        "type": "object"
+      },
       "AckBody": {
         "additionalProperties": false,
         "properties": {
@@ -149,6 +173,19 @@
           "status"
         ],
         "title": "AlertRow",
+        "type": "object"
+      },
+      "ApproveBody": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "ApproveBody",
         "type": "object"
       },
       "AskBody": {
@@ -369,6 +406,27 @@
         "title": "AssessmentBody",
         "type": "object"
       },
+      "BulkBody": {
+        "additionalProperties": false,
+        "properties": {
+          "min_confidence": {
+            "default": 0.9,
+            "maximum": 1.0,
+            "minimum": 0.5,
+            "title": "Min Confidence",
+            "type": "number"
+          },
+          "qa_size": {
+            "default": 5,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Qa Size",
+            "type": "integer"
+          }
+        },
+        "title": "BulkBody",
+        "type": "object"
+      },
       "Candidate": {
         "description": "One meaning of an ambiguous term. `id` is what to send back as the choice.",
         "properties": {
@@ -434,6 +492,186 @@
         "title": "Candidate",
         "type": "object"
       },
+      "ChallengeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "maxLength": 64,
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id"
+        ],
+        "title": "ChallengeBody",
+        "type": "object"
+      },
+      "ChallengeResult": {
+        "additionalProperties": true,
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "argued_against": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION"
+            ],
+            "title": "Argued Against",
+            "type": "string"
+          },
+          "challenge": {
+            "$ref": "#/components/schemas/ChallengeSide"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "wrote_nothing": {
+            "const": true,
+            "title": "Wrote Nothing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "alert_id",
+          "run_id",
+          "argued_against",
+          "challenge",
+          "note",
+          "wrote_nothing"
+        ],
+        "title": "ChallengeResult",
+        "type": "object"
+      },
+      "ChallengeSide": {
+        "additionalProperties": true,
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimCheck"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "disposition": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "floor_applied": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Floor Applied",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "needs_human": {
+            "title": "Needs Human",
+            "type": "boolean"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "proposed_disposition": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION"
+            ],
+            "title": "Proposed Disposition",
+            "type": "string"
+          }
+        },
+        "required": [
+          "disposition",
+          "proposed_disposition",
+          "floor_applied",
+          "needs_human",
+          "gaps",
+          "claims",
+          "model_id",
+          "prompt_version"
+        ],
+        "title": "ChallengeSide",
+        "type": "object"
+      },
+      "ClaimCheck": {
+        "additionalProperties": true,
+        "properties": {
+          "claim_id": {
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "polarity": {
+            "title": "Polarity",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "struck": {
+            "title": "Struck",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "verification": {
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "text",
+          "polarity",
+          "verification",
+          "reason",
+          "evidence_ids",
+          "struck"
+        ],
+        "title": "ClaimCheck",
+        "type": "object"
+      },
       "ConceptBody": {
         "additionalProperties": false,
         "properties": {
@@ -493,6 +731,52 @@
           "version"
         ],
         "title": "ConceptPin",
+        "type": "object"
+      },
+      "ConfidenceInfo": {
+        "additionalProperties": true,
+        "properties": {
+          "band": {
+            "enum": [
+              "low",
+              "moderate",
+              "high"
+            ],
+            "title": "Band",
+            "type": "string"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "calibrated": {
+            "const": false,
+            "title": "Calibrated",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "would_be_higher_if": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Would Be Higher If",
+            "type": "array"
+          }
+        },
+        "required": [
+          "band",
+          "reasons",
+          "would_be_higher_if",
+          "calibrated",
+          "basis"
+        ],
+        "title": "ConfidenceInfo",
         "type": "object"
       },
       "ConnectorView": {
@@ -596,6 +880,90 @@
           "verified"
         ],
         "title": "ConnectorView",
+        "type": "object"
+      },
+      "DecisionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "pattern": "^(accept|edit|reject)$",
+            "title": "Action",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "transform": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Transform"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "action"
+        ],
+        "title": "DecisionBody",
+        "type": "object"
+      },
+      "DocumentsTab": {
+        "additionalProperties": true,
+        "properties": {
+          "connected": {
+            "const": false,
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "note"
+        ],
+        "title": "DocumentsTab",
+        "type": "object"
+      },
+      "EditBody": {
+        "additionalProperties": false,
+        "properties": {
+          "edits": {
+            "additionalProperties": true,
+            "title": "Edits",
+            "type": "object"
+          }
+        },
+        "required": [
+          "edits"
+        ],
+        "title": "EditBody",
         "type": "object"
       },
       "EvAmbiguity": {
@@ -1189,6 +1557,274 @@
         "title": "FeedbackBody",
         "type": "object"
       },
+      "GovChart": {
+        "additionalProperties": true,
+        "properties": {
+          "datasets": {
+            "items": {
+              "$ref": "#/components/schemas/GovDataset"
+            },
+            "title": "Datasets",
+            "type": "array"
+          },
+          "spec": {
+            "additionalProperties": true,
+            "title": "Spec",
+            "type": "object"
+          }
+        },
+        "required": [
+          "spec",
+          "datasets"
+        ],
+        "title": "GovChart",
+        "type": "object"
+      },
+      "GovConnector": {
+        "additionalProperties": true,
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "write_access": {
+            "title": "Write Access",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "write_access"
+        ],
+        "title": "GovConnector",
+        "type": "object"
+      },
+      "GovDataset": {
+        "additionalProperties": true,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/HandleColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "handle",
+          "columns",
+          "rows"
+        ],
+        "title": "GovDataset",
+        "type": "object"
+      },
+      "GovModel": {
+        "additionalProperties": true,
+        "properties": {
+          "admission": {
+            "enum": [
+              "not_required",
+              "not_connected"
+            ],
+            "title": "Admission",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "tier": {
+            "enum": [
+              "scripted",
+              "hosted"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "model_id",
+          "tier",
+          "admission",
+          "note"
+        ],
+        "title": "GovModel",
+        "type": "object"
+      },
+      "GovernanceSummary": {
+        "additionalProperties": true,
+        "properties": {
+          "abstention_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Abstention Rate"
+          },
+          "abstentions": {
+            "title": "Abstentions",
+            "type": "integer"
+          },
+          "ask_runs": {
+            "title": "Ask Runs",
+            "type": "integer"
+          },
+          "assessed": {
+            "title": "Assessed",
+            "type": "integer"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/GovChart"
+            },
+            "title": "Charts",
+            "type": "array"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/GovConnector"
+            },
+            "title": "Connectors",
+            "type": "array"
+          },
+          "divergence_note": {
+            "title": "Divergence Note",
+            "type": "string"
+          },
+          "freshness": {
+            "title": "Freshness",
+            "type": "string"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "leak_blocks": {
+            "title": "Leak Blocks",
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/GovModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "not_measured": {
+            "items": {
+              "$ref": "#/components/schemas/NotMeasured"
+            },
+            "title": "Not Measured",
+            "type": "array"
+          },
+          "override_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override Rate"
+          },
+          "overrides": {
+            "title": "Overrides",
+            "type": "integer"
+          },
+          "replays": {
+            "title": "Replays",
+            "type": "integer"
+          },
+          "triage_runs": {
+            "title": "Triage Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generated_at",
+          "freshness",
+          "models",
+          "connectors",
+          "triage_runs",
+          "ask_runs",
+          "replays",
+          "assessed",
+          "overrides",
+          "override_rate",
+          "abstentions",
+          "abstention_rate",
+          "leak_blocks",
+          "divergence_note",
+          "charts",
+          "not_measured"
+        ],
+        "title": "GovernanceSummary",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1383,6 +2019,488 @@
         "title": "HandleRowsPage",
         "type": "object"
       },
+      "IndicatorStatus": {
+        "additionalProperties": true,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "indicator_id": {
+            "title": "Indicator Id",
+            "type": "string"
+          },
+          "polarity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Polarity"
+          },
+          "status": {
+            "enum": [
+              "met",
+              "not_met",
+              "could_not_evaluate"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "strength": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strength"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "indicator_id",
+          "title",
+          "status",
+          "detail",
+          "evidence_ids"
+        ],
+        "title": "IndicatorStatus",
+        "type": "object"
+      },
+      "InvAnnotate": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "InvAnnotate",
+        "type": "object"
+      },
+      "InvAnnotation": {
+        "additionalProperties": true,
+        "properties": {
+          "annotation_id": {
+            "title": "Annotation Id",
+            "type": "integer"
+          },
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "initials": {
+            "title": "Initials",
+            "type": "string"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "annotation_id",
+          "item_id",
+          "initials",
+          "author",
+          "text",
+          "at"
+        ],
+        "title": "InvAnnotation",
+        "type": "object"
+      },
+      "InvCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "InvCreate",
+        "type": "object"
+      },
+      "InvItem": {
+        "additionalProperties": true,
+        "properties": {
+          "added_at": {
+            "title": "Added At",
+            "type": "string"
+          },
+          "added_by": {
+            "title": "Added By",
+            "type": "string"
+          },
+          "content_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Hash"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "evidence",
+              "widget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "row_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Count"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool"
+          }
+        },
+        "required": [
+          "item_id",
+          "kind",
+          "position",
+          "title",
+          "source",
+          "added_by",
+          "added_at"
+        ],
+        "title": "InvItem",
+        "type": "object"
+      },
+      "InvMove": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "enum": [
+              "up",
+              "down"
+            ],
+            "title": "Direction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction"
+        ],
+        "title": "InvMove",
+        "type": "object"
+      },
+      "InvPin": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "kind": {
+            "enum": [
+              "evidence",
+              "widget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "InvPin",
+        "type": "object"
+      },
+      "InvSummary": {
+        "additionalProperties": true,
+        "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "annotations": {
+            "title": "Annotations",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "investigation_id": {
+            "title": "Investigation Id",
+            "type": "string"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "investigation_id",
+          "title",
+          "alert_id",
+          "created_at",
+          "items",
+          "annotations"
+        ],
+        "title": "InvSummary",
+        "type": "object"
+      },
+      "Investigation": {
+        "additionalProperties": true,
+        "properties": {
+          "alert_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Id"
+          },
+          "annotation_list": {
+            "items": {
+              "$ref": "#/components/schemas/InvAnnotation"
+            },
+            "title": "Annotation List",
+            "type": "array"
+          },
+          "annotations": {
+            "title": "Annotations",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "investigation_id": {
+            "title": "Investigation Id",
+            "type": "string"
+          },
+          "item_list": {
+            "items": {
+              "$ref": "#/components/schemas/InvItem"
+            },
+            "title": "Item List",
+            "type": "array"
+          },
+          "items": {
+            "title": "Items",
+            "type": "integer"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "investigation_id",
+          "title",
+          "alert_id",
+          "created_at",
+          "items",
+          "annotations",
+          "owner",
+          "item_list",
+          "annotation_list"
+        ],
+        "title": "Investigation",
+        "type": "object"
+      },
+      "LintCheck": {
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warn"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "text"
+        ],
+        "title": "LintCheck",
+        "type": "object"
+      },
       "MappingReview": {
         "additionalProperties": true,
         "properties": {
@@ -1529,6 +2647,49 @@
         "title": "ModelInfo",
         "type": "object"
       },
+      "NarrativeExport": {
+        "additionalProperties": true,
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/LintCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "investigation_id": {
+            "title": "Investigation Id",
+            "type": "string"
+          },
+          "linter_is_stub": {
+            "const": true,
+            "title": "Linter Is Stub",
+            "type": "boolean"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "investigation_id",
+          "filename",
+          "text",
+          "sha256",
+          "checks",
+          "linter_is_stub"
+        ],
+        "title": "NarrativeExport",
+        "type": "object"
+      },
       "NeighboursBody": {
         "additionalProperties": false,
         "properties": {
@@ -1585,6 +2746,25 @@
           "evidence_id"
         ],
         "title": "NeighboursResult",
+        "type": "object"
+      },
+      "NotMeasured": {
+        "additionalProperties": true,
+        "properties": {
+          "measure": {
+            "title": "Measure",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "measure",
+          "why"
+        ],
+        "title": "NotMeasured",
         "type": "object"
       },
       "NoteBody": {
@@ -1683,6 +2863,70 @@
         "title": "OutcomeFeedback",
         "type": "object"
       },
+      "PromoteResult": {
+        "additionalProperties": true,
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "investigation": {
+            "$ref": "#/components/schemas/Investigation"
+          }
+        },
+        "required": [
+          "created",
+          "investigation"
+        ],
+        "title": "PromoteResult",
+        "type": "object"
+      },
+      "QaBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/QaReview"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Reviews",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reviews"
+        ],
+        "title": "QaBody",
+        "type": "object"
+      },
+      "QaReview": {
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "maxLength": 40,
+            "title": "Item Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          },
+          "verdict": {
+            "pattern": "^(ok|error)$",
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "verdict"
+        ],
+        "title": "QaReview",
+        "type": "object"
+      },
       "QuerySummary": {
         "properties": {
           "handle": {
@@ -1717,6 +2961,209 @@
           "text"
         ],
         "title": "QuerySummary",
+        "type": "object"
+      },
+      "RationaleBody": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          }
+        },
+        "title": "RationaleBody",
+        "type": "object"
+      },
+      "RationaleText": {
+        "additionalProperties": true,
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "includes_recommendation": {
+            "title": "Includes Recommendation",
+            "type": "boolean"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "text",
+          "sha256",
+          "evidence_ids",
+          "includes_recommendation"
+        ],
+        "title": "RationaleText",
+        "type": "object"
+      },
+      "RecommendationPanel": {
+        "additionalProperties": true,
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimCheck"
+            },
+            "title": "Claims",
+            "type": "array"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/ConfidenceInfo"
+          },
+          "disposition": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION"
+            ],
+            "title": "Disposition",
+            "type": "string"
+          },
+          "evidence_reviewed": {
+            "title": "Evidence Reviewed",
+            "type": "integer"
+          },
+          "floor_applied": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Floor Applied",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "human_checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Human Checks",
+            "type": "array"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorStatus"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "needs_human": {
+            "title": "Needs Human",
+            "type": "boolean"
+          },
+          "proposed_disposition": {
+            "enum": [
+              "CLOSE_FALSE_POSITIVE",
+              "REQUEST_INFORMATION",
+              "INSUFFICIENT_EVIDENCE",
+              "ESCALATE",
+              "SAR_CONSIDERATION"
+            ],
+            "title": "Proposed Disposition",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunLine"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "alert_id",
+          "run_id",
+          "evidence_reviewed",
+          "gaps",
+          "confidence",
+          "indicators",
+          "human_checks",
+          "disposition",
+          "proposed_disposition",
+          "floor_applied",
+          "needs_human",
+          "steps",
+          "claims",
+          "run"
+        ],
+        "title": "RecommendationPanel",
+        "type": "object"
+      },
+      "RejectBody": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RejectBody",
+        "type": "object"
+      },
+      "ResolveBody": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "pattern": "^(code|document|other)$",
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision",
+          "note"
+        ],
+        "title": "ResolveBody",
         "type": "object"
       },
       "RespondBody": {
@@ -1763,6 +3210,91 @@
         "title": "RespondBody",
         "type": "object"
       },
+      "RunCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "connector_id": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Connector Id",
+            "type": "string"
+          },
+          "datasets": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Datasets",
+            "type": "array"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Kinds",
+            "type": "object"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SamplingLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sensitive_terms": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Sensitive Terms",
+            "type": "array"
+          },
+          "use_model": {
+            "default": false,
+            "title": "Use Model",
+            "type": "boolean"
+          },
+          "wait": {
+            "default": false,
+            "title": "Wait",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connector_id",
+          "datasets"
+        ],
+        "title": "RunCreate",
+        "type": "object"
+      },
       "RunInfo": {
         "additionalProperties": true,
         "properties": {
@@ -1795,6 +3327,135 @@
           "prompt_version"
         ],
         "title": "RunInfo",
+        "type": "object"
+      },
+      "RunLine": {
+        "additionalProperties": true,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "graph_version": {
+            "title": "Graph Version",
+            "type": "string"
+          },
+          "indicator_pack_version": {
+            "title": "Indicator Pack Version",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "model_tier": {
+            "enum": [
+              "scripted",
+              "hosted"
+            ],
+            "title": "Model Tier",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "rubric_version": {
+            "title": "Rubric Version",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "run_id",
+          "created_at",
+          "model_id",
+          "model_tier",
+          "prompt_version",
+          "rubric_version",
+          "indicator_pack_version",
+          "graph_version"
+        ],
+        "title": "RunLine",
+        "type": "object"
+      },
+      "SamplingLimits": {
+        "additionalProperties": false,
+        "description": "Per-run limits. Defaults are the ones in docs/self-discovery.md section 5.5, scaled to\nwhat the connectors allow (a connector caps a single query at its own max_rows).",
+        "properties": {
+          "code_list_max_distinct": {
+            "default": 200,
+            "minimum": 2.0,
+            "title": "Code List Max Distinct",
+            "type": "integer"
+          },
+          "key_probe_values": {
+            "default": 200,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Key Probe Values",
+            "type": "integer"
+          },
+          "max_queries": {
+            "default": 500,
+            "minimum": 1.0,
+            "title": "Max Queries",
+            "type": "integer"
+          },
+          "max_rows_total": {
+            "default": 250000,
+            "minimum": 100.0,
+            "title": "Max Rows Total",
+            "type": "integer"
+          },
+          "rows_per_object": {
+            "default": 500,
+            "maximum": 10000.0,
+            "minimum": 10.0,
+            "title": "Rows Per Object",
+            "type": "integer"
+          },
+          "strata": {
+            "default": 2,
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Strata",
+            "type": "integer"
+          },
+          "throttle_s": {
+            "default": 0.0,
+            "minimum": 0.0,
+            "title": "Throttle S",
+            "type": "number"
+          },
+          "timeout_s": {
+            "default": 3600.0,
+            "exclusiveMinimum": 0.0,
+            "title": "Timeout S",
+            "type": "number"
+          },
+          "top_k_min_freq": {
+            "default": 5,
+            "minimum": 1.0,
+            "title": "Top K Min Freq",
+            "type": "integer"
+          },
+          "wide_columns": {
+            "default": 60,
+            "minimum": 5.0,
+            "title": "Wide Columns",
+            "type": "integer"
+          }
+        },
+        "title": "SamplingLimits",
         "type": "object"
       },
       "SourceStatus": {
@@ -2012,6 +3673,194 @@
             "$ref": "#/components/schemas/EvError"
           }
         ]
+      },
+      "TraceStep": {
+        "additionalProperties": true,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "step": {
+            "title": "Step",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "step",
+          "label",
+          "tools",
+          "evidence_ids",
+          "detail"
+        ],
+        "title": "TraceStep",
+        "type": "object"
+      },
+      "Transform": {
+        "additionalProperties": false,
+        "properties": {
+          "currency_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Field"
+          },
+          "divisor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Divisor"
+          },
+          "kind": {
+            "default": "identity",
+            "enum": [
+              "identity",
+              "scale",
+              "scale_by_currency",
+              "code_map",
+              "date_prefix",
+              "epoch_s",
+              "epoch_ms"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Mapping",
+            "type": "object"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "separator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Separator"
+          }
+        },
+        "title": "Transform",
+        "type": "object"
+      },
+      "TriageViewSlot": {
+        "additionalProperties": true,
+        "description": "One evidence tab. `spec` is a view spec that names handles; the rows come from the handles.",
+        "properties": {
+          "empty_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Empty Reason"
+          },
+          "id": {
+            "enum": [
+              "flows",
+              "timeline",
+              "network",
+              "records"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spec"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "spec"
+        ],
+        "title": "TriageViewSlot",
+        "type": "object"
+      },
+      "TriageViews": {
+        "additionalProperties": true,
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "documents": {
+            "$ref": "#/components/schemas/DocumentsTab"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "views": {
+            "items": {
+              "$ref": "#/components/schemas/TriageViewSlot"
+            },
+            "title": "Views",
+            "type": "array"
+          }
+        },
+        "required": [
+          "alert_id",
+          "run_id",
+          "views",
+          "documents"
+        ],
+        "title": "TriageViews",
+        "type": "object"
       },
       "TriageWorkspace": {
         "additionalProperties": true,
@@ -2965,6 +4814,1063 @@
         "summary": "Acknowledge"
       }
     },
+    "/discovery/connectors/{connector_id}/deactivate": {
+      "post": {
+        "operationId": "deactivate_discovery_connectors__connector_id__deactivate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Deactivate Discovery Connectors  Connector Id  Deactivate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Deactivate"
+      }
+    },
+    "/discovery/connectors/{connector_id}/drift": {
+      "get": {
+        "operationId": "drift_reports_discovery_connectors__connector_id__drift_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Drift Reports Discovery Connectors  Connector Id  Drift Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drift Reports"
+      },
+      "post": {
+        "operationId": "drift_discovery_connectors__connector_id__drift_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Drift Discovery Connectors  Connector Id  Drift Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drift"
+      }
+    },
+    "/discovery/connectors/{connector_id}/versions": {
+      "get": {
+        "operationId": "versions_discovery_connectors__connector_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Versions Discovery Connectors  Connector Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Versions"
+      }
+    },
+    "/discovery/connectors/{connector_id}/versions/{version}": {
+      "get": {
+        "operationId": "version_yaml_discovery_connectors__connector_id__versions__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Version Yaml"
+      }
+    },
+    "/discovery/connectors/{connector_id}/versions/{version}/activate": {
+      "post": {
+        "operationId": "activate_discovery_connectors__connector_id__versions__version__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Activate Discovery Connectors  Connector Id  Versions  Version  Activate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate"
+      }
+    },
+    "/discovery/links": {
+      "get": {
+        "operationId": "links_discovery_links_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "title": "A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "title": "B",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Links Discovery Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Links"
+      }
+    },
+    "/discovery/runs": {
+      "get": {
+        "operationId": "list_runs_discovery_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "connector_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Connector Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Runs Discovery Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Runs"
+      },
+      "post": {
+        "operationId": "create_run_discovery_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Run Discovery Runs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Run"
+      }
+    },
+    "/discovery/runs/{run_id}": {
+      "get": {
+        "operationId": "get_run_discovery_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Run Discovery Runs  Run Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run"
+      }
+    },
+    "/discovery/runs/{run_id}/approve": {
+      "post": {
+        "operationId": "approve_discovery_runs__run_id__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Approve Discovery Runs  Run Id  Approve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve"
+      }
+    },
+    "/discovery/runs/{run_id}/bulk-accept": {
+      "post": {
+        "operationId": "bulk_discovery_runs__run_id__bulk_accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Bulk Discovery Runs  Run Id  Bulk Accept Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk"
+      }
+    },
+    "/discovery/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "cancel_run_discovery_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Run Discovery Runs  Run Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Run"
+      }
+    },
+    "/discovery/runs/{run_id}/coverage": {
+      "get": {
+        "operationId": "coverage_discovery_runs__run_id__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "basis",
+            "required": false,
+            "schema": {
+              "default": "draft",
+              "title": "Basis",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Coverage Discovery Runs  Run Id  Coverage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coverage"
+      }
+    },
+    "/discovery/runs/{run_id}/decisions": {
+      "post": {
+        "operationId": "decide_discovery_runs__run_id__decisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Decide Discovery Runs  Run Id  Decisions Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Decide"
+      }
+    },
+    "/discovery/runs/{run_id}/dictionary": {
+      "get": {
+        "operationId": "dictionary_discovery_runs__run_id__dictionary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "pattern": "^(json|csv)$",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dictionary"
+      }
+    },
+    "/discovery/runs/{run_id}/diff": {
+      "get": {
+        "operationId": "diff_discovery_runs__run_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "against",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Against"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Diff Discovery Runs  Run Id  Diff Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diff"
+      }
+    },
+    "/discovery/runs/{run_id}/dq": {
+      "get": {
+        "operationId": "dq_discovery_runs__run_id__dq_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "pattern": "^(json|csv)$",
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dq"
+      }
+    },
+    "/discovery/runs/{run_id}/draft": {
+      "get": {
+        "operationId": "draft_discovery_runs__run_id__draft_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draft"
+      }
+    },
+    "/discovery/runs/{run_id}/overview": {
+      "get": {
+        "operationId": "overview_discovery_runs__run_id__overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Overview Discovery Runs  Run Id  Overview Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Overview"
+      }
+    },
+    "/discovery/runs/{run_id}/proposals": {
+      "get": {
+        "operationId": "proposals_discovery_runs__run_id__proposals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "needs_you",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Needs You"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "object",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Object"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Proposals Discovery Runs  Run Id  Proposals Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proposals"
+      }
+    },
+    "/discovery/runs/{run_id}/qa/confirm": {
+      "post": {
+        "operationId": "qa_confirm_discovery_runs__run_id__qa_confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Qa Confirm Discovery Runs  Run Id  Qa Confirm Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Qa Confirm"
+      }
+    },
     "/evidence/{evidence_id}": {
       "get": {
         "description": "The rows an answer or recommendation rested on, masked, with an integrity check.",
@@ -3028,6 +5934,28 @@
         "summary": "Get Evidence",
         "tags": [
           "evidence"
+        ]
+      }
+    },
+    "/governance": {
+      "get": {
+        "description": "Run counts, override and abstention rates, leak blocks and connector acknowledgements,\nfrom ELLA's own stores. Counts and rates only: no raw values, no record content.",
+        "operationId": "governance_governance_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Governance",
+        "tags": [
+          "governance"
         ]
       }
     },
@@ -3301,6 +6229,1206 @@
         "summary": "Healthz"
       }
     },
+    "/investigations": {
+      "get": {
+        "description": "Your investigations (all of them for an administrator).",
+        "operationId": "list_investigations_investigations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvSummary"
+                  },
+                  "title": "Response List Investigations Investigations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Investigations",
+        "tags": [
+          "investigations"
+        ]
+      },
+      "post": {
+        "operationId": "create_investigation_investigations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Investigation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Investigation",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/investigations/{inv_id}": {
+      "get": {
+        "operationId": "get_investigation_investigations__inv_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inv_id",
+            "required": true,
+            "schema": {
+              "title": "Inv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Investigation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Investigation",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/investigations/{inv_id}/annotations": {
+      "post": {
+        "description": "A note in the analyst's own words, on the board or on one item. Kept as written.",
+        "operationId": "annotate_investigations__inv_id__annotations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inv_id",
+            "required": true,
+            "schema": {
+              "title": "Inv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvAnnotate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Investigation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Annotate",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/investigations/{inv_id}/export": {
+      "post": {
+        "description": "A draft narrative as plain text. The browser downloads or copies it; this route\nsends it nowhere. Each call is audited with the hash of the text.",
+        "operationId": "export_investigations__inv_id__export_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inv_id",
+            "required": true,
+            "schema": {
+              "title": "Inv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarrativeExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/investigations/{inv_id}/items": {
+      "post": {
+        "description": "Pin an evidence record or a view spec. The same one twice is refused.",
+        "operationId": "pin_investigations__inv_id__items_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inv_id",
+            "required": true,
+            "schema": {
+              "title": "Inv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvPin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Investigation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pin",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/investigations/{inv_id}/items/{item_id}/move": {
+      "post": {
+        "operationId": "move_investigations__inv_id__items__item_id__move_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inv_id",
+            "required": true,
+            "schema": {
+              "title": "Inv Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvMove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Investigation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/investigations/{inv_id}/items/{item_id}/remove": {
+      "post": {
+        "operationId": "unpin_investigations__inv_id__items__item_id__remove_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inv_id",
+            "required": true,
+            "schema": {
+              "title": "Inv Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Investigation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unpin",
+        "tags": [
+          "investigations"
+        ]
+      }
+    },
+    "/knowledge/batches/{batch_id}/accept": {
+      "post": {
+        "operationId": "accept_batch_knowledge_batches__batch_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Accept Batch Knowledge Batches  Batch Id  Accept Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Batch",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/batches/{batch_id}/qa": {
+      "post": {
+        "description": "Record the result of reviewing sampled items. More errors than allowed fails the batch\nand its items fall back to tier B.",
+        "operationId": "qa_knowledge_batches__batch_id__qa_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QaBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Qa Knowledge Batches  Batch Id  Qa Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Qa",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/batches/{batch_id}/sample": {
+      "post": {
+        "description": "Freeze the batch and draw the QA sample. The seed is chosen by the server and recorded;\nasking again returns the same sample.",
+        "operationId": "draw_knowledge_batches__batch_id__sample_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Draw Knowledge Batches  Batch Id  Sample Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Draw",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/conflicts/{conflict_id}/resolve": {
+      "post": {
+        "description": "The owner's decision on a conflict (approver or admin role). Until it is recorded the\nconcept stays a draft and cannot be approved.",
+        "operationId": "resolve_knowledge_conflicts__conflict_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conflict_id",
+            "required": true,
+            "schema": {
+              "title": "Conflict Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Resolve Knowledge Conflicts  Conflict Id  Resolve Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/items/{item_id}": {
+      "get": {
+        "description": "One item with its source excerpts (the redacted copy), the check against data, the\nconflicts, and a few sample rows. Sample rows are always tokenised: there is no raw view\nof a source row on this route.",
+        "operationId": "get_item_knowledge_items__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Item Knowledge Items  Item Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Item",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/items/{item_id}/accept": {
+      "post": {
+        "operationId": "accept_knowledge_items__item_id__accept_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Accept Knowledge Items  Item Id  Accept Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/items/{item_id}/edit": {
+      "post": {
+        "operationId": "edit_knowledge_items__item_id__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Edit Knowledge Items  Item Id  Edit Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/items/{item_id}/reject": {
+      "post": {
+        "operationId": "reject_knowledge_items__item_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Reject Knowledge Items  Item Id  Reject Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs": {
+      "get": {
+        "operationId": "list_runs_knowledge_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Runs Knowledge Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Runs",
+        "tags": [
+          "knowledge"
+        ]
+      },
+      "post": {
+        "description": "Start a bootstrap run from an upload: JSON with `files` and/or `archive_base64`, or the\nraw bytes of a zip or tar with the options as query parameters.",
+        "operationId": "create_run_knowledge_runs_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Run Knowledge Runs Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Run",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}": {
+      "get": {
+        "operationId": "get_run_knowledge_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Get Run Knowledge Runs  Run Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}/batches": {
+      "get": {
+        "operationId": "batches_knowledge_runs__run_id__batches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Batches Knowledge Runs  Run Id  Batches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batches",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}/conflicts": {
+      "get": {
+        "operationId": "conflicts_knowledge_runs__run_id__conflicts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Conflicts Knowledge Runs  Run Id  Conflicts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conflicts",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}/coverage": {
+      "get": {
+        "operationId": "coverage_knowledge_runs__run_id__coverage_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Coverage Knowledge Runs  Run Id  Coverage Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Coverage",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}/diff": {
+      "get": {
+        "operationId": "diff_knowledge_runs__run_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Diff Knowledge Runs  Run Id  Diff Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diff",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}/export": {
+      "get": {
+        "description": "YAML of the concept versions accepted from this run, one document per version.",
+        "operationId": "export_knowledge_runs__run_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export Knowledge Runs  Run Id  Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
+    "/knowledge/runs/{run_id}/queue": {
+      "get": {
+        "description": "The review queue, impact first, then lowest confidence first within a tier. Tier A items\nare grouped into batches for bulk acceptance (see /batches).",
+        "operationId": "queue_knowledge_runs__run_id__queue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tier",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[ABC]$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tier"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(concept|code_list|field_def|lineage|term)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^(pending|accepted|rejected|unchanged|all)$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "pending",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "conflicts_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Conflicts Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Queue Knowledge Runs  Run Id  Queue Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue",
+        "tags": [
+          "knowledge"
+        ]
+      }
+    },
     "/mapping": {
       "get": {
         "description": "Declared fields set against what each source reports. Read-only; nothing here is saved.",
@@ -3540,6 +7668,59 @@
         ]
       }
     },
+    "/triage/{alert_id}/challenge": {
+      "post": {
+        "description": "Argue the other side from the same stored evidence. Shown beside the original and\nnever stored: no run, no evidence and no source is written to.",
+        "operationId": "challenge_triage__alert_id__challenge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChallengeResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Challenge",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
     "/triage/{alert_id}/feedback": {
       "post": {
         "description": "Record how the analyst's view compares with the assistant's, and what they reviewed.",
@@ -3646,6 +7827,145 @@
         ]
       }
     },
+    "/triage/{alert_id}/panel": {
+      "get": {
+        "description": "The full recommendation panel. Only after the analyst has recorded their own view.",
+        "operationId": "panel_triage__alert_id__panel_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationPanel"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panel",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/promote": {
+      "post": {
+        "description": "Open an investigation with this alert's evidence and views already pinned. Asking\nagain returns the same investigation.",
+        "operationId": "promote_triage__alert_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/rationale": {
+      "post": {
+        "description": "Plain text for a case note, with evidence references. The browser puts it on the\nclipboard. Nothing is sent anywhere; each call is audited with the text's hash.",
+        "operationId": "rationale_triage__alert_id__rationale_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RationaleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RationaleText"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rationale",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
     "/triage/{alert_id}/run": {
       "post": {
         "description": "Run the assistant on an alert. The reply holds no recommendation until a view is recorded.",
@@ -3698,6 +8018,49 @@
           }
         },
         "summary": "Run Workspace",
+        "tags": [
+          "triage"
+        ]
+      }
+    },
+    "/triage/{alert_id}/views": {
+      "get": {
+        "description": "Flows, timeline, network and records for the alert, as view specs over result handles.\nBuilt from the evidence the run stored; no source is queried.",
+        "operationId": "views_triage__alert_id__views_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageViews"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Views",
         "tags": [
           "triage"
         ]

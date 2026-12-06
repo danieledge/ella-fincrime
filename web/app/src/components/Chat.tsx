@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
+import type { ConceptDraft } from '@ella/api-client';
 import { MachineInk, Notice } from '@ella/ui';
 import { useEvidence } from '@ella/view-registry';
 import { useApi } from '../api';
 import { CitedText } from '../lib/evidenceText';
 import { useKeys } from '../lib/keys';
 import { useAsk, type Turn } from '../state/ask';
+import { ConceptEditor, ShareDraft, isSimple } from './ConceptEditor';
 import { WidgetFrame } from './WidgetFrame';
 
 const STARTERS = [
@@ -41,6 +44,73 @@ function StepSummary({ t }: { t: Turn }) {
         ))}
       </ol>
     </details>
+  );
+}
+
+/** Keep, edit, share or discard a drafted definition, in the chat. */
+function ConfirmConcept({ turn }: { turn: Turn }) {
+  const api = useApi();
+  const { respond } = useAsk();
+  const [editing, setEditing] = useState(false);
+  const [savedAs, setSavedAs] = useState<string | null>(null);
+  const [kept, setKept] = useState(false);
+  const it = turn.state.interrupt;
+  const ref = String((it?.preview as { concept?: string } | null)?.concept ?? '');
+  const m = /^(?:personal|shared):([^@]+)@(\d+)$/.exec(ref);
+  const cid = m?.[1] ?? '';
+  const ver = m ? Number(m[2]) : 0;
+  const current = useMutation({ mutationFn: () => api.concept(cid) });
+  const save = useMutation({
+    mutationFn: (d: ConceptDraft) => api.saveConceptDraft(d),
+    onSuccess: (r) => {
+      setEditing(false);
+      setSavedAs(`${r.id}@${r.version}`);
+    },
+  });
+  if (!it) return null;
+  const draft = current.data;
+  return (
+    <div className="notice" role="group" aria-label="Keep this definition?">
+      <strong>{it.prompt}</strong>
+      {it.preview?.sample ? (
+        <p className="small mono" style={{ margin: '6px 0 0' }}>
+          Sample: {JSON.stringify(it.preview.sample)}
+        </p>
+      ) : null}
+      {savedAs ? <p className="small" role="status">Your edit is saved as {savedAs}. Keep it to carry on with the question.</p> : null}
+      {editing && draft ? (
+        isSimple(draft.expr) ? (
+          <ConceptEditor term={draft.label} initial={draft} submitLabel="Save my edit" busy={save.isPending} onSubmit={(d) => save.mutate(d)} onCancel={() => setEditing(false)} />
+        ) : (
+          <Notice>This definition has a shape the form cannot show. It is kept as it is. Discard it and define it again, or keep it.</Notice>
+        )
+      ) : null}
+      {save.isError ? <Notice role="alert">{save.error instanceof Error ? save.error.message : 'The edit could not be saved.'}</Notice> : null}
+      {current.isError ? <Notice role="alert">The draft could not be read for editing: {current.error instanceof Error ? current.error.message : 'unknown error'}</Notice> : null}
+      {!editing ? (
+        <div style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+          {it.options.map((o) => (
+            <button
+              key={String(o.id)}
+              type="button"
+              className="btn"
+              onClick={() => {
+                if (String(o.id) === 'yes') setKept(true);
+                void respond(api, turn.id, String(o.id));
+              }}
+            >
+              {String(o.label)}
+            </button>
+          ))}
+          {cid ? (
+            <button type="button" className="btn" disabled={current.isPending} onClick={() => current.mutate(undefined, { onSuccess: () => setEditing(true) })}>
+              Edit the definition
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {cid && !kept ? <details className="small" style={{ marginTop: 6 }}><summary>Share it with others</summary><ShareDraft id={cid} version={ver} /></details> : null}
+    </div>
   );
 }
 
@@ -87,30 +157,17 @@ function TurnView({ turn, inline }: { turn: Turn; inline: boolean }) {
               Cancel this question
             </button>
             {s.interrupt?.kind === 'define_concept' ? (
-              <p className="small" style={{ marginBottom: 0 }}>
-                There is no definition for this term yet. Defining one needs the concepts screen, which is not part of
-                this build, so the question can only be cancelled here.
-              </p>
+              <div style={{ marginTop: 8 }}>
+                <p className="small" style={{ margin: '0 0 6px' }}>
+                  <strong>There is no definition for "{s.ambiguity.term}" yet.</strong> Write one here, or cancel the question. A definition you write is a
+                  personal draft: it is used for this question at once, and the answer says it rests on a draft.
+                </p>
+                <ConceptEditor term={s.ambiguity.term} submitLabel="Use this definition for this question" onSubmit={(d: ConceptDraft) => void respond(api, turn.id, 'define', d as unknown as Record<string, unknown>)} />
+              </div>
             ) : null}
           </div>
         ) : null}
-        {s.interrupt?.kind === 'confirm_concept' ? (
-          <div className="notice" role="group" aria-label="Keep this definition?">
-            <strong>{s.interrupt.prompt}</strong>
-            {s.interrupt.preview?.sample ? (
-              <p className="small mono" style={{ margin: '6px 0 0' }}>
-                Sample: {JSON.stringify(s.interrupt.preview.sample)}
-              </p>
-            ) : null}
-            <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
-              {s.interrupt.options.map((o) => (
-                <button key={String(o.id)} type="button" className="btn" onClick={() => void respond(api, turn.id, String(o.id))}>
-                  {String(o.label)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+        {s.interrupt?.kind === 'confirm_concept' ? <ConfirmConcept turn={turn} /> : null}
         {s.status === 'refused' ? <Notice>The assistant declined this question.</Notice> : null}
         {s.error ? <Notice role="alert">{s.error}</Notice> : null}
       </MachineInk>

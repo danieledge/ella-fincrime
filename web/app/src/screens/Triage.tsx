@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Radio, RadioGroup } from 'react-aria-components';
 import type { Claim, FeedbackInput, Workspace } from '@ella/api-client';
 import {
-  ConfidenceBand,
   DISPOSITION_ORDER,
   DispositionTag,
   EvidenceChip,
@@ -12,10 +11,11 @@ import {
   MachineInk,
   Notice,
   Overlay,
-  dispositionLabel,
 } from '@ella/ui';
 import { useEvidence } from '@ella/view-registry';
 import { useApi } from '../api';
+import { RecommendationPanel } from '../components/RecommendationPanel';
+import { TriageViews, type EvidenceTab } from '../components/TriageViews';
 import { useKeys } from '../lib/keys';
 import { useEvidenceStore } from '../state/evidence';
 import { useTriage } from '../state/triage';
@@ -41,17 +41,6 @@ function ClaimList({ claims, empty }: { claims: Claim[]; empty: React.ReactNode 
   );
 }
 
-function rationaleText(w: Workspace | undefined, alertId: string): string {
-  const lines = [`Alert ${alertId}. Advisory draft, not a decision.`];
-  if (w?.assessment) lines.push(`Analyst view: ${dispositionLabel(w.assessment.view)}. ${w.assessment.reason}`);
-  if (w) {
-    for (const c of w.claims) lines.push(`- ${c.text} [${c.evidence_ids.join(', ')}]`);
-    if (w.recommendation) lines.push(`Assistant suggestion: ${dispositionLabel(w.recommendation.disposition)}.`);
-  }
-  lines.push('Values are tokens. Nothing was sent to any system.');
-  return lines.join('\n');
-}
-
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'The request failed.');
 
 export function Triage() {
@@ -63,6 +52,8 @@ export function Triage() {
   const store = useTriage();
   const draft = store.get(alertId);
   const [evOpen, setEvOpen] = useState(false);
+  const [tab, setTab] = useState<EvidenceTab>('flows');
+  const [copyText, setCopyText] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [say, setSay] = useState('');
   const registerEvidence = useEvidenceStore((s) => s.register);
@@ -110,6 +101,29 @@ export function Triage() {
     },
   });
 
+  const promote = useMutation({
+    mutationFn: () => api.promote(alertId),
+    onSuccess: (r) => void navigate({ to: '/investigations', search: { id: r.investigation.investigation_id } }),
+  });
+  const copy = useMutation({
+    mutationFn: () => api.rationale(alertId),
+    onSuccess: (r) => {
+      // The server has audited the request. If the browser refuses the clipboard, the text is shown to copy by hand.
+      const done = () => setSay('Rationale copied as plain text. Nothing was sent anywhere.');
+      const nope = () => {
+        setCopyText(r.text);
+        setSay('The browser blocked the clipboard. The text is shown so you can copy it.');
+      };
+      if (navigator.clipboard?.writeText) void navigator.clipboard.writeText(r.text).then(done, nope);
+      else nope();
+    },
+  });
+  const showTab = (t: EvidenceTab) => {
+    setTab(t);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('[aria-label="Evidence views"] [role="tab"][aria-selected="true"]')?.focus());
+  };
+  const toggleTable = () => document.querySelector<HTMLElement>('[data-testid="evidence-tabs"] [role="tabpanel"] button[aria-pressed]')?.click();
+
   const alertRow = alerts.data?.find((a) => a.alert_id === alertId);
   const idx = alerts.data?.findIndex((a) => a.alert_id === alertId) ?? -1;
   const go = (d: number) => {
@@ -130,11 +144,12 @@ export function Triage() {
     e: () => setEvOpen(true),
     n: () => document.getElementById('note-box')?.focus(),
     c: () => {
-      void navigator.clipboard?.writeText(rationaleText(w, alertId)).then(
-        () => setSay('Rationale copied as plain text.'),
-        () => setSay('Copy was blocked by the browser.'),
-      );
+      if (!copy.isPending) copy.mutate();
     },
+    f: () => w?.run && showTab('flows'),
+    t: () => w?.run && showTab('timeline'),
+    g: () => w?.run && showTab('network'),
+    v: () => w?.run && toggleTable(),
     '[': () => go(-1),
     ']': () => go(1),
   });
@@ -159,7 +174,17 @@ export function Triage() {
           <span className="mono">{w?.alert.account ?? alertRow?.account_id ?? '...'}</span>
         </span>
         <span className="small muted">Source status: {w?.alert.status ?? alertRow?.status ?? '...'}</span>
+        <span style={{ marginLeft: 'auto', display: 'flex', gap: 6 }} className="no-print" role="group" aria-label="Alert actions">
+          <button type="button" className="btn" disabled={!w || copy.isPending} onClick={() => copy.mutate()}>
+            Copy rationale <kbd>c</kbd>
+          </button>
+          <button type="button" className="btn" disabled={!w?.run || promote.isPending} onClick={() => promote.mutate()}>
+            {promote.isPending ? 'Opening…' : 'Promote to investigation'}
+          </button>
+        </span>
       </div>
+      {promote.isError ? <Notice role="alert">The investigation could not be opened: {errText(promote.error)}</Notice> : null}
+      {copy.isError ? <Notice role="alert">The rationale could not be prepared: {errText(copy.error)}</Notice> : null}
       {ws.isError ? <Notice role="alert">The alert could not be loaded: {errText(ws.error)}</Notice> : null}
       {w && !w.run ? (
         <Notice>
@@ -207,28 +232,7 @@ export function Triage() {
 
         <section aria-labelledby="col-ev" className="col col-ev">
           <h2 id="col-ev" className="col-h">2 Evidence</h2>
-          {w?.run ? (
-            <table className="data" aria-label="Evidence items">
-              <thead>
-                <tr>
-                  <th scope="col">Evidence</th>
-                  <th scope="col">Query</th>
-                  <th scope="col" className="num">Rows</th>
-                </tr>
-              </thead>
-              <tbody>
-                {w.evidence.map((e) => (
-                  <tr key={e.evidence_id}>
-                    <td><EvidenceChip meta={ev.meta(e.evidence_id)} onOpen={ev.open} /></td>
-                    <td className="mono">{e.tool}</td>
-                    <td className="num">{e.row_count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : (
-            <Notice>No evidence has been gathered yet.</Notice>
-          )}
+          {w?.run ? <TriageViews w={w} tab={tab} onTab={setTab} /> : <Notice>No evidence has been gathered yet.</Notice>}
           <div className="two-sided">
             <section aria-labelledby="sup-h">
               <h3 id="sup-h">Supports suspicion</h3>
@@ -296,36 +300,8 @@ export function Triage() {
                 <span /><span /><span />
               </div>
             </section>
-          ) : rec && w ? (
-            <MachineInk as="section" aria-label="Assistant recommendation" data-testid="rec-shown">
-              <p className="small" style={{ margin: '0 0 6px' }}>
-                Based on: {checked.length ? checked.join(', ') : 'nothing'}.
-                {failed.length ? ` Not checked: ${failed.join(', ')}.` : ''}
-              </p>
-              <p className="small" style={{ margin: '0 0 6px' }}>
-                Evidence reviewed: {w.evidence.length} items. Indicators: {w.indicator_hits.length} met, {w.not_evaluated.length} not evaluated.
-              </p>
-              <h3 style={{ fontSize: '0.85rem' }}>Gaps</h3>
-              {rec.gaps.length ? (
-                <ul style={{ paddingLeft: 18, margin: '0 0 6px' }}>{rec.gaps.map((g) => <li key={g}>{g}</li>)}</ul>
-              ) : (
-                <p className="small muted">None recorded.</p>
-              )}
-              {rec.needs_human ? <p className="small"><strong>Human check needed</strong> before anyone acts on this.</p> : null}
-              {rec.confidence ? (
-                <div style={{ margin: '6px 0' }}>
-                  <ConfidenceBand band={rec.confidence.band} reasons={rec.confidence.reasons} />
-                </div>
-              ) : (
-                <p className="small muted">Confidence band: not reported by this API version.</p>
-              )}
-              <p style={{ margin: '8px 0 4px' }}>
-                Suggested disposition: <DispositionTag value={rec.disposition} />
-              </p>
-              <p className="small muted" style={{ margin: 0 }}>
-                Run {w.run?.run_id}. Model {rec.pins.model_id ?? w.run?.model_id ?? 'unknown'}, indicator pack {rec.pins.indicator_pack_version ?? 'unknown'}.
-              </p>
-            </MachineInk>
+          ) : rec && w?.run ? (
+            <RecommendationPanel alertId={alertId} runId={w.run.run_id} />
           ) : null}
 
           {w?.revealed && rec && w.assessment ? (
@@ -403,8 +379,12 @@ export function Triage() {
         </section>
       </div>
       <div className="triage-keys small muted no-print">
-        <kbd>e</kbd> evidence <kbd>n</kbd> note <kbd>c</kbd> copy rationale <kbd>r</kbd> record view <kbd>[</kbd> <kbd>]</kbd> previous, next alert
+        <kbd>e</kbd> evidence list <kbd>f</kbd> flows <kbd>t</kbd> timeline <kbd>g</kbd> network <kbd>v</kbd> chart or table <kbd>n</kbd> note{' '}
+        <kbd>c</kbd> copy rationale <kbd>r</kbd> record view <kbd>[</kbd> <kbd>]</kbd> previous, next alert
       </div>
+      <Overlay title="Rationale, to copy by hand" isOpen={copyText !== null} onClose={() => setCopyText(null)}>
+        <textarea className="field" readOnly rows={14} style={{ minWidth: 'min(640px, 80vw)' }} value={copyText ?? ''} aria-label="Rationale text" onFocus={(e) => e.currentTarget.select()} />
+      </Overlay>
       <Overlay title="Evidence for this alert" isOpen={evOpen} onClose={() => setEvOpen(false)} side="right">
         {w?.run ? (
           <ul style={{ listStyle: 'none', padding: 0 }}>

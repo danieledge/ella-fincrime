@@ -105,7 +105,7 @@ describe('Triage with assess before reveal', () => {
   async function open(path: string) {
     const r = renderApp(path);
     await userEvent.click(await screen.findByRole('button', { name: 'Run the assistant' }));
-    await screen.findByRole('table', { name: 'Evidence items' });
+    await screen.findByRole('tablist', { name: 'Evidence views' });
     return r;
   }
 

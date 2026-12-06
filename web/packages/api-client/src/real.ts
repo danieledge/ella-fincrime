@@ -7,6 +7,20 @@ import {
   type ApiClient,
   type AskOptions,
   type AssessmentInput,
+  type ChallengeResult,
+  type ConceptDraft,
+  type ConceptPreview,
+  type ConceptRecord,
+  type GovernanceSummary,
+  type InvPin,
+  type InvSummary,
+  type Investigation,
+  type NarrativeExport,
+  type PromoteResult,
+  type RationaleText,
+  type RecommendationPanel,
+  type ReplayResult,
+  type TriageViews,
   type EvidenceSnapshot,
   type FeedbackInput,
   type MappingReview,
@@ -124,5 +138,45 @@ export function createRealClient(opts: RealOptions): ApiClient {
     status: () => json<Status>('/status'),
     mapping: () => json<MappingReview>('/mapping'),
     neighbours: (edges, node) => post<Neighbours>(`/handles/${enc(edges)}/neighbours`, { node }),
+    views: (id) => json<TriageViews>(`${ws(id)}/views`),
+    panel: (id) => json<RecommendationPanel>(`${ws(id)}/panel`),
+    challenge: (id, runId) => post<ChallengeResult>(`${ws(id)}/challenge`, { run_id: runId }),
+    async replay(runId): Promise<ReplayResult> {
+      // A replay that does not match comes back as 409 with the comparison in the body. That is a
+      // result, not a failure of the request, so it is read here instead of thrown.
+      const res = await f(url(`/runs/${enc(runId)}/replay`), { headers: headers({ Accept: 'application/json' }) });
+      if (res.status === 409) {
+        const j = (await res.json().catch(() => ({}))) as { detail?: { match?: boolean } };
+        if (j.detail && j.detail.match === false) return { run_id: runId, match: false };
+      }
+      return (await (await check(res)).json()) as ReplayResult;
+    },
+    rationale: (id) => post<RationaleText>(`${ws(id)}/rationale`, {}),
+    promote: (id) => post<PromoteResult>(`${ws(id)}/promote`, undefined),
+    investigations: () => json<InvSummary[]>('/investigations'),
+    investigation: (id) => json<Investigation>(`/investigations/${enc(id)}`),
+    createInvestigation: (title) => post<Investigation>('/investigations', { title }),
+    pin: (id, body: InvPin) => post<Investigation>(`/investigations/${enc(id)}/items`, body),
+    unpin: (id, itemId) => post<Investigation>(`/investigations/${enc(id)}/items/${itemId}/remove`, undefined),
+    moveItem: (id, itemId, direction) => post<Investigation>(`/investigations/${enc(id)}/items/${itemId}/move`, { direction }),
+    annotate: (id, text, itemId) => post<Investigation>(`/investigations/${enc(id)}/annotations`, { text, ...(itemId != null ? { item_id: itemId } : {}) }),
+    exportNarrative: (id) => post<NarrativeExport>(`/investigations/${enc(id)}/export`, undefined),
+    governance: () => json<GovernanceSummary>('/governance'),
+    previewConcept: (d: ConceptDraft) => post<ConceptPreview>('/concepts/preview', { scope: 'personal', definition: d }),
+    saveConceptDraft: (d: ConceptDraft) => post<ConceptRecord>('/concepts', { scope: 'personal', definition: d }),
+    async submitForSharing(id, version, owner) {
+      const shared = await json<ConceptRecord>(`/concepts/${enc(id)}/promote?version=${version}&owner=${enc(owner)}`, { method: 'POST' });
+      return json<ConceptRecord>(`/concepts/${enc(id)}/versions/${shared.version}/submit`, { method: 'POST' });
+    },
+    async concept(id) {
+      const c = await json<ConceptDraft & { version: number; status: string }>(`/concepts/${enc(id)}?scope=personal&view=raw`);
+      return { id: c.id, entity: c.entity, label: c.label, synonyms: c.synonyms, description: c.description, expr: c.expr, version: c.version, status: c.status };
+    },
+    async fieldsByEntity() {
+      const m = await json<{ rows: { dataset: string; canonical_field: string; status: string }[] }>('/mapping');
+      const out: Record<string, string[]> = {};
+      for (const r of m.rows) if (r.canonical_field && r.status === 'matched') (out[r.dataset] ??= []).push(r.canonical_field);
+      return out;
+    },
   };
 }

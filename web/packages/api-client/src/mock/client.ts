@@ -12,6 +12,7 @@ import {
 import { ALERTS, mockTriage, ruleText } from './alerts';
 import { EV, EVIDENCE_TOOLS, mockHandleRows } from './data';
 import { MAPPING } from './discovery';
+import { MockInvestigations, mockChallenge, mockConcept, mockGovernance, mockPanel, mockRationale, mockViews } from './extras';
 import {
   specComparison,
   specDistribution,
@@ -168,6 +169,17 @@ function ambiguity(question: string, run: Run): StreamEvent[] {
   ];
 }
 
+function undefinedTerm(question: string, run: Run): StreamEvent[] {
+  const prompt = "I have no definition for 'wholesale'. Tell me what it means, or say to proceed without it.";
+  return [
+    run.ev('run_started', { kind: 'ask', question }),
+    run.ev('step_started', { step: 'resolve_terms' }),
+    run.ev('ambiguity', { term: 'wholesale', allow_assumption: false, candidates: [] }),
+    run.ev('interrupt', { interrupt_id: 'int_mock0002', kind: 'define_concept', term: 'wholesale', prompt, reason: 'none', options: [], allow_assumption: false, preview: null }),
+    run.ev('run_finished', { status: 'waiting', answer: null, handles: [], assumptions: [], assumption: false, followups: [], queries: [], evidence: [], concepts: [] }),
+  ];
+}
+
 const src = (id: string, datasets: string[], extra: Partial<SourceStatus> = {}): SourceStatus => ({
   id,
   state: 'ok',
@@ -223,6 +235,8 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
   const extra = new Map<string, HandleRows>();
   let expanded = 0;
   const stamp = () => new Date(0).toISOString();
+  const invs = new MockInvestigations();
+  const concepts = new Map<string, number>();
 
   async function* play(events: StreamEvent[], signal?: AbortSignal): AsyncGenerator<StreamEvent> {
     for (const e of events) {
@@ -271,6 +285,11 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
     ask(question, o) {
       const signal = o?.signal;
       const run = new Run(`run_mock_${String(++n).padStart(3, '0')}`);
+      if (/wholesale/i.test(question)) {
+        const events = undefinedTerm(question, run);
+        pending.set(run.id, { question, nextSeq: events.length });
+        return play(events, signal);
+      }
       if (/high[- ]risk/i.test(question)) {
         const events = ambiguity(question, run);
         pending.set(run.id, { question, nextSeq: events.length });
@@ -286,9 +305,10 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
       pending.delete(runId);
       // The same run carries on: sequence numbers continue after the paused part.
       const run = new Run(runId, p.nextSeq);
-      const label = body.choice.includes('high_risk_jurisdiction') ? 'High-risk jurisdiction' : 'High-risk customer';
+      const taught = body.choice === 'define' ? String((body.definition as { label?: string } | undefined)?.label ?? 'wholesale') : null;
+      const label = taught ?? (body.choice.includes('high_risk_jurisdiction') ? 'High-risk jurisdiction' : 'High-risk customer');
       const events = [
-        run.ev('text_delta', { text: `Using "${label}" as the meaning of high-risk. ` }),
+        run.ev('text_delta', { text: `Using "${label}" as ${taught ? 'your personal draft definition. ' : 'the meaning of high-risk. '}` }),
         ...scenario('flows through ACCT_A', run, true),
       ];
       return play(events, signal);
@@ -383,6 +403,86 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
       extra.set(nodes, { handle: nodes, columns: [{ field: 'id' }, { field: 'label' }, { field: 'type' }], rows: NEIGHBOUR_NODES, rowCount: 2 });
       extra.set(edgeHandle, { handle: edgeHandle, columns: [{ field: 'source' }, { field: 'target' }, { field: 'type' }], rows: edgeRows, rowCount: 2 });
       return { nodes, edges: edgeHandle, node_count: 2, edge_count: 2, evidence_id: EV.network };
+    },
+    async views(alertId) {
+      if (!ran.has(alertId)) throw new ApiError('the assistant has not run on this alert yet', 404);
+      return mockViews(alertId);
+    },
+    async panel(alertId) {
+      if (!ran.has(alertId)) throw new ApiError('the assistant has not run on this alert yet', 404);
+      if (!assessed.has(alertId)) throw new ApiError('record your own view first; the assistant view is held back', 409);
+      return mockPanel(alertId);
+    },
+    async challenge(alertId) {
+      if (!ran.has(alertId)) throw new ApiError('run not found', 404);
+      if (!assessed.has(alertId)) throw new ApiError('record your own view first; the assistant view is held back', 409);
+      return mockChallenge(alertId);
+    },
+    async replay(runId) {
+      return { run_id: runId, match: true, output_sha256: 'mock'.padEnd(64, '0') };
+    },
+    async rationale(alertId) {
+      if (!ALERTS.some((a) => a.alert_id === alertId)) throw new ApiError('alert not found', 404);
+      const a = assessed.get(alertId);
+      return mockRationale(alertId, ran.has(alertId) && a ? { view: a.view, reason: a.reason } : null, Boolean(a));
+    },
+    async promote(alertId) {
+      if (!ran.has(alertId)) throw new ApiError('the assistant has not run on this alert yet', 404);
+      const have = invs.forAlert(alertId);
+      if (have) return { created: false, investigation: invs.detail(have) };
+      const alert = ALERTS.find((x) => x.alert_id === alertId);
+      const inv = invs.create(`Alert ${alertId}: ${alert?.scenario ?? ''}`, alertId);
+      for (const e of mockTriage(alertId)?.evidence ?? []) invs.pin(inv.investigation_id, { kind: 'evidence', evidence_id: e.evidence_id }, 'alert triage');
+      for (const v of mockViews(alertId).views) if (v.spec) invs.pin(inv.investigation_id, { kind: 'widget', spec: v.spec }, 'alert triage');
+      return { created: true, investigation: invs.detail(inv.investigation_id) };
+    },
+    async investigations() {
+      return invs.list();
+    },
+    async investigation(id) {
+      return invs.detail(id);
+    },
+    async createInvestigation(title) {
+      return invs.create(title.trim());
+    },
+    async pin(id, body) {
+      return invs.pin(id, body);
+    },
+    async unpin(id, itemId) {
+      return invs.unpin(id, itemId);
+    },
+    async moveItem(id, itemId, direction) {
+      return invs.move(id, itemId, direction);
+    },
+    async annotate(id, text, itemId) {
+      return invs.annotate(id, text, itemId);
+    },
+    async exportNarrative(id) {
+      return invs.export(id);
+    },
+    async governance() {
+      const rec = [...ran].map((a) => mockTriage(a)).filter((t) => t !== null);
+      const over = [...assessed].filter(([a, v]) => v.view !== mockTriage(a)?.recommendation.disposition).length;
+      return mockGovernance(assessed.size, over, rec.length);
+    },
+    async previewConcept(d) {
+      if (!d.label.trim() || Object.keys(d.expr).length === 0) throw new ApiError('the definition is not usable', 422);
+      return { count: 12, text: `${d.entity} where the condition holds`, params: {}, tests: [] };
+    },
+    async saveConceptDraft(d) {
+      const v = (concepts.get(d.id) ?? 0) + 1;
+      concepts.set(d.id, v);
+      return mockConcept(d, v);
+    },
+    async submitForSharing(id, version, owner) {
+      if (!owner.trim()) throw new ApiError('a shared concept needs an owner (a group, not a person)', 422);
+      return mockConcept({ id, label: id, entity: 'customers', synonyms: [], description: '', expr: {} }, version + 1, 'shared', 'in_review');
+    },
+    async concept(id) {
+      return { id, entity: 'customers', label: 'wholesale customer', synonyms: ['wholesale'], description: '', expr: { in: { field: 'segment_code', values: ['W1'] } }, version: concepts.get(id) ?? 1, status: 'draft' };
+    },
+    async fieldsByEntity() {
+      return { customers: ['customer_id', 'segment_code', 'risk_rating', 'country'], transactions: ['amount', 'channel', 'counterparty_country', 'direction'], accounts: ['account_id', 'status'] };
     },
   };
 }

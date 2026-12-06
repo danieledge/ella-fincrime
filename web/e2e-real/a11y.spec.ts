@@ -34,13 +34,14 @@ test('axe: alerts, triage before and after the view is recorded, sources, explor
   // The second alert: the triage spec uses the third, so neither finds the other's run.
   await page.getByRole('link', { name: /^ALT-/ }).nth(1).click();
   await page.getByRole('button', { name: 'Run the assistant' }).click();
-  await expect(page.getByRole('table', { name: 'Evidence items' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Evidence views' })).toBeVisible();
   await scan(page, 'triage-hidden');
   await page.getByRole('radio', { name: /Escalate/ }).check({ force: true });
   await page.getByLabel('Reason, one line').fill('Rapid movement of funds');
   await page.getByRole('button', { name: /Record my view/ }).click();
   await expect(page.getByTestId('rec-shown')).toBeVisible();
   await scan(page, 'triage-revealed');
+  await page.getByRole('tab', { name: 'Records' }).click();
   await page.getByRole('table', { name: 'Evidence items' }).getByRole('button').first().click();
   await expect(page.getByTestId('evidence-intact')).toBeVisible();
   await scan(page, 'evidence-drawer');

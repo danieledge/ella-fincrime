@@ -12,7 +12,7 @@ test('triage: the assistant view is not in the page until the analyst has record
   const body = (await (await ran).json()) as { recommendation: unknown; revealed: boolean };
   expect(body.recommendation).toBeNull();
   expect(body.revealed).toBe(false);
-  await expect(page.getByRole('table', { name: 'Evidence items' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Evidence views' })).toBeVisible();
 
   // Hidden: not in the DOM, and not in the workspace reply either.
   const hidden = page.getByTestId('rec-hidden');
@@ -49,6 +49,7 @@ test('triage: the assistant view is not in the page until the analyst has record
   await expect(page.getByText('Checked the counterparties.')).toBeVisible();
 
   // Opening an evidence item shows the stored record, masked, with its integrity check.
+  await page.getByRole('tab', { name: 'Records' }).click();
   await page.getByRole('table', { name: 'Evidence items' }).getByRole('button').first().click();
   const drawer = page.getByTestId('evidence-drawer');
   await expect(drawer.getByTestId('evidence-intact')).toContainText('Yes');

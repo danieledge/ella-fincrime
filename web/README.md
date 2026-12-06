@@ -16,6 +16,13 @@ advisory: nothing here writes to a source system or closes an alert. The design 
   recorded their own view and a one-line reason (assess before reveal). The view, feedback and
   notes are saved on the server. Evidence items open the stored record, masked, with a check that
   it has not changed since it was captured.
+  Tabs for Flows, Timeline, Network, Records and Documents draw server-composed view specs (keys
+  f, t, g, v). The recommendation panel lists gaps, human checks and indicators before the
+  disposition, with Why, Challenge this (the other side, nothing stored), Replay and a version line.
+  Copy rationale is audited; Promote opens an investigation with the evidence pinned.
+- **Investigations.** Evidence board, notebook (human-ink notes with initials and time) and list,
+  kept in ELLA's own store. Draft narrative export is download or copy only.
+- **Governance.** Read-only counts, rates, connector acknowledgements and a "not measured" list.
 - **Explore, graph.** Link analysis with node shape per entity type and line dash per link type.
   Every graph has a table twin, and every node is reachable by keyboard. "Expand links" on a
   selected node runs a read-only query on the server and adds what it finds.
@@ -83,9 +90,9 @@ shapes as the real one (ADR 0105).
 
 ## Not done yet
 
-- No network or timeline view on triage: the triage graph does not produce view specs.
-- No concept editor. A `define_concept` prompt can only be cancelled from the chat.
+- The Documents tab on triage is a placeholder: no document source is connected.
+- The tipping-off check on narrative export is a stub (short phrase list), and says so.
+- Model admission is not shown for real models: no registry is connected.
+- Concept edit in chat handles one-condition definitions only.
 - No mapping approval or save. The API compares and reports; it does not store decisions.
-- No confidence band on the recommendation: the API does not report one.
-- Investigations and Governance are placeholders.
 - The graph is SVG and suits a few hundred nodes (ADR 0101).

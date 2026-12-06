@@ -14,7 +14,7 @@ test('triage by keyboard only', async ({ page, context }) => {
   await expect(page).toHaveURL(/\/alerts\/ALT-0001$/);
   await page.getByRole('button', { name: 'Run the assistant' }).click();
   await expect(page.getByRole('heading', { name: 'Supports suspicion' })).toBeVisible();
-  await expect(page.getByRole('table', { name: 'Evidence items' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Evidence views' })).toBeVisible();
 
   // The recommendation is not in the page yet.
   await expect(page.getByRole('region', { name: 'Assistant recommendation' })).toHaveCount(0);
@@ -58,8 +58,8 @@ test('triage by keyboard only', async ({ page, context }) => {
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('c');
   const clip = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clip).toContain('Alert ALT-0001. Advisory draft, not a decision.');
-  expect(clip).toContain('Assistant suggestion: Escalate.');
+  expect(clip).toContain('rationale for alert ALT-0001. Advisory draft, not a decision.');
+  expect(clip).toContain('Assistant suggestion: ESCALATE');
 
   // Chord navigation back to the queue.
   await page.keyboard.press('g');

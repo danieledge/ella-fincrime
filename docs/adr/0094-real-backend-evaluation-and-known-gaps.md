@@ -1,6 +1,6 @@
 # 0094. Discovery evaluation on real servers: results and gaps
 
-Status: accepted, 2026-12-06
+Status: accepted, 2026-12-06. The false auto-accept it records is fixed in docs/adr/0120; the numbers below are the ones before that change.
 
 ## Context
 

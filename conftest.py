@@ -56,8 +56,14 @@ def rig(world: World, tmp_path: Path) -> Rig:
 
 # ---- API test helpers: bearer tokens for four principals ------------------------------------
 
-TOKENS = {"viewer": "tok-viewer", "ann": "tok-ann", "bob": "tok-bob", "root": "tok-root"}
-ROLE = {"viewer": "viewer", "ann": "investigator", "bob": "investigator", "root": "admin"}
+TOKENS = {
+    "viewer": "tok-viewer", "ann": "tok-ann", "bob": "tok-bob", "root": "tok-root",
+    "carol": "tok-carol",
+}  # fmt: skip
+ROLE = {
+    "viewer": "viewer", "ann": "investigator", "bob": "investigator", "root": "admin",
+    "carol": "investigator+approver",
+}  # fmt: skip
 
 
 def _spec() -> str:

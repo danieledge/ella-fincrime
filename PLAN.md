@@ -101,6 +101,8 @@ Annex III high-risk obligations now apply from 2 December 2027. Details and sour
 | [docs/model-risk-governance.md](docs/model-risk-governance.md) | Model classification, model card template, validation, gates, human oversight, shadow mode, RACI, KPIs and KRIs |
 | [docs/typologies-and-indicator-packs.md](docs/typologies-and-indicator-packs.md) | Typology library, indicator pack format, adjudication rubric, SAR/STR draft support, order and settlement cases |
 | [docs/ui-ux.md](docs/ui-ux.md) | Front-end stack, design direction, information architecture, wireframes, accessibility |
+| [docs/business-concepts.md](docs/business-concepts.md) | Governed business-concept and metric library: schema, resolution, tests, approval, versioning, replay, UI |
+| [docs/knowledge-bootstrap.md](docs/knowledge-bootstrap.md) | Building the initial knowledge base from documents and source code: static analysis, extraction graph, reconciliation, review workspace, coverage report, evaluation, roadmap impact |
 | [docs/landscape-and-build-vs-buy.md](docs/landscape-and-build-vs-buy.md) | Existing products and projects, positioning, build-or-adopt matrix, bill of materials |
 | [docs/licence-analysis.md](docs/licence-analysis.md) | Licence comparison, definition of "sell", draft licence text, dependency licence audit |
 | [docs/synthetic-data-and-evals.md](docs/synthetic-data-and-evals.md) | Dataset survey, generator design, demo scenarios, evaluation harness |

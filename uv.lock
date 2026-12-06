@@ -14,6 +14,7 @@ resolution-markers = [
 members = [
     "ella-api",
     "ella-audit",
+    "ella-concepts",
     "ella-connector-file-drop",
     "ella-connector-mcp-bridge",
     "ella-connector-rest-json",
@@ -506,6 +507,25 @@ dependencies = [
 requires-dist = [{ name = "ella-domain", editable = "packages/ella-domain" }]
 
 [[package]]
+name = "ella-concepts"
+version = "0.0.1"
+source = { editable = "packages/ella-concepts" }
+dependencies = [
+    { name = "ella-connector-sdk" },
+    { name = "ella-domain" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "ella-connector-sdk", editable = "packages/ella-connector-sdk" },
+    { name = "ella-domain", editable = "packages/ella-domain" },
+    { name = "pydantic", specifier = ">=2.12,<3" },
+    { name = "pyyaml", specifier = ">=6" },
+]
+
+[[package]]
 name = "ella-connector-file-drop"
 version = "0.0.1"
 source = { editable = "connectors/file-drop" }
@@ -651,6 +671,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "ella-api" },
     { name = "ella-audit" },
+    { name = "ella-concepts" },
     { name = "ella-connector-file-drop" },
     { name = "ella-connector-mcp-bridge" },
     { name = "ella-connector-rest-json" },
@@ -680,6 +701,7 @@ dev = [
 requires-dist = [
     { name = "ella-api", editable = "services/api" },
     { name = "ella-audit", editable = "packages/ella-audit" },
+    { name = "ella-concepts", editable = "packages/ella-concepts" },
     { name = "ella-connector-file-drop", editable = "connectors/file-drop" },
     { name = "ella-connector-mcp-bridge", editable = "connectors/mcp-bridge" },
     { name = "ella-connector-rest-json", editable = "connectors/rest-json" },
@@ -721,17 +743,23 @@ name = "ella-orchestration"
 version = "0.0.1"
 source = { editable = "packages/ella-orchestration" }
 dependencies = [
+    { name = "ella-concepts" },
+    { name = "ella-connector-sdk" },
     { name = "ella-domain" },
     { name = "ella-llm" },
     { name = "ella-tools" },
+    { name = "jsonschema" },
     { name = "langgraph" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "ella-concepts", editable = "packages/ella-concepts" },
+    { name = "ella-connector-sdk", editable = "packages/ella-connector-sdk" },
     { name = "ella-domain", editable = "packages/ella-domain" },
     { name = "ella-llm", editable = "packages/ella-llm" },
     { name = "ella-tools", editable = "packages/ella-tools" },
+    { name = "jsonschema", specifier = ">=4" },
     { name = "langgraph", specifier = ">=1.2,<2" },
 ]
 

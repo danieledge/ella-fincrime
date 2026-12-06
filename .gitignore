@@ -71,6 +71,7 @@ coverage/
 playwright-report/
 test-results/
 storybook-static/
+web/shots/
 
 # --- Model weights and caches ---
 models/

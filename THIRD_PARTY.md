@@ -19,10 +19,10 @@ Re-run it after any dependency change and update this table.
 | python-tds | 1.17.1 | MIT | sql-server | Default driver. Pure Python, no system library |
 | pyOpenSSL | 26.5.1 | Apache-2.0 | sql-server | TLS for python-tds |
 | pyodbc | not installed | MIT | sql-server, optional extra `odbc` | Needs an ODBC driver the operator installs (the vendor's driver has its own licence and is not bundled) |
-| PyYAML | 6.0.4 | MIT | rest-json, mcp-bridge | Config files |
+| PyYAML | 6.0.4 | MIT | rest-json, mcp-bridge, concepts | Config files |
 | jmespath | 1.1.0 | MIT | rest-json | Field extraction |
 | mcp | 1.30.0 | MIT | mcp-bridge | Official MCP Python SDK; pulls pydantic-settings, sse-starlette, httpx-sse, python-multipart (all permissive) |
-| jsonschema | 4.26.0 | MIT | mcp-bridge | Argument validation against the approved schema |
+| jsonschema | 4.26.0 | MIT | mcp-bridge, orchestration | Argument validation against the approved schema; view specs against schemas/view-spec/ (draft 2020-12, with `referencing`, MIT, pulled by jsonschema) |
 | PyJWT | 2.15.1 | MIT | api | JWT validation. Used with the `crypto` extra |
 | cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | api (via PyJWT), mcp, sql-server | |
 | types-PyYAML, types-jmespath, types-jsonschema | stubs | Apache-2.0 | dev | Type stubs for mypy |
@@ -45,3 +45,39 @@ Re-run it after any dependency change and update this table.
 
 The project's own `ella-*` packages are skipped by the checker until the licence is chosen
 (E0.1) and carry `Private :: Do Not Upload` so they cannot be published by mistake.
+
+## Web app dependencies (web/)
+
+Direct dependencies of the npm workspace, pinned in `web/package-lock.json`. About 430 packages
+are installed in all; `tools/licence_check_npm.mjs` checks every one and fails on a licence
+outside the permissive list. Exceptions are named in ADR 0104.
+
+Shipped in the build:
+
+| Package | Licence | Use |
+|---|---|---|
+| react, react-dom | MIT | UI |
+| react-aria-components | Apache-2.0 | Accessible primitives (tabs, radio group, modal, tooltip) |
+| @tanstack/react-router, @tanstack/react-query | MIT | Routing, data fetching |
+| zustand | MIT | Client state |
+| echarts | Apache-2.0 | Timeseries, Sankey, distribution charts |
+| graphology, graphology-layout-forceatlas2 | MIT | Graph layout |
+| ajv | MIT | Validating view specs against the repo's JSON Schemas |
+| @fontsource/atkinson-hyperlegible-next, @fontsource/atkinson-hyperlegible-mono, @fontsource-variable/source-serif-4 | OFL-1.1 | Fonts, self-hosted. The licence covers the font files only |
+
+Build and test only:
+
+| Package | Licence | Use |
+|---|---|---|
+| vite, @vitejs/plugin-react | MIT | Dev server and build |
+| lightningcss (via Vite) | MPL-2.0 | CSS minifier, unmodified |
+| typescript | Apache-2.0 | Type checking |
+| vitest, jsdom | MIT | Unit and component tests |
+| @testing-library/* | MIT | Component tests |
+| jest-axe | MIT | Accessibility checks in jsdom |
+| @playwright/test | Apache-2.0 | Browser tests and screenshots |
+| @axe-core/playwright, axe-core | MPL-2.0 | Accessibility checks in a real browser, unmodified, never shipped |
+| eslint, typescript-eslint, eslint-plugin-jsx-a11y, eslint-plugin-react-hooks, @eslint/js, globals | MIT | Linting |
+
+Not used on purpose: Highcharts, AG Grid Enterprise, tldraw, elkjs, BlockNote XL packages.
+ESLint rejects imports of them.

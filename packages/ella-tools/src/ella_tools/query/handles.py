@@ -168,8 +168,14 @@ def summarise(
     }
 
 
-def make_handle_id(run_id: str, evidence_id: str, ordinal: int) -> str:
-    return "h_" + sha256_hex(f"{run_id}|{evidence_id}|{ordinal}")[:12]
+def make_handle_id(run_id: str, evidence_id: str, ordinal: int, salt: str = "") -> str:
+    """Deterministic so a replay finds its handles. The salt keeps handles composed for
+    different callers of the same run apart; without it the first caller would own the
+    row and everyone else would get a handle they cannot read."""
+    key = f"{run_id}|{evidence_id}|{ordinal}"
+    if salt:
+        key += f"|{salt}"
+    return "h_" + sha256_hex(key)[:12]
 
 
 class HandleStore:
@@ -193,9 +199,10 @@ class HandleStore:
         provenance: dict[str, Any],
         assumption: bool,
         now: datetime | None = None,
+        salt: str = "",
     ) -> HandleMeta:
         now = now or datetime.now(UTC)
-        hid = make_handle_id(run_id, evidence_id, ordinal)
+        hid = make_handle_id(run_id, evidence_id, ordinal, salt)
         summary = summarise(rows, schema, self.vault)
         meta = HandleMeta(
             hid, owner, run_id, now.isoformat(timespec="seconds"),

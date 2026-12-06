@@ -43,6 +43,7 @@ from ella_tools.query import (
     WindowFilter,
     build_query_tools,
     infer_schema,
+    make_handle_id,
     plan,
     synthetic_model,
 )
@@ -532,3 +533,23 @@ def test_handle_ids_are_deterministic_and_evidence_is_linked(tmp_path: Path) -> 
 
 def test_ledger_import_is_used(tmp_path: Path) -> None:
     assert SqliteEvidenceLedger(tmp_path / "e.sqlite") is not None
+
+
+def test_salted_handles_keep_callers_apart(tmp_path: Path) -> None:
+    hs, first = make_store(tmp_path, ROWS)
+    schema = infer_schema(ROWS, MODEL, "customers", {})
+
+    def compose(owner: str, salt: str) -> Any:
+        return hs.create(
+            owner=owner, run_id="r1", evidence_id="EV-1", ordinal=0, rows=ROWS, schema=schema,
+            provenance={"x": 1}, assumption=False, salt=salt,
+        )  # fmt: skip
+
+    mine = compose("bob", "bob")
+    other = compose("carol", "carol")
+    assert len({first.handle_id, mine.handle_id, other.handle_id}) == 3
+    assert mine.owner == "bob" and other.owner == "carol"
+    # the same caller composing twice still gets the same handle, so replay finds it
+    assert compose("bob", "bob").handle_id == mine.handle_id
+    # an unsalted call is unchanged, so stored ids from before stay valid
+    assert first.handle_id == make_handle_id("r1", "EV-1", 0)

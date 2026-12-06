@@ -81,7 +81,7 @@ def compose(
         }  # fmt: skip
         return handles.create(
             owner=subject, run_id=run_id, evidence_id=eid, ordinal=base + ordinal,
-            rows=data, schema=schema, provenance=prov, assumption=False,
+            rows=data, schema=schema, provenance=prov, assumption=False, salt=subject,
         )  # fmt: skip
 
     def finish(raw: dict[str, Any], main: HandleMeta, ordinal: int) -> dict[str, Any] | None:

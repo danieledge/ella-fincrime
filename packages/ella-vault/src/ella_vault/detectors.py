@@ -116,7 +116,10 @@ _STREET = re.compile(
     r"(?:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Close|Drive|Dr|Way|Court|Ct|Place|Pl|Square|"
     r"Terrace|Gardens|Crescent|Row|Walk|Hill|Grove|Mews|Boulevard|Blvd)\b\.?"
 )
-_NAME_WORD = r"[A-Z][a-zA-Z'\u2019\-]{1,24}"
+# Latin letters with accents count as letters, so "Zo\u00eb-Marie" is one word and not "Zo".
+_LC = "a-z\u00df-\u00f6\u00f8-\u00ff\u0100-\u024f"
+_UC = "A-Z\u00c0-\u00d6\u00d8-\u00de"
+_NAME_WORD = rf"[{_UC}][{_LC}{_UC}'\u2019\-]{{1,24}}"
 _TITLED = re.compile(
     rf"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame|Herr|Frau|Mme|Mlle|Sig|Sra|Sr)\.?\s+"
     rf"(?P<v>{_NAME_WORD}(?:\s+{_NAME_WORD}){{0,2}})"
@@ -136,7 +139,9 @@ _DEAR = re.compile(rf"\b(?:Dear|Hi|Hello)\s+(?P<v>{_NAME_WORD})\b")
 _INITIAL_SURNAME = re.compile(
     r"(?<![A-Za-z])(?P<v>[A-Z](?:\.\s?|\s)(?:[A-Z]{3,20}|[A-Z][a-z]{2,20}))(?![A-Za-z])"
 )
-_CAP_PAIR = re.compile(rf"(?<![A-Za-z])(?P<a>{_NAME_WORD})\s+(?P<b>{_NAME_WORD})(?![A-Za-z])")
+_CAP_PAIR = re.compile(
+    rf"(?<![{_LC}{_UC}])(?P<a>{_NAME_WORD})\s+(?P<b>{_NAME_WORD})(?![{_LC}{_UC}])"
+)
 _UPPER_PAIR = re.compile(r"(?<![A-Za-z])(?P<a>[A-Z]{3,20})\s+(?P<b>[A-Z]{3,20})(?![A-Za-z])")
 
 

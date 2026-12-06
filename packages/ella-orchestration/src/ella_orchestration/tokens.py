@@ -11,7 +11,13 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from ella_vault import FreeTextMixin, LeakBlocked, is_free_text_key, is_instruction_key
+from ella_vault import (
+    FreeTextMixin,
+    KnownMatcher,
+    LeakBlocked,
+    is_free_text_key,
+    is_instruction_key,
+)
 
 # field name -> token kind
 FIELD_KINDS: dict[str, str] = {
@@ -34,6 +40,9 @@ class TokenVault(FreeTextMixin):
         self._fwd: dict[str, str] = {}
         self._rev: dict[str, str] = {}
         self._counts: dict[str, int] = {}
+        # Matching is on folded words (case, accents, spacing, punctuation), with partial forms
+        # of names, so a copy that differs from the registered value only in form is still found.
+        self._known = KnownMatcher()
 
     def token(self, kind: str, raw: str) -> str:
         if raw in self._fwd:
@@ -42,6 +51,7 @@ class TokenVault(FreeTextMixin):
         tok = f"{kind}_{self._counts[kind]}"
         self._fwd[raw] = tok
         self._rev[tok] = raw
+        self._known.add(kind, raw, tok)
         return tok
 
     def register_rows(
@@ -65,18 +75,23 @@ class TokenVault(FreeTextMixin):
         for raw, tok in raw_to_token.items():
             kind, _, n = tok.rpartition("_")
             v._fwd[raw], v._rev[tok] = tok, raw
+            v._known.add(kind, raw, tok)
             if n.isdigit():
                 v._counts[kind] = max(v._counts.get(kind, 0), int(n))
         return v
 
     def scrub(self, obj: Any) -> Any:
+        self.register_typed(obj)
+        return self._scrub(obj)
+
+    def _scrub(self, obj: Any) -> Any:
         if isinstance(obj, str):
             out = obj
             for raw in sorted(self._fwd, key=len, reverse=True):
                 out = out.replace(raw, self._fwd[raw])
-            return out
+            return self._known.replace(out)[0]
         if isinstance(obj, list):
-            return [self.scrub(x) for x in obj]
+            return [self._scrub(x) for x in obj]
         if isinstance(obj, dict):
             return {k: self._scrub_value(k, v) for k, v in obj.items()}
         return obj
@@ -88,12 +103,18 @@ class TokenVault(FreeTextMixin):
                 return self.free_text(value, source=k)
             if is_instruction_key(k):
                 return self.instruction_text(value, source=k)
-        return self.scrub(value)
+        return self._scrub(value)
 
     def assert_clean(self, text: str) -> None:
         for raw in self._fwd:
             if raw in text:
                 raise LeakError("a registered raw value is present in outbound text")
+        try:
+            found = self._known.find(text)
+        except Exception as e:  # fail closed: a scan that cannot run is a block
+            raise LeakError("the outbound scan could not run") from e
+        if found:
+            raise LeakError("a registered value is present in outbound text, in another form")
         if _RAW_ID_SHAPE.search(text):
             raise LeakError("an unregistered id-shaped value is present in outbound text")
 

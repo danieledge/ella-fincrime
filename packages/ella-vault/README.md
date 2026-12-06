@@ -115,4 +115,4 @@ p95. Presidio adds 1 s start-up and gives the same spans as spaCy for PERSON. Te
 A name that is in no list and matches no pattern passes through free text if a deployment opens
 the gate on a pipeline that misses it. At the best measured recall about 4 to 5 percent of
 uncommon-name words still leave. Instruction text typed by a person (the question) is scrubbed
-but not withheld by default. Tool results under keys nobody marked as free text are not gated.
+but not withheld by default. Names the person typed (question, teach text) are registered before anything is replaced and matched in every written form by `KnownMatcher`: case, spacing, accents, hyphens, possessives, first name, last name, initials. The scanner uses the same matcher and fails closed (docs/adr/0121). `python -m ella_vault.typed_eval` measures it. Tool results under keys nobody marked as free text are not gated.

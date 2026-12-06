@@ -14,7 +14,13 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from ella_vault import FreeTextMixin, LeakBlocked, is_free_text_key, is_instruction_key
+from ella_vault import (
+    FreeTextMixin,
+    KnownMatcher,
+    LeakBlocked,
+    is_free_text_key,
+    is_instruction_key,
+)
 
 _RAW_ID_SHAPE = re.compile(r"\b(?:CUST|ACC|CP)-\d{4}\b")
 TOKEN_SHAPE = re.compile(r"\b(?:PERSON|ACCT|MERCHANT|NAME)_\d+\b")
@@ -35,10 +41,14 @@ class PersistentTokenVault(FreeTextMixin):
         )
         self._fwd: dict[tuple[str, str], str] = {}
         self._rev: dict[str, str] = {}
-        for kind, raw, n in self._db.execute("SELECT kind, raw, n FROM tokens"):
+        # Matching is on folded words (case, accents, spacing, punctuation), with partial forms
+        # of names, so a copy that differs from the registered value only in form is still found.
+        self._known = KnownMatcher()
+        for kind, raw, n in self._db.execute("SELECT kind, raw, n FROM tokens ORDER BY n"):
             tok = f"{kind}_{n}"
             self._fwd[(kind, raw)] = tok
             self._rev[tok] = raw
+            self._known.add(kind, raw, tok)
 
     def token(self, kind: str, raw: str) -> str:
         with self._lock:
@@ -52,6 +62,7 @@ class PersistentTokenVault(FreeTextMixin):
             tok = f"{kind}_{n}"
             self._fwd[(kind, raw)] = tok
             self._rev[tok] = raw
+            self._known.add(kind, raw, tok)
             return tok
 
     def register(self, kind: str, values: list[str]) -> None:
@@ -74,20 +85,25 @@ class PersistentTokenVault(FreeTextMixin):
             for k, v, num in rows:
                 self._fwd[(k, v)] = f"{k}_{num}"
                 self._rev[f"{k}_{num}"] = v
+                self._known.add(k, v, f"{k}_{num}")
 
     def lookup(self, tok: str) -> str | None:
         """Token to raw, for the trusted side only (resolving a user's question to a query)."""
         return self._rev.get(tok)
 
     def scrub(self, obj: Any) -> Any:
+        self.register_typed(obj)
+        return self._scrub(obj)
+
+    def _scrub(self, obj: Any) -> Any:
         if isinstance(obj, str):
             out = obj
             for (_, raw), tok in sorted(self._fwd.items(), key=lambda kv: -len(kv[0][1])):
                 if raw in out:
                     out = out.replace(raw, tok)
-            return out
+            return self._known.replace(out)[0]
         if isinstance(obj, list):
-            return [self.scrub(x) for x in obj]
+            return [self._scrub(x) for x in obj]
         if isinstance(obj, dict):
             return {k: self._scrub_value(k, v) for k, v in obj.items()}
         return obj
@@ -99,12 +115,18 @@ class PersistentTokenVault(FreeTextMixin):
                 return self.free_text(value, source=k)
             if is_instruction_key(k):
                 return self.instruction_text(value, source=k)
-        return self.scrub(value)
+        return self._scrub(value)
 
     def assert_clean(self, text: str) -> None:
         for _, raw in self._fwd:
             if len(raw) >= 3 and raw in text:
                 raise TokenLeak("a registered raw value is present in outbound text")
+        try:
+            found = self._known.find(text)
+        except Exception as e:  # fail closed: a scan that cannot run is a block
+            raise TokenLeak("the outbound scan could not run") from e
+        if found:
+            raise TokenLeak("a registered value is present in outbound text, in another form")
         if _RAW_ID_SHAPE.search(text):
             raise TokenLeak("an unregistered id-shaped value is present in outbound text")
 

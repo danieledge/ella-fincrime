@@ -80,7 +80,13 @@ class OutboundScanner:
             if not text:
                 continue
             if self._case is not None:
-                known = self._case.matcher.find(text)
+                try:
+                    # the same folding the scrubber uses: case, accents, spacing, punctuation,
+                    # and the partial forms of a name, so a copy in another form is a hit too
+                    known = self._case.matcher.find(text)
+                except Exception:  # fail closed: a scan that cannot run blocks the request
+                    found.append(Finding("SCAN_ERROR", "known", where))
+                    continue
                 by_type = Counter(self._case.kind_of(m.token) or "KNOWN" for m in known)
                 found.extend(Finding(t, "known", where, n) for t, n in by_type.items())
             for rx in deny:

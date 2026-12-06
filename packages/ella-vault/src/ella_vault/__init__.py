@@ -15,6 +15,7 @@ from .freetext import (
     is_instruction_key,
 )
 from .generalise import AmountBands
+from .known import KnownMatcher
 from .policy import Action, DataClass, FieldPolicy, Tier
 from .protocols import AskVault, Tokeniser, TriageVault
 from .redact import (
@@ -52,6 +53,7 @@ __all__ = [
     "FreeTextMixin",
     "FreeTextScrubber",
     "KeyProvider",
+    "KnownMatcher",
     "LeakBlocked",
     "LocalKeyProvider",
     "OutboundScanner",

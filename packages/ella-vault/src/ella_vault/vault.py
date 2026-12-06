@@ -370,7 +370,11 @@ class CaseVault(FreeTextMixin):
 
         A string under a free-text key (`narrative`, `note`, `comment`, ...) goes through the
         free-text gate: redacted by a qualified pipeline, or replaced by a placeholder. A string
-        under an instruction key (`question`) takes the strict scrub. Both are in freetext.py."""
+        under an instruction key (`question`) takes the strict scrub. Both are in freetext.py.
+
+        Names in what a person typed are registered first, over the whole object, so a lowercase
+        copy of one that appears earlier in the payload is replaced too."""
+        self.register_typed(obj)
         return self._scrub(obj, "")
 
     def _scrub(self, obj: Any, path: str) -> Any:

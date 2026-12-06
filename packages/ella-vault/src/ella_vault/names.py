@@ -740,6 +740,24 @@ SURNAMES: frozenset[str] = frozenset(
     ]
 )
 
+# Ordinary words that are also given names or surnames. When one of them is only a part of a
+# registered name ("Mark" of "Mark Stone"), the known-value matcher replaces it only where the
+# text writes it with a capital letter, so "mark the alert" is left alone. A name registered as
+# exactly this word is still matched in any case.
+DUAL_USE: frozenset[str] = frozenset(
+    [
+        "bill", "will", "mark", "grant", "rose", "hunter", "page", "chase", "long", "young",
+        "wood", "brown", "green", "white", "black", "gray", "grey", "bell", "cook", "baker",
+        "miller", "fisher", "hall", "hill", "lane", "park", "price", "reed", "rich", "king",
+        "bank", "banks", "cash", "case", "dean", "earl", "frank", "gene", "guy", "hope", "joy",
+        "june", "august", "april", "may", "ray", "sue", "tom", "ward", "west", "north", "east",
+        "field", "fields", "ford", "marsh", "stone", "wells", "bond", "block", "cross", "crane",
+        "day", "dale", "drew", "faith", "glen", "holly", "ivy", "jack", "jay", "lee", "major",
+        "pat", "pearl", "penny", "pierce", "ruby", "sage", "sterling", "storm", "swift", "term",
+        "trace", "victor", "walker", "watch", "wise", "wolf", "pound", "rate", "lead", "cole",
+    ]
+)  # fmt: skip
+
 # Words the name heuristics must never treat as part of a name.
 ALLOW: frozenset[str] = frozenset(
     [

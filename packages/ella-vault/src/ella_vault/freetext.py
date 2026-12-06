@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -58,6 +58,26 @@ FREE_TEXT_KEYS = frozenset(
 # A column the semantic layer marks with role `text` is free text whatever its name is.
 # What a person types into the product to ask something. Not withheld by default.
 INSTRUCTION_KEYS = frozenset({"question", "utterance", "message"})
+
+
+# Keys whose strings a person typed as the request (the question, teach text). Names found in
+# them are registered before anything else in the same payload is scrubbed (`register_typed`).
+# Notes are not here: they go through the free-text gate, and the strict name heuristic over
+# longer prose would register organisations and place names as people.
+TYPED_KEYS = INSTRUCTION_KEYS | frozenset({"teach_text"})
+
+
+def iter_typed(obj: Any, key: str = "") -> Iterator[str]:
+    """Every string in `obj` that sits under a key a person types into."""
+    if isinstance(obj, str):
+        if key.casefold() in TYPED_KEYS:
+            yield obj
+    elif isinstance(obj, Mapping):
+        for k, v in obj.items():
+            yield from iter_typed(v, str(k))
+    elif isinstance(obj, list | tuple):
+        for x in obj:
+            yield from iter_typed(x, key)
 
 
 def is_free_text_key(name: str) -> bool:
@@ -388,6 +408,21 @@ class FreeTextMixin:
                 return self.free_text(text, source=source)
         return out
 
+    def register_typed(self, obj: Any) -> int:
+        """Register the names and identifiers in everything a person typed in `obj`, before any
+        string of the payload is scrubbed. Without this a lowercase copy that sits earlier in the
+        payload than the capitalised one that gives the name away would be read first and pass.
+        Returns how many values were registered."""
+        from .detectors import TOKEN_TYPE, detect
+
+        n = 0
+        for text in iter_typed(obj):
+            for d in detect(text, pairs=True):
+                if d.confidence >= 0.5:
+                    self.token(TOKEN_TYPE[d.kind], text[d.start : d.end])  # type: ignore[attr-defined]
+                    n += 1
+        return n
+
     def free_text_mark(self) -> int:
         return self.free_text_log.mark()
 
@@ -404,6 +439,7 @@ __all__ = [
     "INSTRUCTION_KEYS",
     "PLACEHOLDER_REASON",
     "POLICY_VERSION",
+    "TYPED_KEYS",
     "FreeTextGate",
     "FreeTextLog",
     "FreeTextMixin",
@@ -414,5 +450,6 @@ __all__ = [
     "apply_free_text",
     "is_free_text_key",
     "is_instruction_key",
+    "iter_typed",
     "wilson",
 ]

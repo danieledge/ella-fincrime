@@ -44,6 +44,12 @@ def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
         "/concepts/{cid}/versions/{version}/request-changes",
         "/concepts/{cid}/promote",
         "/concepts/{cid}/retire",
+        # analyst feedback and notes go to the assistant's own store; neighbours is a read
+        "/triage/{alert_id}/run",
+        "/triage/{alert_id}/assessment",
+        "/triage/{alert_id}/feedback",
+        "/triage/{alert_id}/notes",
+        "/handles/{handle_id}/neighbours",
     }
     assert client.put("/alerts").status_code == 405 and client.delete("/alerts").status_code == 405
     assert client.post("/alerts").status_code == 405

@@ -37,6 +37,7 @@ from ella_llm import ChatModelPort
 from ella_orchestration import LeakError, TriageConfig, TriageError, run_triage
 from ella_orchestration.tokens import FIELD_KINDS, TokenVault
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -47,8 +48,19 @@ from .auth import (
     RequireRole,
     build_authenticator,
 )
+from .csvsafe import to_csv
 from .deps import Services, build_services
+from .schemas import (
+    STREAM_EVENT_ADAPTER,
+    AlertRow,
+    AskResult,
+    ConnectorView,
+    HandleMetaView,
+    HandleRowsPage,
+)
+from .scrub import VaultScrubber, may_see_raw
 from .settings import Settings
+from .workbench import install
 
 log = logging.getLogger("ella.api")
 
@@ -137,6 +149,7 @@ def create_app(
         jwt_jwks_url=cfg.jwt_jwks_url,
         jwt_role_claim=cfg.jwt_role_claim,
         insecure_dev=cfg.insecure_dev,
+        jwks_max_stale_s=cfg.jwt_jwks_max_stale_s,
     )
     svc: Services = build_services(cfg, model, ask_model)
     stop = threading.Event()
@@ -171,6 +184,20 @@ def create_app(
         openapi_url="/openapi.json" if insecure else None,
     )
     app.state.services = svc
+    scrubber = VaultScrubber(svc.vault)
+    app.state.scrubber = scrubber
+
+    def audit_raw(kind: str, who: Principal, **detail: Any) -> None:
+        svc.audit.record(kind, {"subject": who.subject, "roles": sorted(who.roles), **detail})
+
+    def raw_or_masked(view: str, who: Principal, denied_kind: str, **detail: Any) -> bool:
+        """True when this call may see raw values. Asking for raw without the role is a 403."""
+        if view != "raw":
+            return False
+        if not may_see_raw(who):
+            audit_raw(denied_kind, who, **detail)
+            raise HTTPException(403, "raw values need the investigator role")
+        return True
 
     @app.exception_handler(WriteCapabilityDetected)
     def _blocked(_: Request, __: WriteCapabilityDetected) -> JSONResponse:
@@ -185,7 +212,7 @@ def create_app(
     def healthz() -> dict[str, str]:  # liveness only: no data, no credentials needed
         return {"status": "ok"}
 
-    @app.get("/alerts")
+    @app.get("/alerts", response_model=list[AlertRow], tags=["alerts"])
     def alerts(
         view: str = Query("minimised", pattern="^(minimised|raw)$"),
         who: Principal = AS_VIEWER,
@@ -203,12 +230,7 @@ def create_app(
         )
         return rows
 
-    @app.post("/triage/{alert_id}")
-    def triage(
-        alert_id: str,
-        from_handle: list[str] = Query(default=[], max_length=10),  # noqa: B008
-        who: Principal = AS_INVESTIGATOR,
-    ) -> dict[str, Any]:
+    def do_triage(alert_id: str, who: Principal, from_handle: list[str]) -> dict[str, Any]:
         sources = [own_handle(h, who) for h in from_handle]
         try:
             refuse_assumptions(sources, use="a triage recommendation")
@@ -229,6 +251,7 @@ def create_app(
             "prompt_version": tcfg.prompt_version,
         }
         svc.audit.record("triage.started", {"run_id": run_id, "by": who.subject, **inputs})
+        vault = TokenVault()
         try:
             out = run_triage(
                 alert_id,
@@ -238,6 +261,7 @@ def create_app(
                 audit=svc.audit,
                 config=tcfg,
                 inputs_from=sources,
+                vault=vault,
             )
         except TriageError as e:
             raise HTTPException(422, str(e)) from e
@@ -245,6 +269,8 @@ def create_app(
             svc.audit.record("leak.blocked", {"run_id": run_id})
             raise HTTPException(500, "outbound payload blocked by the leak scanner") from e
         svc.runs.add(run_id, alert_id, inputs, out, who.subject)
+        assert svc.work is not None  # noqa: S101
+        svc.work.put_tokens(run_id, vault.export())  # so the evidence view uses the claims' tokens
         svc.audit.record(
             "triage.finished",
             {
@@ -254,6 +280,15 @@ def create_app(
             },
         )
         return out
+
+    @app.post("/triage/{alert_id}", tags=["triage"])
+    def triage(
+        alert_id: str,
+        from_handle: list[str] = Query(default=[], max_length=10),  # noqa: B008
+        who: Principal = AS_INVESTIGATOR,
+    ) -> dict[str, Any]:
+        """The full triage record, recommendation included. The web app uses `/run` instead."""
+        return do_triage(alert_id, who, from_handle)
 
     def own_run(run_id: str, who: Principal) -> dict[str, Any]:
         rec = svc.runs.get(run_id)
@@ -320,7 +355,12 @@ def create_app(
             )
         return {"run_id": run_id, "match": True, "output_sha256": rec["output_sha256"]}
 
-    @app.get("/connectors")
+    @app.get(
+        "/connectors",
+        response_model=list[ConnectorView],
+        response_model_exclude_unset=True,
+        tags=["sources"],
+    )
     def connectors(who: Principal = AS_VIEWER) -> list[dict[str, Any]]:
         """Connector health. The write-access warning stays here for as long as it is true."""
         return [
@@ -379,8 +419,10 @@ def create_app(
     def wants_stream(request: Request, flag: bool) -> bool:
         return flag or "text/event-stream" in request.headers.get("accept", "")
 
-    @app.post("/ask")
+    @app.post("/ask", response_model=AskResult, tags=["ask"])
     def ask(body: AskBody, request: Request, who: Principal = AS_VIEWER) -> Any:
+        """Ask a question. Compiled queries and typed values in the reply are masked for everyone;
+        the raw form is `GET /ask/{run_id}?view=raw`, for investigators, and is audited."""
         a = ask_service()
         if wants_stream(request, body.stream):
             if body.previous_run_id:
@@ -399,11 +441,13 @@ def create_app(
                 headers={"Cache-Control": "no-store"},
             )
         try:
-            return a.start(
-                who,
-                body.question,
-                previous_run_id=body.previous_run_id,
-                allow_assumptions=body.allow_assumptions,
+            return scrubber.scrub(
+                a.start(
+                    who,
+                    body.question,
+                    previous_run_id=body.previous_run_id,
+                    allow_assumptions=body.allow_assumptions,
+                )
             )
         except AskNotFound:
             raise HTTPException(404, "previous run not found") from None
@@ -414,18 +458,28 @@ def create_app(
                 raise HTTPException(500, "outbound payload blocked by the leak scanner") from e
             raise
 
-    @app.get("/ask/{run_id}")
-    def get_ask(run_id: str, who: Principal = AS_VIEWER) -> dict[str, Any]:
+    @app.get("/ask/{run_id}", tags=["ask"])
+    def get_ask(
+        run_id: str,
+        view: str = Query("masked", pattern="^(masked|raw)$"),
+        who: Principal = AS_VIEWER,
+    ) -> dict[str, Any]:
+        """The stored run. Masked unless an investigator asks for `view=raw`, which is audited."""
         try:
             rec = ask_service().own(run_id, who)
         except AskNotFound:
             raise HTTPException(404, "run not found") from None
-        return {
+        raw = raw_or_masked(view, who, "ask.raw_denied", run_id=run_id)
+        body = {
             "run_id": run_id, "status": rec["status"], "segments": rec["seq"] + 1,
             "inputs": {k: v for k, v in rec["inputs"].items() if k != "previous"},
             "output": rec["output"], "output_sha256": rec["output_sha256"],
-            "events": rec["events"],
+            "events": rec["events"], "view": "raw" if raw else "masked",
         }  # fmt: skip
+        if not raw:
+            return dict(scrubber.scrub(body))
+        audit_raw("ask.raw_read", who, run_id=run_id, rows=0)
+        return body
 
     @app.post("/ask/{run_id}/respond")
     def respond(
@@ -444,7 +498,7 @@ def create_app(
                 headers={"Cache-Control": "no-store"},
             )
         try:
-            return a.respond(who, run_id, payload)
+            return scrubber.scrub(a.respond(who, run_id, payload))
         except AskNotFound:
             raise HTTPException(404, "run not found") from None
         except AskConflict as e:
@@ -462,13 +516,29 @@ def create_app(
             raise HTTPException(409, res)
         return res
 
-    @app.get("/handles/{handle_id}")
-    def get_handle(handle_id: str, who: Principal = AS_VIEWER) -> dict[str, Any]:
+    @app.get("/handles/{handle_id}", response_model=HandleMetaView, tags=["handles"])
+    def get_handle(
+        handle_id: str,
+        view: str = Query("masked", pattern="^(masked|raw)$"),
+        who: Principal = AS_VIEWER,
+    ) -> dict[str, Any]:
+        """Handle summary and provenance. Compiled SQL and the query spec can hold raw values, so
+        they are masked unless an investigator asks for `view=raw`, which is audited."""
         meta = own_handle(handle_id, who)
+        raw = raw_or_masked(view, who, "handles.raw_denied", handle=handle_id)
         d: dict[str, Any] = meta.to_dict()
+        d["view"] = "raw" if raw else "masked"
+        if raw:
+            audit_raw(
+                "handles.raw_read", who, handle=handle_id, rows=0, run_id=meta.run_id,
+                part="provenance",
+            )  # fmt: skip
+            return d
+        d["provenance"] = scrubber.scrub(d["provenance"])
+        d["summary"] = scrubber.scrub(d["summary"])
         return d
 
-    @app.get("/handles/{handle_id}/rows")
+    @app.get("/handles/{handle_id}/rows", response_model=HandleRowsPage, tags=["handles"])
     def handle_rows(
         handle_id: str,
         offset: int = Query(0, ge=0),
@@ -517,23 +587,10 @@ def create_app(
         )
         if format == "json":
             return JSONResponse(rows)
-        import csv
-        import io
-
-        buf = io.StringIO()
         cols = [c["name"] for c in meta.schema]
-        w = csv.writer(buf)
-        w.writerow(cols)
-        for r in rows:
-            w.writerow(
-                [
-                    "'" + str(r.get(c))
-                    if str(r.get(c, "")).startswith(("=", "+", "-", "@"))
-                    else r.get(c)
-                    for c in cols
-                ]
-            )
-        return Response(buf.getvalue(), media_type="text/csv")
+        # Every field quoted; a cell a spreadsheet would run as a formula is neutralised.
+        text = to_csv(cols, rows)
+        return Response(text, media_type="text/csv")
 
     # concepts
 
@@ -552,9 +609,11 @@ def create_app(
             raise HTTPException(503, "the concept registry is not available")
         return svc.registry
 
-    def concept_view(c: ConceptVersion) -> dict[str, Any]:
+    def concept_view(c: ConceptVersion, raw: bool = False) -> dict[str, Any]:
+        """A concept as the API shows it. Definitions can name real values (a customer, a counterparty),
+        so the masked form is the default, as for handles."""
         d = c.definition
-        return {
+        view = {
             "id": d.id, "version": c.version, "scope": c.scope, "status": c.status,
             "basis": c.basis, "label": d.label, "synonyms": d.synonyms, "entity": d.entity,
             "description": d.description, "parameters": [p.model_dump() for p in d.parameters],
@@ -566,6 +625,7 @@ def create_app(
             "tests": [t.model_dump() for t in d.tests], "examples": d.examples,
             "promoted_from": c.promoted_from,
         }  # fmt: skip
+        return view if raw else dict(scrubber.scrub(view))
 
     def governed(fn: Any) -> Any:
         try:
@@ -576,27 +636,37 @@ def create_app(
             raise HTTPException(422, str(e)) from e
 
     @app.get("/concepts")
-    def list_concepts(who: Principal = AS_VIEWER) -> list[dict[str, Any]]:
-        return [concept_view(c) for c in registry().list_visible(actor_of(who))]
+    def list_concepts(
+        view: str = Query("masked", pattern="^(masked|raw)$"), who: Principal = AS_VIEWER
+    ) -> list[dict[str, Any]]:
+        raw = raw_or_masked(view, who, "concepts.raw_denied")
+        out = [concept_view(c, raw) for c in registry().list_visible(actor_of(who))]
+        if raw:
+            audit_raw("concepts.raw_read", who, rows=len(out))
+        return out
 
     @app.get("/concepts/{cid}")
     def get_concept(
         cid: str,
         scope: str = Query("shared", pattern="^(personal|shared)$"),
         version: int | None = Query(None, ge=1),
+        view: str = Query("masked", pattern="^(masked|raw)$"),
         who: Principal = AS_VIEWER,
     ) -> dict[str, Any]:
+        raw = raw_or_masked(view, who, "concepts.raw_denied", concept=cid)
+        if raw:
+            audit_raw("concepts.raw_read", who, concept=cid, rows=1)
         r = registry()
         a = actor_of(who)
         if version is None:
             vs = [c for c in r.list_visible(a) if c.definition.id == cid and c.scope == scope]
             if not vs:
                 raise HTTPException(404, "concept not found")
-            return concept_view(max(vs, key=lambda c: c.version))
+            return concept_view(max(vs, key=lambda c: c.version), raw)
         cv = r.get(a, scope, cid, version)
         if cv is None:
             raise HTTPException(404, "concept not found")
-        return concept_view(cv)
+        return concept_view(cv, raw)
 
     @app.post("/concepts", status_code=201)
     def create_concept(body: ConceptBody, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
@@ -607,8 +677,8 @@ def create_app(
     def preview_concept(body: ConceptBody, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
         d = definition_of(body)
         pv = governed(lambda: registry().preview(d, as_of=date.fromisoformat(svc.as_of)))
-        return {"count": pv.count, "text": pv.text, "params": pv.params,
-                "tests": [t.__dict__ for t in pv.tests]}  # fmt: skip
+        return dict(scrubber.scrub({"count": pv.count, "text": pv.text, "params": pv.params,
+                                    "tests": [t.__dict__ for t in pv.tests]}))  # fmt: skip
 
     @app.post("/concepts/{cid}/versions/{version}/submit")
     def submit_concept(cid: str, version: int, who: Principal = AS_INVESTIGATOR) -> dict[str, Any]:
@@ -639,6 +709,29 @@ def create_app(
     def retire_concept(cid: str, who: Principal = AS_VIEWER) -> list[dict[str, Any]]:
         return [concept_view(c) for c in governed(lambda: registry().retire(actor_of(who), cid))]
 
+    install(
+            app, svc, scrubber, as_viewer=AS_VIEWER, as_investigator=AS_INVESTIGATOR,
+            connector_view=_connector_view, own_run=own_run, own_handle=own_handle,
+            triage_run=do_triage,
+    )  # fmt: skip
+
+    def openapi() -> dict[str, Any]:
+        """The generated schema, plus the stream events, which no route returns as JSON."""
+        if app.openapi_schema:
+            return app.openapi_schema
+        schema = get_openapi(
+            title=app.title, version=app.version, routes=app.routes,
+            description="Read-only toward sources. See docs/adr/0021 to 0026.",
+        )  # fmt: skip
+        ev = STREAM_EVENT_ADAPTER.json_schema(ref_template="#/components/schemas/{model}")
+        defs = ev.pop("$defs", {})
+        comps = schema.setdefault("components", {}).setdefault("schemas", {})
+        comps.update(defs)
+        comps["StreamEvent"] = ev
+        app.openapi_schema = schema
+        return schema
+
+    app.openapi = openapi  # type: ignore[method-assign]
     return app
 
 

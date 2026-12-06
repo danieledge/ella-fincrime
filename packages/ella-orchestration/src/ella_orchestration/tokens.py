@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ella_vault import LeakBlocked
+
 # field name -> token kind
 FIELD_KINDS: dict[str, str] = {
     "customer_id": "CUST",
@@ -22,8 +24,9 @@ _RAW_ID_SHAPE = re.compile(r"\b(?:CUST|ACC|CP)-\d{4}\b")
 TOKEN_SHAPE = re.compile(r"\b(?:PERSON|ORG|ACCT|CUST|CPTY)_\d+\b")
 
 
-class LeakError(Exception):
-    """A raw identifying value is about to leave the boundary. The run fails closed."""
+class LeakError(LeakBlocked):
+    """A raw identifying value is about to leave the boundary. The run fails closed.
+    A subclass of the vault's LeakBlocked, so `except LeakBlocked` catches both."""
 
 
 class TokenVault:
@@ -51,6 +54,20 @@ class TokenVault:
                 v = row.get(field)
                 if isinstance(v, str) and v:
                     self.token(kind, v)
+
+    def export(self) -> dict[str, str]:
+        """Raw value to token. Holds raw values: keep it in a store the caller owns."""
+        return dict(self._fwd)
+
+    @classmethod
+    def from_map(cls, raw_to_token: dict[str, str]) -> TokenVault:
+        v = cls()
+        for raw, tok in raw_to_token.items():
+            kind, _, n = tok.rpartition("_")
+            v._fwd[raw], v._rev[tok] = tok, raw
+            if n.isdigit():
+                v._counts[kind] = max(v._counts.get(kind, 0), int(n))
+        return v
 
     def scrub(self, obj: Any) -> Any:
         if isinstance(obj, str):

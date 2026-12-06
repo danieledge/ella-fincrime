@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from ella_audit import AuditLog
 from ella_concepts import (
     Actor,
+    ConceptDef,
     ConceptRegistry,
     ConceptStore,
     load_seed,
@@ -43,6 +44,7 @@ from .askstore import AskStore
 from .managed import ManagedConnector
 from .runstore import RunStore
 from .settings import Settings
+from .workstore import WorkStore
 
 
 @dataclass
@@ -67,6 +69,7 @@ class Services:
     ask_live: ToolRuntime | None = None
     ask_replay: ToolRuntime | None = None
     as_of: str = ""
+    work: WorkStore | None = None
 
 
 def build_services(
@@ -78,6 +81,7 @@ def build_services(
     audit = AuditLog(settings.store_dir / "audit.sqlite")
     ledger = SqliteEvidenceLedger(settings.store_dir / "evidence.sqlite")
     runs = RunStore(settings.store_dir / "runs.sqlite")
+    work = WorkStore(settings.store_dir / "work.sqlite")
     gate = PrivilegeGate(
         SqliteAckStore(settings.store_dir / "acks.sqlite"),
         audit,
@@ -115,6 +119,7 @@ def build_services(
             specs, allow=allow, ledger=ledger, audit=MemoryAudit(), replay=True
         ),
         ask_model=ask_model or ScriptedAskModel(),
+        work=work,
     )
     _build_ask(svc)
     return svc
@@ -152,6 +157,8 @@ def _build_ask(svc: Services) -> None:
         ConceptStore(store_dir / "concepts.sqlite"), svc.audit, fields=model.fields, counter=counter
     )
     _seed(registry, svc.audit)
+    if s.demo_concepts:
+        _seed_demo(registry, svc.audit)
     specs = build_query_tools(sql)
     allow = set(QUERY_TOOLS)
     svc.vault, svc.registry, svc.semantic = vault, registry, model
@@ -184,6 +191,31 @@ def _register_tokens(sql: ReadOnlyConnector, vault: PersistentTokenVault) -> Non
     ).rows
     vault.register("MERCHANT", [r["counterparty_id"] for r in cps])
     vault.register("NAME", [r["counterparty_name"] for r in cps if r.get("counterparty_name")])
+
+
+DEMO_GOLD = (
+    ("gold_member", "gold member", ["W1"]),
+    ("gold_tier", "gold tier", ["W2"]),
+)
+
+
+def _seed_demo(registry: ConceptRegistry, audit: AuditLog) -> None:
+    """Two approved concepts that both answer to "gold", so a question about gold customers has
+    to ask which one is meant. For local demos and the browser tests only."""
+    for cid, label, codes in DEMO_GOLD:
+        if any(c.definition.id == cid for c in registry.store.all()):
+            continue
+        d = ConceptDef.model_validate(
+            {
+                "id": cid, "entity": "customers", "label": label, "synonyms": ["gold"],
+                "owner": "group:segment-data-owners",
+                "expr": {"in": {"field": "segment_code", "values": codes}},
+            }
+        )  # fmt: skip
+        cv = registry.create_draft(SYSTEM_AUTHOR, d, "shared")
+        registry.submit(SYSTEM_AUTHOR, d.id, cv.version)
+        registry.approve(SYSTEM_APPROVER, d.id, cv.version)
+        audit.record("concept.seeded", {"concept": cv.ref, "demo": True})
 
 
 def _seed(registry: ConceptRegistry, audit: AuditLog) -> None:

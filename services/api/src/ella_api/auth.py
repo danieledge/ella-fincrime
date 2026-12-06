@@ -126,7 +126,10 @@ class UrlJwks:
 
     An unknown key id may force a refetch (key rotation), but at most one fetch per
     `min_refetch_s`, and never more than one at a time. Inside that window an unknown kid is
-    refused from the cache. A failed fetch keeps the last good key set and is backed off too.
+    refused from the cache. A failed fetch keeps the last good key set and is backed off too, but
+    only up to `max_stale_s` after the last good fetch. Past that, keys are refused rather than
+    trusted forever, so a revoked key stops working once the identity provider has been
+    unreachable for that long.
     """
 
     def __init__(
@@ -136,6 +139,7 @@ class UrlJwks:
         ttl_s: float = 600,
         timeout_s: float = 5,
         min_refetch_s: float = 45,
+        max_stale_s: float | None = None,
         fetch: Callable[[], dict[str, Any]] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -143,6 +147,9 @@ class UrlJwks:
             raise AuthConfigError("the JWKS URL must be https")
         self._url, self._ttl, self._timeout = url, ttl_s, timeout_s
         self._min = min_refetch_s
+        self._max_stale = max_stale_s if max_stale_s is not None else ttl_s * 3
+        if self._max_stale < ttl_s:
+            raise AuthConfigError("the JWKS maximum age cannot be shorter than its refresh time")
         self._fetch_fn = fetch or self._http_fetch
         self._clock = clock
         self._cached: StaticJwks | None = None
@@ -180,16 +187,19 @@ class UrlJwks:
         if kid is not None and not _KID_SHAPE.match(kid):
             raise AuthError("malformed key id")
         self._refresh(forced=False)  # normal TTL refresh, and the first load
-        cached = self._cached
-        if cached is None:
-            raise AuthError("signing keys unavailable")
+        cached = self._usable()
         try:
             return cached.key_for(kid)
         except AuthError:
             self._refresh(forced=True)  # rotation; rate limited, so random kids cost nothing
-            if self._cached is None:
-                raise
-            return self._cached.key_for(kid)
+            return self._usable().key_for(kid)
+
+    def _usable(self) -> StaticJwks:
+        """The cached key set, unless there is none or it is older than the hard maximum."""
+        cached = self._cached
+        if cached is None or self._clock() - self._at > self._max_stale:
+            raise AuthError("signing keys unavailable")
+        return cached
 
 
 class JwtAuthenticator:
@@ -290,6 +300,7 @@ def build_authenticator(
     jwt_jwks_url: str | None,
     jwt_role_claim: str,
     insecure_dev: bool,
+    jwks_max_stale_s: float | None = None,
 ) -> Authenticator:
     """Pick the configured authenticator, or refuse to start."""
     chosen: Authenticator | None = None
@@ -297,7 +308,7 @@ def build_authenticator(
         if not (jwt_issuer and jwt_audience):
             raise AuthConfigError("JWT auth needs ELLA_JWT_ISSUER and ELLA_JWT_AUDIENCE")
         chosen = JwtAuthenticator(
-            UrlJwks(jwt_jwks_url),
+            UrlJwks(jwt_jwks_url, max_stale_s=jwks_max_stale_s),
             issuer=jwt_issuer,
             audience=jwt_audience,
             role_claim=jwt_role_claim,

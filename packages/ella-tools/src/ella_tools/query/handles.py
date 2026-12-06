@@ -104,7 +104,10 @@ def mask_rows(
         m: dict[str, Any] = {}
         for k, v in r.items():
             if k in kinds and isinstance(v, str) and v:
-                m[k] = vault.token(kinds[k], v)
+                kind = kinds[k]
+                if kind.startswith("by:"):  # the family is named by another column of the row
+                    kind = str(r.get(kind[3:]) or "").upper()
+                m[k] = vault.token(kind, v) if kind else vault.scrub(v)
             else:
                 m[k] = vault.scrub(v)
         out.append(m)

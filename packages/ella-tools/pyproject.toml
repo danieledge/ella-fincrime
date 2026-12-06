@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Typed tool wrapper: allow-list, result budget, evidence ledger."
 requires-python = ">=3.12"
 classifiers = ["Private :: Do Not Upload"]
-dependencies = ["ella-domain", "ella-connector-sdk", "pydantic>=2.12,<3"]
+dependencies = ["ella-domain", "ella-connector-sdk", "ella-vault", "pydantic>=2.12,<3"]
 
 [build-system]
 requires = ["hatchling"]
@@ -16,3 +16,4 @@ packages = ["src/ella_tools"]
 [tool.uv.sources]
 ella-domain = { workspace = true }
 ella-connector-sdk = { workspace = true }
+ella-vault = { workspace = true }

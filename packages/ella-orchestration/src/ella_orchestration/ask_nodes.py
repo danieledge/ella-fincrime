@@ -649,6 +649,38 @@ def _finish_view(
     return spec, []
 
 
+def derive_nodes(
+    edge_schema: list[dict[str, str]], edge_rows: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]] | None:
+    """Node rows for an edge result: the first two id columns are the two ends of each edge.
+
+    A node's token family comes from its own row (`node_kind`), because the two ends are
+    different kinds of thing (an account and a merchant) and must be masked as such.
+    """
+    ids = [c for c in edge_schema if c["role"] == "id"][:2]
+    if len(ids) < 2:
+        return None
+    nodes: dict[tuple[str, str], dict[str, Any]] = {}
+    for r in edge_rows:
+        for c in ids:
+            v = r.get(c["name"])
+            if v is None:
+                continue
+            key = (c["surrogate"], v)
+            if key not in nodes:
+                nodes[key] = {
+                    "node_id": v, "node_kind": (c["surrogate"] or "node").lower(), "degree": 0,
+                }  # fmt: skip
+            nodes[key]["degree"] += 1
+    node_rows = [nodes[k] for k in sorted(nodes, key=lambda k: (k[0], str(k[1])))]
+    schema = [
+        {"name": "node_id", "role": "id", "type": "text", "surrogate": "by:node_kind"},
+        {"name": "node_kind", "role": "dimension", "type": "text", "surrogate": ""},
+        {"name": "degree", "role": "measure", "type": "integer", "surrogate": ""},
+    ]
+    return node_rows, schema
+
+
 def _ensure_nodes(prop: dict[str, Any], ctx: AskContext, state: AskState, n: int) -> None:
     """A graph view names its edge handle; the node handle is derived from it here."""
     data = prop.setdefault("data", {})
@@ -658,28 +690,10 @@ def _ensure_nodes(prop: dict[str, Any], ctx: AskContext, state: AskState, n: int
     em = ctx.handles.meta(edges)
     if em is None or em.owner != ctx.actor.subject:
         return
-    ids = [c for c in em.schema if c["role"] == "id"][:2]
-    if len(ids) < 2:
+    derived = derive_nodes(em.schema, ctx.handles.raw_rows(edges))
+    if derived is None:
         return
-    rows = ctx.handles.raw_rows(edges)
-    nodes: dict[str, dict[str, Any]] = {}
-    for r in rows:
-        for c in ids:
-            v = r.get(c["name"])
-            if v is not None and v not in nodes:
-                nodes[v] = {
-                    "node_id": v,
-                    "node_kind": c["surrogate"].lower() or "node",
-                    "degree": 0,
-                }
-            if v is not None:
-                nodes[v]["degree"] += 1
-    node_rows = [nodes[k] for k in sorted(nodes)]
-    schema = [
-        {"name": "node_id", "role": "id", "type": "text", "surrogate": ids[0]["surrogate"]},
-        {"name": "node_kind", "role": "dimension", "type": "text", "surrogate": ""},
-        {"name": "degree", "role": "measure", "type": "integer", "surrogate": ""},
-    ]
+    node_rows, schema = derived
     meta = ctx.handles.create(
         owner=ctx.actor.subject, run_id=state["run_id"], evidence_id=em.evidence_id,
         ordinal=100 + n, rows=node_rows, schema=schema, assumption=em.assumption,

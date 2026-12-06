@@ -83,3 +83,14 @@ class RunStore:
             "output_sha256": r[6],
             "created_by": r[7],
         }
+
+    def latest_for(self, alert_id: str, subject: str | None) -> dict[str, Any] | None:
+        """The newest run on an alert, by one analyst (or by anyone when `subject` is None)."""
+        sql = "SELECT run_id FROM runs WHERE alert_id = ?"
+        args: list[Any] = [alert_id]
+        if subject is not None:
+            sql += " AND created_by = ?"
+            args.append(subject)
+        with self._lock:
+            r = self._db.execute(sql + " ORDER BY rowid DESC LIMIT 1", args).fetchone()
+        return self.get(r[0]) if r else None

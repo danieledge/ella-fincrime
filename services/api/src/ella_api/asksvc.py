@@ -15,6 +15,7 @@ from ella_tools.query import TokenLeak
 
 from .auth import Principal
 from .deps import Services
+from .scrub import VaultScrubber
 
 
 class AskUnavailable(Exception):
@@ -29,6 +30,42 @@ class AskConflict(Exception):
     pass
 
 
+def closing_extras(out: dict[str, Any]) -> dict[str, Any]:
+    """What the closing stream event adds to the graph's own: queries, next questions, evidence.
+
+    Both come from the run record and are computed by code. Query text is raw until the route
+    scrubs it for the caller.
+    """
+    by_label = {h.get("label", ""): h["handle"] for h in out["handles"]}
+    queries = [
+        {
+            "handle": by_label.get(q["label"]),
+            "label": q["label"],
+            "language": "sql",
+            "text": q["sql"],
+        }
+        for q in out["queries"]
+    ]
+    followups: list[str] = []
+    if out["status"] == "done" and out["handles"]:
+        entities = {q["spec"]["entity"] for q in out["queries"]}
+        if entities & {"customers", "transactions"} and not any(
+            q["spec"].get("group_by") for q in out["queries"]
+        ):
+            followups.append("Show those by country")
+        if entities & {"customers", "accounts"}:
+            followups.append("Show those as a graph")
+    evidence = [
+        {"handle": h["handle"], "evidence_id": h["evidence_id"], "row_count": h["row_count"]}
+        for h in out["handles"]
+    ]
+    concepts = [
+        {"concept_id": cid, "scope": str(pin[0]), "version": int(pin[1])}
+        for cid, pin in sorted((out.get("pins") or {}).items())
+    ]
+    return {"queries": queries, "followups": followups, "evidence": evidence, "concepts": concepts}
+
+
 def actor_of(who: Principal) -> Actor:
     return Actor(who.subject, who.roles)
 
@@ -38,6 +75,7 @@ class AskService:
         if svc.registry is None or svc.handles is None or svc.ask_runs is None:
             raise AskUnavailable("the connected source has no customers, accounts and transactions")
         self.svc = svc
+        self._scrub = VaultScrubber(svc.vault)
 
     # ---- context ------------------------------------------------------------------------
     def _ctx(self, who: Principal, *, replay: bool, emit: Any = None) -> AskContext:
@@ -87,13 +125,21 @@ class AskService:
     ) -> dict[str, Any]:
         events: list[dict[str, Any]] = []
         seq = [0]
+        held: list[dict[str, Any]] = []
 
-        def emit(kind: str, data: dict[str, Any]) -> None:
+        def put(kind: str, data: dict[str, Any]) -> None:
             ev = {"event": kind, "seq": seq[0], "run_id": run_id, **data}
             seq[0] += 1
             events.append(ev)
             if sink is not None:
                 sink(ev)
+
+        def emit(kind: str, data: dict[str, Any]) -> None:
+            # The closing event is sent after the run, so it can carry the queries and follow-ups.
+            if kind == "run_finished":
+                held.append(data)
+            else:
+                put(kind, data)
 
         s = self.svc
         assert s.ask_runs is not None  # noqa: S101
@@ -114,6 +160,8 @@ class AskService:
             emit("error", {"message": "an outbound payload was blocked by the leak scanner"})
             raise
         inputs = {**inputs, "carry": out.pop("carry", {})}
+        for data in held:
+            put("run_finished", {**data, **closing_extras(out)})
         rec = s.ask_runs.add(run_id, who.subject, inputs, out, events)
         s.audit.record(
             "ask.finished",
@@ -218,4 +266,5 @@ class AskService:
 
         threading.Thread(target=work, name="ask-stream", daemon=True).start()
         while (ev := q.get()) is not None:
+            ev = self._scrub.scrub(ev)  # typed values and query text are masked on the wire
             yield f"event: {ev['event']}\ndata: {canonical_json(ev)}\n\n"

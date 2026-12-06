@@ -14,12 +14,15 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from ella_vault import LeakBlocked
+
 _RAW_ID_SHAPE = re.compile(r"\b(?:CUST|ACC|CP)-\d{4}\b")
 TOKEN_SHAPE = re.compile(r"\b(?:PERSON|ACCT|MERCHANT|NAME)_\d+\b")
 
 
-class TokenLeak(Exception):
-    """A raw identifying value is about to leave the boundary."""
+class TokenLeak(LeakBlocked):
+    """A raw identifying value is about to leave the boundary. A subclass of the vault's
+    LeakBlocked, so `except LeakBlocked` catches both."""
 
 
 class PersistentTokenVault:

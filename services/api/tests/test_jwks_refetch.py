@@ -102,3 +102,50 @@ def test_normal_ttl_refresh_still_happens() -> None:
     r.now += 601
     j.key_for("k1")
     assert r.fetches == 2
+
+
+def test_cached_keys_serve_through_an_outage_within_the_bound() -> None:
+    r = Rig(jwks(KEY))
+    j = r.make(ttl_s=600, max_stale_s=1800)
+    j.key_for("k1")
+    r.doc = httpx.ConnectError("idp down")
+    r.now += 1700  # past the ttl, inside the bound
+    assert j.key_for("k1") is not None
+
+
+def test_keys_are_refused_past_the_bound_and_recover_when_the_fetch_works() -> None:
+    r = Rig(jwks(KEY))
+    j = r.make(ttl_s=600, max_stale_s=1800)
+    j.key_for("k1")
+    r.doc = httpx.ConnectError("idp down")
+    r.now += 1801
+    with pytest.raises(AuthError, match="signing keys unavailable"):
+        j.key_for("k1")
+    r.doc = jwks(KEY)
+    r.now += 46  # the failed attempt is backed off for the window
+    assert j.key_for("k1") is not None
+
+
+def test_default_bound_is_a_multiple_of_the_ttl() -> None:
+    r = Rig(jwks(KEY))
+    j = r.make(ttl_s=100)
+    j.key_for("k1")
+    r.doc = httpx.ConnectError("idp down")
+    r.now += 299
+    assert j.key_for("k1") is not None
+    r.now += 2
+    with pytest.raises(AuthError):
+        j.key_for("k1")
+
+
+def test_burst_during_an_outage_past_the_bound_is_still_rate_limited() -> None:
+    r = Rig(jwks(KEY))
+    j = r.make(ttl_s=100, max_stale_s=300)
+    j.key_for("k1")
+    r.doc = httpx.ConnectError("idp down")
+    r.now += 500
+    before = r.fetches
+    for i in range(1000):
+        with pytest.raises(AuthError):
+            j.key_for(f"random-{i}")
+    assert r.fetches - before <= 1

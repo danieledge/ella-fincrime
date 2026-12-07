@@ -385,39 +385,62 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
     cash, wire = k["channel"]["cash"], k["channel"]["bank_transfer"]
     risky = ", ".join(f"'{x}'" for x in HIGH_RISK)
 
-    def evidence(rule: str, where: str) -> Call:
+    # One query per rule and recorded decision, grouped by the alert reference alone: the decision
+    # is a filter, so no category is read out record by record.
+    def evidence(rule: str, decision: str, where: str) -> Call:
         return _query(
             source,
-            f"SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.{amt}) AS window_total, "
+            f"SELECT a.al_ref AS alert, SUM(t.{amt}) AS window_total, "
             f"MIN(c.{c['customers.expected_monthly_turnover']}) AS declared_monthly "
             f"FROM {ADJ_TABLE} a "
             f"JOIN {txn} t ON t.{acct} = a.subj_ref AND t.{ts} >= a.win_from AND t.{ts} <= a.win_to "
             f"JOIN {accts} d ON d.{c['accounts.account_id']} = a.subj_ref "
             f"JOIN {cust} c ON c.{c['customers.customer_id']} = d.{c['accounts.customer_id']} "
-            f"WHERE a.rule_cd = '{rule}' AND {where} GROUP BY a.al_ref ORDER BY window_total DESC",
-            f"evidence for decided {rule} alerts",
+            f"WHERE a.rule_cd = '{rule}' AND a.outcome_cd = '{decision}' AND {where} "
+            f"GROUP BY a.al_ref ORDER BY window_total DESC",
+            f"evidence for {rule} alerts recorded as {decision}",
         )
 
-    listed = _query(
-        source,
-        f"SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, COUNT(*) AS listed_payments "
-        f"FROM {ADJ_TABLE} a "
-        f"JOIN {txn} t ON t.{acct} = a.subj_ref AND t.{ts} >= a.win_from AND t.{ts} <= a.win_to "
-        f"JOIN {SCREEN_TABLE} s ON s.cp_ref = t.{cp} "
-        f"WHERE a.rule_cd = 'WATCHLIST-PAYMENT' GROUP BY a.al_ref ORDER BY listed_payments DESC",
-        "evidence for decided WATCHLIST-PAYMENT alerts",
-    )
+    def listed(decision: str) -> Call:
+        return _query(
+            source,
+            f"SELECT a.al_ref AS alert, COUNT(*) AS listed_payments FROM {ADJ_TABLE} a "
+            f"JOIN {txn} t ON t.{acct} = a.subj_ref AND t.{ts} >= a.win_from AND t.{ts} <= a.win_to "
+            f"JOIN {SCREEN_TABLE} s ON s.cp_ref = t.{cp} "
+            f"WHERE a.rule_cd = 'WATCHLIST-PAYMENT' AND a.outcome_cd = '{decision}' "
+            f"GROUP BY a.al_ref ORDER BY listed_payments DESC",
+            f"evidence for WATCHLIST-PAYMENT alerts recorded as {decision}",
+        )
 
-    def read_all(m: list[ChatMessage]) -> Reply:
-        return [Call("show_rows", {"handle": q["handle"], "limit": 50}) for q in _queries(m)[1:]]
+    rules = (
+        ("STRUCT-CASH", f"t.{dc} = '{cr}' AND t.{ch} = '{cash}'"),
+        ("RAPID-MOVEMENT", f"t.{dc} = '{cr}' AND t.{ch} = '{wire}'"),
+        ("HIGH-RISK-GEO", f"t.{dc} = '{dr}' AND t.{ctry} IN ({risky})"),
+    )
+    decisions = ("CLOSED", "ESCALATED")
+    # in this order: the evidence queries follow the sample, closed then escalated for each rule
+    checks = [evidence(r, d, w) for r, w in rules for d in decisions] + [
+        listed(d) for d in decisions
+    ]
+    recorded = [d for _ in range(len(rules) + 1) for d in decisions]
+
+    def read(part: slice) -> Callable[[list[ChatMessage]], Reply]:
+        def step(m: list[ChatMessage]) -> Reply:
+            return [
+                Call("show_rows", {"handle": q["handle"], "limit": 50})
+                for q in _queries(m)[1:][part]
+            ]
+
+        return step
 
     def disagreements(m: list[ChatMessage]) -> list[tuple[str, str, str, dict[str, Any]]]:
-        by_handle = {q["handle"]: q for q in _queries(m)}
-        out = []
+        by_handle = {q["handle"]: (q, d) for q, d in zip(_queries(m)[1:], recorded, strict=True)}
+        out, seen = [], set()
         for r in _results(m):
-            if "rows" not in r or r.get("handle") not in by_handle:
+            if "rows" not in r or r.get("handle") not in by_handle or r["handle"] in seen:
                 continue
-            q = by_handle[r["handle"]]
+            seen.add(r["handle"])
+            q, decision = by_handle[r["handle"]]
             for row in r["rows"]:
                 if "listed_payments" in row:
                     escalate = row["listed_payments"] >= 1
@@ -427,11 +450,8 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
                     escalate = row["window_total"] > _RATIO * row["declared_monthly"]
                     why = "the flow in the alert window is well above the declared monthly turnover"
                     against = "the flow in the alert window is within the declared monthly turnover"
-                decided = row["decision"] == "ESCALATED"
-                if escalate != decided:
-                    out.append(
-                        (str(row["alert"]), str(row["decision"]), why if escalate else against, q)
-                    )
+                if escalate != (decision == "ESCALATED"):
+                    out.append((str(row["alert"]), decision, why if escalate else against, q))
         return out
 
     def record(m: list[ChatMessage]) -> Reply:
@@ -486,13 +506,10 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
                 "sample of decided alerts",
             )
         ],
-        [
-            evidence("STRUCT-CASH", f"t.{dc} = '{cr}' AND t.{ch} = '{cash}'"),
-            evidence("RAPID-MOVEMENT", f"t.{dc} = '{cr}' AND t.{ch} = '{wire}'"),
-            evidence("HIGH-RISK-GEO", f"t.{dc} = '{dr}' AND t.{ctry} IN ({risky})"),
-            listed,
-        ],
-        read_all,
+        checks[:4],
+        checks[4:],
+        read(slice(0, 4)),
+        read(slice(4, 8)),
         record,
         summary,
     ]

@@ -16,8 +16,11 @@ instructions: |
   1. Find the log of decided alerts. Take a sample (all of them if there are fewer than fifty, newest
      first) and say in your summary how many you took.
   2. For each alert in the sample, query the evidence behind it: the payments of the account in the
-     alert window, the customer's declared profile, any screening list. Group by the alert reference
-     so that each row stands for one alert.
+     alert window, the customer's declared profile, any screening list. Rows that stand for fewer
+     than five records are held back unless each row is a count or total for one alert, so:
+     group by the alert reference column and nothing else; to keep to one rule or one recorded
+     decision, say so in WHERE and run one query for each; to list the log, select the reference
+     and the decision date only.
   3. Judge each decision on that evidence. The recorded reason code is what the reviewer wrote, not
      evidence.
   4. Call record_finding once for each decision the evidence does not support. Put the alert token and

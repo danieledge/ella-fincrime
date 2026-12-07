@@ -6,6 +6,7 @@ import { PlainTable } from '@ella/view-registry';
 import { useApi, useRowSource } from '../api';
 import { WidgetFrame } from '../components/WidgetFrame';
 import { useExploration, type Digest } from '../state/exploration';
+import { useSession } from '../state/session';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'the request failed');
 const cell = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : String(v));
@@ -389,11 +390,11 @@ function Governed() {
 }
 
 export function Exploration() {
-  const api = useApi();
   const qc = useQueryClient();
   const { digest: d, runId, streaming, error } = useExploration();
   // A different mock user or token sees different runs and concepts.
-  useEffect(() => void qc.invalidateQueries(), [api, qc]);
+  const who = useSession((s) => `${s.mockRole} ${s.token ?? ''}`);
+  useEffect(() => void qc.invalidateQueries(), [who, qc]);
   return (
     <div className="page">
       <div className="page-head">

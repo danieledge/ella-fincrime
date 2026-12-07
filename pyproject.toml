@@ -10,7 +10,7 @@ dependencies = [
   "ella-connector-file-drop", "ella-api",
   "ella-connector-search-index", "ella-connector-sql-server", "ella-connector-rest-json",
   "ella-connector-mcp-bridge", "ella-concepts", "ella-vault", "ella-discovery",
-  "ella-knowledge",
+  "ella-knowledge", "ella-explore[analysis]",
 ]
 
 [dependency-groups]
@@ -44,6 +44,7 @@ ella-concepts = { workspace = true }
 ella-vault = { workspace = true }
 ella-knowledge = { workspace = true }
 ella-discovery = { workspace = true }
+ella-explore = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "connectors", "services", "synth", "tools", "tests"]
@@ -67,6 +68,7 @@ ignore = ["E501"]
 "**/tests/**" = ["S101", "S608", "S105", "S106"]
 "tests/**" = ["S101", "S608", "S105", "S106"]
 "tools/**" = ["S101"]
+"evals/explore_*.py" = ["S105", "S108", "S608", "B023"]
 "synth/**" = ["S311"]
 
 [tool.mypy]
@@ -79,7 +81,7 @@ packages = [
   "ella_connector_file_drop", "ella_api", "ella_connector_search_index",
   "ella_connector_sql_server", "ella_connector_rest_json", "ella_connector_mcp_bridge", "ella_concepts",
   "ella_vault", "ella_discovery",
-  "ella_knowledge",
+  "ella_knowledge", "ella_explore",
 ]
 mypy_path = [
   "packages/ella-domain/src", "packages/ella-audit/src", "packages/ella-connector-sdk/src",
@@ -87,7 +89,7 @@ mypy_path = [
   "synth/src", "connectors/sql-warehouse/src", "connectors/file-drop/src", "services/api/src", "connectors/search-index/src",
   "connectors/sql-server/src", "connectors/rest-json/src", "connectors/mcp-bridge/src",
   "packages/ella-concepts/src", "packages/ella-vault/src", "packages/ella-discovery/src",
-  "packages/ella-knowledge/src",
+  "packages/ella-knowledge/src", "packages/ella-explore/src",
 ]
 
 [[tool.mypy.overrides]]

@@ -133,3 +133,19 @@ Everything else it imports is already listed above or is in the standard library
 |---|---|---|
 | PyYAML | MIT | Reading and writing the versioned mapping documents |
 | pydantic | MIT | Models for runs, proposals and mappings (already a dependency of other packages) |
+
+## ella-explore
+
+Direct dependencies added by `packages/ella-explore` for the optional `analysis` extra (the code
+sandbox), read from package metadata on 2026-12-07. sqlglot and pydantic are already listed above.
+
+| Package | Licence | Use |
+|---|---|---|
+| pandas | BSD-3-Clause | Table work in `run_code`, inside the sandbox |
+| numpy | BSD-3-Clause (the wheel also bundles 0BSD, MIT, Zlib and CC0 parts) | Numeric work in `run_code` |
+| networkx | BSD-3-Clause | Graph work in `run_code` |
+| python-dateutil | BSD-3-Clause (dual with Apache-2.0) | Pulled in by pandas |
+| tzdata | Apache-2.0 | Pulled in by pandas |
+
+bubblewrap (LGPL-2.0-or-later) is a host tool that the sandbox runs as a separate process when it is
+installed. It is not bundled, linked or distributed with ELLA.

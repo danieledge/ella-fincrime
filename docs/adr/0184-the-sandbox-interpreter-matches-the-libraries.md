@@ -1,6 +1,6 @@
 # 0184. The sandbox interpreter matches the version of the analysis libraries
 
-Date: 2026-12-07. Status: accepted.
+Status: proposed, 2026-12-07
 
 ## Context
 

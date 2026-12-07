@@ -22,6 +22,8 @@ You need a token for yourself and one for a second person, both made in your own
     export ELLA_DEV_APPROVER_TOKEN=$(openssl rand -hex 24)
     scripts/demo.sh
 
+Vite allows one development server per checkout, so stop any other `npm run dev` here first.
+
 Open the address it prints, sign in with the first token and choose **New source** (or press `g` then
 `n` when no text box has focus).
 

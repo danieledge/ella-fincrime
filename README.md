@@ -47,6 +47,18 @@ Every route except `/healthz` needs a bearer token. Set `ELLA_API_TOKENS` to `su
 configure JWT validation; the service will not start with neither unless `ELLA_INSECURE_DEV=1`. See
 [docs/adr/0011](docs/adr/0011-api-authentication-and-roles.md). Bind it to localhost only.
 
+## Explore a database nobody has modelled
+
+`scripts/demo.sh` also serves the synthetic unmodelled database on the **New source** screen: watch a
+run, promote a finding to a concept, have a second person approve it, hunt with it, and review decided
+alerts. Set `ELLA_DEV_APPROVER_TOKEN` as well as `ELLA_DEV_TOKEN` for the second person. The steps, the
+real-model option and what was measured are in [docs/poc-demo.md](docs/poc-demo.md).
+
+For the API alone set `ELLA_EXPLORE_DEMO=1`, or `ELLA_EXPLORE_DB=/path/to/copy.sqlite` for a database of
+your own (read-only; a real model is then needed, since the scripted stand-in only knows the demo data).
+Other settings: `ELLA_EXPLORE_SOURCE` (name, default `bank`), `ELLA_EXPLORE_MODEL` (`scripted` or
+`claude-cli`), `ELLA_EXPLORE_CLI_MODEL` and `ELLA_EXPLORE_SCRIPTED_DELAY_S`.
+
 ## Try it locally
 
 `scripts/demo.sh` (or `make demo`) generates the synthetic world, starts the API with the scripted fake model, starts

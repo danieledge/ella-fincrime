@@ -379,8 +379,16 @@ user is not entitled to the data, these need another decision; tier T2 is where 
 
 ## Wiring it in
 
-The API needs an endpoint that builds `Shared` from its sources, vault, handle store and audit log, builds
-`Entitlements` from the principal, and streams the loop's events like the ask stream. The web app needs
-to label exploratory handles and findings, show scratchpad notes, and offer "promote to concept draft"
-on a finding, which calls `promote_finding` with the user's actor. Both belong to the other agents'
-areas and were not touched.
+The API serves runs under `/explore` (ADR 0182): start and stream, replay, promote a finding, approve,
+and hunt (ADR 0183). Events add the schema, each refusal, the budget and the text the model was sent
+(ADR 0179). The web screen is **New source**. Use cases are files under `ella_explore/usecases`
+(ADR 0181). The demonstration is in `docs/poc-demo.md`.
+
+### Open points
+
+- The small-count rule is uneven. Listing a table holds back rows with rare values, but grouping the same
+  table by its identifying key and reading those values through `MIN()` or `MAX()` shows them, because
+  counts per identifying key are exempt. The model still sees tokens, not people. Nothing in the demo
+  relies on it. Whether to hold such outputs to the row rule needs a decision.
+- The national-ID pattern matches "tin" inside ordinary words (ADR 0179).
+- The check on figures in a finding compares with result summaries, so it flags many correct figures.

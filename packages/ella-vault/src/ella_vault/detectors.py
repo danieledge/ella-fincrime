@@ -85,10 +85,12 @@ _NINO = re.compile(
 )
 _SSN = re.compile(r"(?<![\d\-])\d{3}-\d{2}-\d{4}(?![\d\-])")
 # "tin" is three letters that sit inside ordinary words (distinct, routine, listing), so it counts
-# only as a word of its own, or written straight onto "no", "num" or "number".
+# only as a word of its own (or its plural), written straight onto "no", "num" or "number", or in
+# capitals at the end of a mixed-case name such as customerTIN.
 _LABELLED_ID = re.compile(
     r"(?:passport|national\s+id|id\s+card|ni\s+number|nino|ssn|social\s+security|tax\s+id|"
-    r"(?<![A-Za-z])tin(?:(?![A-Za-z])|(?=(?:no|num|number)(?![A-Za-z])))|"
+    r"(?<![A-Za-z])tin(?:s?(?![A-Za-z])|(?=(?:no|num|number)(?![A-Za-z])))|"
+    r"(?-i:(?<![A-Z])TIN(?:s)?(?![A-Za-z]))|"
     r"driving\s+licen[cs]e|licen[cs]e)\s*(?:no\.?|number|num|#|:)?\s*[:#]?\s*"
     r"(?P<v>(?=[A-Z0-9 \-]*\d)[A-Z0-9][A-Z0-9 \-]{5,17}[A-Z0-9])",
     re.I,

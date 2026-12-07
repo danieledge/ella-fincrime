@@ -242,3 +242,31 @@ def test_a_row_held_as_a_listing_says_how_to_ask_instead(env: Env) -> None:
     c = Cols.of(env)
     counted, _ = shown(env, f"SELECT {c.G}, COUNT(*) AS n FROM {c.T} GROUP BY {c.G}")
     assert "hint" not in counted.payload["summary"]["suppressed"]
+
+
+@pytest.mark.parametrize("nested", [False, True])
+def test_search_aggs_given_under_both_keys_are_refused(
+    idx: tuple[Env, SearchCols], nested: bool
+) -> None:
+    """The checks must not read one set of aggregations while the engine runs the other."""
+    env, sc = idx
+    from ella_explore import Scope
+
+    inner = {"aggs": {}, "aggregations": {"doc_count": {"max": {"field": sc.A}}}}
+    outer = {"a": {"terms": {"field": sc.G}}}
+    body = (
+        {"size": 0, "aggs": {"a": {**outer["a"], **inner}}}
+        if nested
+        else {
+            "size": 0,
+            "aggs": {},
+            "aggregations": outer,
+        }
+    )
+    with pytest.raises(Exception, match="not both"):
+        env.shared.sources["idx"].prepare(
+            search_stmt(sc.idx, body),
+            Scope(frozenset({sc.idx})),
+            limit=100,
+            resolve=lambda _t: None,
+        )

@@ -1428,6 +1428,8 @@ class SearchExploreSource:
         restricted = list(
             dict.fromkeys(_restricted_fields(body, index) + [(index, n) for n in stray])
         )
+        if "aggs" in body and "aggregations" in body:
+            raise Refused("outside_subset", "use aggs or aggregations, not both")
         aggs = body.get("aggs", body.get("aggregations"))
         _reserved_agg_names(aggs)
         outputs = _agg_outputs(aggs, index) if isinstance(aggs, dict) and aggs else []
@@ -1759,6 +1761,9 @@ def _reserved_agg_names(aggs: Any) -> None:
         if name in ("key", "doc_count") or str(name).startswith(HIDDEN_PREFIX):
             raise Refused("reserved_name", f"an aggregation cannot be called {name!r}")
         if isinstance(spec, dict):
+            if "aggs" in spec and "aggregations" in spec:
+                # the checks and the engine could each read a different one
+                raise Refused("outside_subset", "use aggs or aggregations, not both")
             _reserved_agg_names(spec.get("aggs", spec.get("aggregations")))
 
 
@@ -1794,7 +1799,7 @@ def _bucket_rows(aggs: dict[str, Any]) -> list[dict[str, Any]]:
                     "doc_count": b.get("doc_count"),
                 }
                 for sub, sv in b.items():
-                    if isinstance(sv, dict) and "value" in sv:
+                    if sub not in row and isinstance(sv, dict) and "value" in sv:
                         row[sub] = sv["value"]
                 rows.append(row)
         elif "value" in a:

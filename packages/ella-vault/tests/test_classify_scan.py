@@ -209,6 +209,7 @@ def test_detector_checksums_cut_false_positives() -> None:
     "text",
     [
         "distinct 1524 rows",
+        "LISTING 152400",
         "a routine 9000 payment",
         "listing 152400 entries",
         "starting 20260101 onwards",
@@ -233,6 +234,8 @@ def test_tin_inside_a_word_is_not_a_tax_number(text: str) -> None:
         "tin number 55512345",
         "(TIN) tax_tin 912345678",
         "holder's TIN is on file, tin:AB1234567",
+        "TINs 912345678",
+        "customerTIN 912345678",
         "SSN 078-05-1120",
         "NINO AB 12 34 56 C",
         "tax id 912345678",

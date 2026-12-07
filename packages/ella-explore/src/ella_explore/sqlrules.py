@@ -126,22 +126,35 @@ def _order_term(term: exp.Expr, items: list[exp.Expr]) -> exp.Expr | None:
     and a bare name that is an alias in the select list is the aliased expression (SQLite reads
     an alias before a column of the same name). None when the term cannot be resolved: an
     ordinal past the list, or after a `*` that hides the positions."""
-    while isinstance(term, exp.Paren):
-        term = term.this
+    term = _peel(term)
     if isinstance(term, exp.Literal) and term.is_int:
         i = int(term.this)
-        if all(is_star(e) for e in items) and items:
-            return exp.column("c")  # every column of a table varies
         if not 0 < i <= len(items) or any(is_star(e) for e in items[:i]):
             return None
         e = items[i - 1]
-        return e.this if isinstance(e, exp.Alias) else e
+        return _peel(e.this if isinstance(e, exp.Alias) else e)
     if isinstance(term, exp.Column) and not term.table:
         for e in items:
             if isinstance(e, exp.Alias) and e.alias.lower() == term.name.lower():
-                aliased: exp.Expr = e.this
+                aliased: exp.Expr = _peel(e.this)
                 return aliased
     return term
+
+
+def _peel(term: exp.Expr) -> exp.Expr:
+    """Strip what SQLite ignores when it reads an ORDER BY term: parentheses, COLLATE and the
+    likely/unlikely/likelihood hints."""
+    while True:
+        if isinstance(term, exp.Paren | exp.Collate):
+            term = term.this
+        elif (
+            isinstance(term, exp.Anonymous)
+            and str(term.this).lower() in {"likely", "unlikely", "likelihood"}
+            and term.expressions
+        ):
+            term = term.expressions[0]
+        else:
+            return term
 
 
 def orders_rows(node: exp.Expr) -> bool:
@@ -159,9 +172,9 @@ def orders_rows(node: exp.Expr) -> bool:
         term = _order_term(item.this if isinstance(item, exp.Ordered) else item, items)
         if term is None:
             continue
-        if any(
-            isinstance(n, exp.Column | exp.AggFunc | exp.Window) for n in [term, *_split(term)[0]]
-        ):
+        # Only a bare column, aggregate or window counts. Arithmetic over them can be constant
+        # (`x - x`, `x * 0`), so it is treated as not ordering and the rows get shuffled.
+        if isinstance(term, exp.Column | exp.AggFunc | exp.Window) and not is_star(term):
             return True
     return False
 

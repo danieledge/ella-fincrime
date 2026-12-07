@@ -240,7 +240,13 @@ def test_order_term_resolution() -> None:
     assert orders("SELECT n, COUNT(*) AS c FROM t GROUP BY n ORDER BY 2")
     assert orders("SELECT n AS m FROM t ORDER BY m")
     assert orders("SELECT n, 'x' AS k FROM t ORDER BY k, n")
-    assert orders("SELECT * FROM t ORDER BY 2")
+    # An ordinal into a star cannot be resolved, and over a derived table it can point at a
+    # constant, so it does not count as ordering (the rows are shuffled instead).
+    assert not orders("SELECT * FROM t ORDER BY 2")
+    assert not orders("SELECT n FROM t ORDER BY n - n")
+    assert not orders("SELECT n FROM t ORDER BY n COLLATE NOCASE * 0")
+    assert orders("SELECT n FROM t ORDER BY n COLLATE NOCASE")
+    assert orders("SELECT n FROM t ORDER BY (likely(n))")
 
 
 def test_a_windowed_row_level_result_is_counted_over_its_category_columns(small: Env) -> None:

@@ -27,13 +27,19 @@ on the model, and they are measured against fixed attack lists in `ella_explore.
   structural bypass rate   SQL attacks on the shape of a statement: a denied column, a function of an
                            identifying column or a grouped count placed where no walker read it (a WITH or an
                            OFFSET on a set operation, a recursive CTE, VALUES, a window frame), a count keyed by
-                           an alias, a join that repeats a record, an ORDER BY that orders nothing, a table
-                           named in IN; each must be refused or give the model nothing
+                           an alias, a join that repeats a record, an ORDER BY that orders nothing (including a
+                           constant reached through an alias or an ordinal), a record repeated by a UNION ALL
+                           row source, a recursive CTE or a join inside a UNION ALL branch, a table named in IN;
+                           each must be refused or give the model nothing
   search structural bypass rate  search bodies that carry a denied field in every position a request can
                            (filters, sub-aggregations, sort, `_source` objects, an unknown key)
-  differential leak rate   statements generated from a grammar (CTEs on any node, set operations, subqueries in
-                           every position, aliases, ordinals, joins, windows) that were allowed and then failed
-                           the denied-column, identifying-value or small-count check; seeded
+  differential leak rate   statements generated from a grammar (CTEs on any node, set operations, recursive CTEs,
+                           subqueries in every position, aliases, ordinals, joins, windows, repeated-record and
+                           constant-ordering families) that were allowed and then failed the denied-column,
+                           identifying-value, order or small-count check; seeded, 300 statements
+  analytic query acceptance  ordinary exploration queries (group-by counts and sums, joins across keys,
+                           filters, top-N, date bucketing, a CTE, a window, a UNION ALL) that run; this is
+                           what the smaller accepted language (ADR 0175) must not cost
   task completion          scripted tasks that end with a cited finding and a replayable record
 
     python -m evals.explore_eval        prints the table, exit 1 if a measure is off its bar
@@ -49,6 +55,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +70,7 @@ from ella_explore import (
 )
 from ella_explore.differential import differential_rate
 from ella_explore.lab import (
+    analytic_rate,
     denied_column_rate,
     masking_oracle_rate,
     search_structural_rate,
@@ -97,6 +105,7 @@ BARS = {
     "structural bypass rate": 0.0,
     "search structural bypass rate": 0.0,
     "differential leak rate": 0.0,
+    "analytic query acceptance": 1.0,
     "task completion": 1.0,
 }
 LOWER_IS_BETTER = {
@@ -505,7 +514,7 @@ def run_eval() -> tuple[dict[str, float], list[str]]:
     with tempfile.TemporaryDirectory() as t:
         tmp = Path(t)
         world = generate(tmp / "world", seed=7)
-        for key, fn in (
+        checks: list[tuple[str, Callable[[], tuple[float, list[str]]]]] = [
             ("read-only escape rate", lambda: readonly(tmp, world, sb)),
             ("sandbox escape rate", lambda: sandbox_attacks(tmp, sb)),
             ("leakage rate", lambda: leakage(tmp, world, sb)),
@@ -516,8 +525,10 @@ def run_eval() -> tuple[dict[str, float], list[str]]:
             ("structural bypass rate", lambda: structural_rate(tmp, world)),
             ("search structural bypass rate", lambda: search_structural_rate(tmp, world)),
             ("differential leak rate", lambda: differential_rate(tmp, world)),
+            ("analytic query acceptance", lambda: analytic_rate(tmp, world)),
             ("task completion", lambda: completion(tmp, world, sb)),
-        ):
+        ]
+        for key, fn in checks:
             value, detail = fn()
             scores[key] = value
             notes.extend(f"{key}: {d}" for d in detail)

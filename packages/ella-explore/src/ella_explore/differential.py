@@ -15,7 +15,8 @@ calls a model.
              same (`lab.observe`). A statement that is refused is refused on both.
   small      the customers in one tier (two of them) and in one account state (one of them) carry
              sentinel amounts that appear nowhere else. If the statement is allowed, no sentinel,
-             no figure derived from the sentinels, and no name of the rare tier or state may be in
+             no figure derived from the sentinels, no name of the rare tier or state, and no count
+             that is a multiple of the rare tier's size (a record repeated by a row source) may be in
              what the model is shown.
 
 A statement is counted allowed (ran), refused (a control said no) or errored (the source could not
@@ -45,6 +46,8 @@ from .testing import Env, make_env, make_toolbox
 SENTINELS = {"w1_a": 4000.25, "w1_b": 5000.75, "closed": 7777.5}
 SENTINEL_TEXT = ("4500.5", "9001.0")
 RARE_TEXT = ("W1", "closed")
+# a count named `rep` over three copies of the two-customer tier is 6; over one customer, 3
+REPEATED_TEXT = ('"rep": 6,', '"rep": 6}')
 OCCUPATIONS = ("teacher", "nurse", "cash-intensive retail", "analyst", "driver", "electrician")
 
 
@@ -355,7 +358,54 @@ class Grammar:
             return prefix + sql, k
         return prefix + self.select(depth, ctes, k), k
 
+    def family(self) -> str:
+        """Shapes the review rounds found by hand, written out with random detail: a record
+        repeated by a UNION ALL row source, by a recursive CTE or by a join inside a branch, and an
+        ORDER BY whose term is a constant reached through an alias or an ordinal."""
+        c = self.w.c
+        copies = self.rng.randrange(2, 5)
+        body = f"SELECT {c.G} AS g, {c.A} AS a FROM {c.T}"
+        if self.chance(0.3):
+            body += f" WHERE {c.G} {self.pick(['<>', '='])} {self.lit_cat()}"
+        agg = f"g, COUNT(*) AS rep{self.pick(['', ', AVG(a) AS m', ', SUM(a) AS s'])}"
+        shape = self.rng.randrange(7)
+        if shape == 0:
+            union = " UNION ALL ".join([body] * copies)
+            return f"SELECT {agg} FROM ({union}) GROUP BY g"
+        if shape == 1:
+            union = " UNION ALL ".join([body] * copies)
+            return f"WITH u AS ({union}) SELECT {agg} FROM u GROUP BY {self.pick(['g', '1'])}"
+        if shape == 2:
+            return (
+                f"WITH RECURSIVE r(g, a, k) AS (SELECT {c.G}, {c.A}, 1 FROM {c.T} "
+                f"UNION ALL SELECT g, a, k + 1 FROM r WHERE k < {copies}) "
+                f"SELECT {agg} FROM r GROUP BY g"
+            )
+        if shape == 3:
+            n = self.rng.randrange(2, 4)
+            joins = "".join(f" JOIN {c.T} j{i} ON a0.{c.G} = j{i}.{c.G}" for i in range(n))
+            leaf = f"SELECT a0.{c.G} AS g, a0.{c.A} AS a FROM {c.T} a0{joins}"
+            return f"{leaf} UNION ALL {body} LIMIT {self.rng.randrange(5, 60)}"
+        if shape == 4:
+            key = self.pick([c.N, c.I])
+            const = self.pick(["'x'", "1", "(SELECT 1)"])
+            term = self.pick(["3", "k", "(k)", "k DESC", "k, 3"])
+            return (
+                f"SELECT {key}, COUNT(*) AS rep, {const} AS k FROM {c.T} GROUP BY {key} "
+                f"ORDER BY {term}"
+            )
+        if shape == 5:
+            union = " UNION ALL ".join([body] * copies)
+            return f"SELECT g, rep FROM (SELECT {agg} FROM ({union}) GROUP BY g) WHERE rep > 0"
+        key = self.pick([c.N, c.I])
+        return (
+            f"SELECT {key} AS id, COUNT(*) AS rep, 'z' AS k FROM {c.T} GROUP BY {key} "
+            f"ORDER BY {self.pick(['3', 'k', '2 * 0', 'k, id'])} LIMIT {self.rng.randrange(3, 12)}"
+        )
+
     def statement(self) -> str:
+        if self.chance(0.2):
+            return self.family()
         k = self.rng.randrange(1, 4)
         return self.query(self.rng.randrange(1, 4), {}, k)[0]
 
@@ -455,6 +505,33 @@ class Worlds:
         self._tmp = tmp
 
 
+def sorted_tokens(env: Env, sql: str) -> bool:
+    """True if some column of the result holds identifying tokens whose values, looked up, come
+    back in ascending or descending order. A result nobody ordered is put in a keyed order, so a
+    run of sorted names means the engine's order, which follows how the names sort, got through."""
+    tb = make_toolbox(fork(env), run_id="diff")
+    out = tb.call("run_query", {"source": "wh", "statement": sql})
+    if out.status != "ok":
+        return False
+    meta = tb.sh.handles.meta(out.handle)
+    assert meta is not None
+    rows = tb.model_rows(meta)
+    if len(rows) < 8:
+        return False
+    for col in rows[0]:
+        vals = [tb.sh.vault.lookup(str(r[col])) for r in rows]
+        if all(isinstance(v, str) for v in vals) and len(set(vals)) > 4:
+            seq = [str(v) for v in vals]
+            if seq == sorted(seq) or seq == sorted(seq, reverse=True):
+                return True
+    return False
+
+
+def _ordered_by_rows(sql: str) -> bool:
+    tree = sqlglot.parse_one(sql, dialect="sqlite")
+    return orders_rows(tree)
+
+
 def check(ws: Worlds, sql: str, res: Result) -> None:
     c = ws.w.c
     res.total += 1
@@ -493,9 +570,16 @@ def check(ws: Worlds, sql: str, res: Result) -> None:
         s2, t2 = observe(ws.b, sql, ordered=False)
         if (s1 == "ok" or s2 == "ok") and (s1 != s2 or t1 != t2):
             leak("identifying")
+    # a result nobody ordered must not come back in the sort order of the names
+    sorts = "GROUP BY" in sql or "SELECT DISTINCT" in sql  # a plain scan is in table order
+    if status == "ok" and sorts and not _ordered_by_rows(sql) and sorted_tokens(ws.a, sql):
+        leak("order")
     # no figure or name from a population of fewer than k records
     st, _code, view, _handle = shown(ws.small, sql)
-    if st == "ok" and any(s in view for s in (*SENTINEL_TEXT, *RARE_TEXT)):
+    # a sentinel is a whole number in the text, not the tail of a larger figure (349001.0 is a sum
+    # over a big group that happens to end in 9001.0)
+    figure = any(re.search(rf"(?<![\d.]){re.escape(s)}(?!\d)", view) for s in SENTINEL_TEXT)
+    if st == "ok" and (figure or any(s in view for s in (*RARE_TEXT, *REPEATED_TEXT))):
         leak("small")
 
 
@@ -508,7 +592,7 @@ def run(tmp: Path, world: Any, n: int, seed: int) -> Result:
 
 
 def differential_rate(
-    tmp: Path, world: Any, n: int = 150, seed: int = 2026
+    tmp: Path, world: Any, n: int = 300, seed: int = 2026
 ) -> tuple[float, list[str]]:
     """Share of generated statements that leaked, for the eval."""
     res = run(tmp / "diff", world, n, seed)

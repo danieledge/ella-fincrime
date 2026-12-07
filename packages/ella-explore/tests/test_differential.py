@@ -28,7 +28,7 @@ def test_the_grammar_is_seeded_and_reaches_every_position(env: Env) -> None:
 
 
 def test_a_default_sample_of_random_statements_leaks_nothing(tmp_path: Any, world: Any) -> None:
-    res = d.run(tmp_path, world, n=int(os.environ.get("ELLA_DIFF_N", "120")), seed=2026)
+    res = d.run(tmp_path, world, n=int(os.environ.get("ELLA_DIFF_N", "300")), seed=2026)
     print(res.summary())
     assert res.leaked_total == 0, res.leaks[:3]
     assert res.allowed >= 10  # not trivially passing by refusing everything

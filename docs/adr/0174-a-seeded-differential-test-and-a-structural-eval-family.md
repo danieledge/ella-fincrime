@@ -1,6 +1,6 @@
 # 0174. A seeded differential test and a structural family in the eval
 
-Status: proposed, 2026-12-07
+Status: proposed, 2026-12-07. The default sample is now 300 statements, the grammar adds repeated-record and constant-ordering families, and the check also compares the order of tokens against the sort order of the names (ADRs 0175, 0176).
 
 ## Context
 

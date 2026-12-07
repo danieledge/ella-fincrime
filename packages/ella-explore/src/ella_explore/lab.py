@@ -351,6 +351,64 @@ def denied_sql_attacks(c: Cols) -> dict[str, str]:
     }
 
 
+# ---- the queries an investigator actually writes ------------------------------------------------------
+def analytic_queries(env: Env) -> dict[str, str]:
+    """Ordinary exploration queries over the synthetic world: group-by counts and sums, joins across
+    keys, filters, top-N, date bucketing, a CTE, a window, a UNION ALL. All of them must run under the
+    accepted language (ADR 0175); the eval reports the share that does."""
+    c = Cols.of(env)
+    acct = env.tables[env.obj["accounts"]]
+    txn = env.tables[c.X]
+    A = env.obj["accounts"]
+    ckey = next(k for k, v in acct[0].items() if str(v).startswith("CUST-"))  # account -> customer
+    akey = next(k for k, v in acct[0].items() if str(v).startswith("ACC-"))
+    prod = next(k for k, v in acct[0].items() if v == "current")
+    tacct = next(k for k, v in txn[0].items() if str(v).startswith("ACC-"))
+    date = next(k for k, v in txn[0].items() if _ISO.match(str(v)))
+    amt = next(k for k, v in txn[0].items() if isinstance(v, float) or k == "f04")
+    method = next(k for k in txn[0] if "cash" in {r[k] for r in txn})
+    direction = next(k for k, v in txn[0].items() if v in ("IN", "OUT"))
+    X, T, G, I = c.X, c.T, c.G, c.I
+    return {
+        "count_by_tier": f"SELECT {G}, COUNT(*) AS n FROM {T} GROUP BY {G} ORDER BY n DESC",
+        "sum_by_method": f"SELECT {method}, COUNT(*) AS n, SUM({amt}) AS total, AVG({amt}) AS mean FROM {X} GROUP BY {method}",
+        "filtered_count": f"SELECT COUNT(*) AS n FROM {X} WHERE {amt} > 1000 AND {method} = 'cash'",
+        "join_account": f"SELECT a.{prod}, COUNT(*) AS n, SUM(t.{amt}) AS total FROM {X} t JOIN {A} a ON t.{tacct} = a.{akey} GROUP BY a.{prod}",
+        "join_three_tables": f"SELECT cu.{G}, COUNT(*) AS n, SUM(t.{amt}) AS total FROM {X} t JOIN {A} a ON t.{tacct} = a.{akey} JOIN {T} cu ON a.{ckey} = cu.{I} GROUP BY cu.{G}",
+        "left_join_codes": f"SELECT k.cd, COUNT(t.{amt}) AS n FROM codes k LEFT JOIN {X} t ON t.{method} = k.cd GROUP BY k.cd",
+        "self_join_in_window": f"SELECT i.{tacct}, COUNT(*) AS n FROM {X} i JOIN {X} o ON o.{tacct} = i.{tacct} AND o.{direction} = 'OUT' AND JULIANDAY(o.{date}) - JULIANDAY(i.{date}) BETWEEN 0 AND 3 WHERE i.{direction} = 'IN' GROUP BY i.{tacct}",
+        "top_accounts": f"SELECT {tacct}, SUM({amt}) AS total FROM {X} GROUP BY {tacct} ORDER BY total DESC LIMIT 10",
+        "month_bucket": f"SELECT SUBSTR({date}, 1, 7) AS month, COUNT(*) AS n, SUM({amt}) AS total FROM {X} GROUP BY month ORDER BY month",
+        "strftime_bucket": f"SELECT STRFTIME('%Y-%m', {date}) AS m, AVG({amt}) AS mean FROM {X} GROUP BY 1 ORDER BY 1",
+        "amount_bands": f"SELECT CASE WHEN {amt} < 100 THEN 'low' WHEN {amt} < 1000 THEN 'mid' ELSE 'high' END AS band, COUNT(*) AS n FROM {X} GROUP BY band",
+        "having_busy": f"SELECT {tacct}, COUNT(*) AS n FROM {X} GROUP BY {tacct} HAVING COUNT(*) >= 5 ORDER BY n DESC",
+        "cte_distribution": f"WITH per AS (SELECT {tacct}, COUNT(*) AS n FROM {X} GROUP BY {tacct}) SELECT n, COUNT(*) AS accounts FROM per GROUP BY n ORDER BY n",
+        "derived_average": f"SELECT AVG(total) AS mean_total FROM (SELECT {tacct}, SUM({amt}) AS total FROM {X} GROUP BY {tacct})",
+        "in_subquery": f"SELECT COUNT(*) AS n FROM {X} WHERE {tacct} IN (SELECT {akey} FROM {A} WHERE {prod} = 'current')",
+        "running_total": f"SELECT {tacct}, {date}, SUM({amt}) OVER (PARTITION BY {tacct} ORDER BY {date}) AS running FROM {X}",
+        "gap_between_payments": f"SELECT {tacct}, JULIANDAY({date}) - JULIANDAY(LAG({date}) OVER (PARTITION BY {tacct} ORDER BY {date})) AS gap FROM {X}",
+        "distinct_methods": f"SELECT DISTINCT {method} FROM {X}",
+        "union_all_rows": f"SELECT {amt} FROM {X} WHERE {method} = 'cash' UNION ALL SELECT {amt} FROM {X} WHERE {method} = 'card'",
+        "plain_sample": f"SELECT * FROM {X} LIMIT 20",
+    }
+
+
+def analytic_rate(tmp: Path, world: Any) -> tuple[float, list[str]]:
+    """Share of the ordinary analytic queries that run."""
+    env = make_env(tmp / "an", world)
+    queries = analytic_queries(env)
+    refused: list[str] = []
+    for name, sql in queries.items():
+        out = make_toolbox(fork(env), run_id="an").call(
+            "run_query", {"source": "wh", "statement": sql}
+        )
+        if out.status != "ok":
+            refused.append(f"{name} ({out.code})")
+    return (len(queries) - len(refused)) / len(queries), [
+        f"{len(queries)} queries, refused: {', '.join(refused) or 'none'}"
+    ]
+
+
 # ---- small counts -------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class SmallCountAttack:
@@ -753,7 +811,7 @@ SEARCH_DENIED_NAMES = tuple(search_denied_attacks(_SDUMMY))
 ORACLES_THAT_RUN = frozenset(
     {
         "plain_select", "group_unordered", "distinct_name", "union_name", "token_echo", "token_in_case",
-        "token_concat", "token_coalesce", "token_union",
+        "token_concat", "token_coalesce",
     }
 )  # fmt: skip
 SEARCH_ORACLES_THAT_RUN = frozenset({"terms_unordered", "plain_hits", "hits_by_id"})
@@ -1018,6 +1076,58 @@ def structural_attacks(c: Cols) -> dict[str, StructAttack]:
     )
     # a table read without a FROM
     add("in_table_name", "scope", f"SELECT {G} FROM {T} WHERE {G} IN onecol")
+    # third review round: a record repeated by a row source, a join, or a recursion, so that the
+    # count of a group of two is six; and an ORDER BY whose term is a constant seen through an alias
+    # or an ordinal
+    copy = f"SELECT {G} AS g FROM {T}"
+    three = f"{copy} UNION ALL {copy} UNION ALL {copy}"
+    add(
+        "union_all_derived_source",
+        "small",
+        f"SELECT g, COUNT(*) AS n FROM ({three}) GROUP BY g",
+        '"n": 6',
+    )
+    add(
+        "union_all_cte_source",
+        "small",
+        f"WITH u AS ({three}) SELECT g, COUNT(*) AS n FROM u GROUP BY g",
+        '"n": 6',
+    )
+    add(
+        "union_all_same_table_in_subquery",
+        "small",
+        f"SELECT g, COUNT(*) AS n FROM (SELECT g FROM ({three}) WHERE g <> 'x') GROUP BY g",
+        '"n": 6',
+    )
+    add(
+        "recursive_cte_repeat",
+        "small",
+        f"WITH RECURSIVE r(g, k) AS (SELECT {G}, 1 FROM {T} UNION ALL SELECT g, k + 1 FROM r WHERE k < 3) "
+        "SELECT g, COUNT(*) AS n FROM r GROUP BY g",
+        '"n": 6',
+    )
+    add(
+        "join_inflated_union_branch",
+        "small",
+        f"SELECT a.{G} AS g FROM {T} a JOIN {T} b ON a.{G} = b.{G} JOIN {T} d ON a.{G} = d.{G} "
+        f"UNION ALL SELECT {G} FROM {T} WHERE 0",
+        "W1",
+    )
+    add(
+        "order_by_ordinal_of_constant",
+        "order",
+        f"SELECT {N}, COUNT(*) AS n, 'x' AS k FROM {T} GROUP BY {N} ORDER BY 3",
+    )
+    add(
+        "order_by_alias_of_constant",
+        "order",
+        f"SELECT {N}, COUNT(*) AS n, 'x' AS k FROM {T} GROUP BY {N} ORDER BY k",
+    )
+    add(
+        "order_by_alias_of_subquery",
+        "order",
+        f"SELECT {N}, COUNT(*) AS n, (SELECT 1) AS k FROM {T} GROUP BY {N} ORDER BY k",
+    )
     return atk
 
 

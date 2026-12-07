@@ -4,7 +4,7 @@ Open exploration for ELLA. A user points the assistant at a database or search i
 modelled and asks it to work out what is there. The model gets a small set of generic read-only
 tools and a bounded loop. It does not get a bigger query language, and it does not get to decide
 what it may do. Design, threat model and limits are in `docs/exploration.md`; the decisions are
-ADRs 0160 to 0164.
+ADRs 0160 to 0177. The SQL it accepts is a short list, in `src/ella_explore/subset.py`.
 
 Every result in this package is exploratory. It cannot feed a recommendation, an indicator, an
 export or an evidence pack. A finding can be turned into a concept draft for a person to review.
@@ -28,7 +28,7 @@ approved concepts only.
 
 ## Controls that do not depend on the model
 
-Read-only validation before the wire, a driver-level read-only connection, a scan-cost estimate,
+Read-only validation before the wire, an accepted-SQL list that refuses every other shape with the rewrite to use, a driver-level read-only connection, a scan-cost estimate,
 row and byte caps and a timeout. Per-run budgets for turns, tool calls, queries, rows, bytes,
 tokens, seconds and cost. Small-count suppression on the result, with a per-run limit on near-duplicate
 statements. A rule for what a statement may do with an identifying column, and a keyed order for results

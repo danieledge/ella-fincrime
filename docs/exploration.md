@@ -1,6 +1,6 @@
 # Open exploration
 
-Status: built, 2026-12-07. Package `packages/ella-explore`. Decisions in ADRs 0160 to 0164.
+Status: built, 2026-12-07. Package `packages/ella-explore`. Decisions in ADRs 0160 to 0177.
 
 ## What it is for
 
@@ -87,6 +87,41 @@ tricks, side-effect, file and network functions, SELECT INTO, write CTEs, `exec`
 update-by-query shapes, term lookups, path tricks). One entry, a MySQL version comment, is read by
 SQLite as a plain comment; the test checks that what executes is a bare SELECT.
 
+### The accepted SQL
+
+The explorer does not analyse arbitrary SQL. It accepts a short list of shapes and refuses the rest, with a
+message that says what to write instead (code `outside_subset`). The list is the top of
+`ella_explore/subset.py` and is checked on what the model wrote, before the lineage walk and before any count
+is added (ADR 0175).
+
+| Accepted | Refused, and the rewrite the message gives |
+|---|---|
+| One SELECT with WHERE, GROUP BY, HAVING, ORDER BY, LIMIT, DISTINCT, CASE, window functions, scalar and `IN (SELECT ...)` subqueries | Anything that is not a SELECT or a UNION ALL |
+| A CTE or derived table that is one SELECT with one FROM item | A join inside a CTE, derived table or subquery: join the base tables in the outermost SELECT; filter by another table with `IN (SELECT ...)` |
+| WITH on the outermost SELECT, not recursive | `WITH RECURSIVE`, or a WITH below the top: use a plain CTE or a subquery |
+| Joins in the outermost SELECT only, of base tables, INNER or LEFT, ON a conjunction with at least one `a.x = b.y` between two tables or aliases (more AND terms allowed, no subquery), or USING | A join of a CTE or derived table, CROSS, NATURAL, RIGHT, FULL, comma joins, an ON with OR or no key equality |
+| UNION ALL at the top level of two or more branches, each `SELECT cols FROM one_table WHERE ...` with no join, grouping, DISTINCT, aggregate, window, subquery or `*`, the same width | UNION, INTERSECT, EXCEPT; a UNION ALL in a CTE, derived table, subquery or branch; ORDER BY, LIMIT, OFFSET or WITH on the union: run one SELECT per table |
+| LIMIT or OFFSET in the outermost SELECT; below it only with an ORDER BY that orders the rows | An unordered LIMIT in a subquery: order by a column or a measure |
+| The node types and functions listed in `subset.py` | VALUES, LATERAL, UNNEST, pivots, table-valued functions, `x IN tablename`, anything unlisted |
+
+"Declared key" for a join means a column equality the model wrote. The profile holds no foreign-key
+declarations, so the rule does not check that the columns are keys. A join on two non-key columns gives a
+wrong answer, not a leak: counts over a join are taken per distinct base-table row.
+
+Why this list. The rest of the controls (lineage, counts) have to reason about every shape they are given,
+and the reviews kept finding shapes where that reasoning was wrong: a UNION ALL of single-table selects
+repeating a record, a recursive CTE multiplying rows, a join inflating a record inside one branch. With the
+list above no row source can repeat a record except the outermost join, and that join takes one count of
+distinct rows per base table. So there is no multiplicity analysis of CTEs, derived tables, set operations
+or recursion. The common analytic queries (group-by counts and sums, joins across keys, filters, top-N,
+date bucketing, running totals, gaps with LAG, a CTE feeding an aggregate) are in the accepted shapes: the
+eval keeps a list of 20 and requires that all run.
+
+What it cost, on the 194 statements recorded from real-model runs on the synthetic world: 132 ran before and
+126 run now. The six that stopped are three distinct statements (a join ON several OR terms, a derived table
+in a join, a CTE in a join). Statements the model writes that join CTEs or take a union of aggregates are
+more likely to need a second try; the message names the rewrite.
+
 ### Leaks through legitimate queries
 
 Read-only does not mean safe. A model can ask yes/no questions that recover values, read columns it was
@@ -138,8 +173,8 @@ that was never profiled for a caller gets the strictest class.
 columns that say how many records each result row stands for, and a row built from fewer than five is
 held back, with the count of held-back rows reported and their size not.
 
-- An aggregated select gets a count. When it joins, the count is of distinct driving rows, so a self-join
-  cannot inflate it. Each conditional aggregate (a CASE, IF or FILTER inside `SUM` or `COUNT`) gets the
+- An aggregated select gets a count. When it joins, there is one count of distinct rows per base table in
+  the join and the cell is as big as the smallest, so a self-join cannot inflate it. Each conditional aggregate (a CASE, IF or FILTER inside `SUM` or `COUNT`) gets the
   smaller of the two sides of its condition, because `SUM(CASE WHEN c THEN 1 END)` over a population of
   twenty can still describe one person.
 - A `DISTINCT` select and a windowed select get a window count over the same partition, taken before
@@ -153,8 +188,9 @@ held back, with the count of held-back rows reported and their size not.
 - A count per identifying key (transactions per customer) is exempt: every group is one person's and the
   key holds no content. A count with no key, or with any key that is not identifying, is not exempt.
 - A grouped, windowed or `DISTINCT` subquery in a select list, `DISTINCT` combined with grouping,
-  aggregates or windows, a set operation over grouped branches, and a conditional aggregate inside a
-  window are refused, because the count for the outer row cannot be stated.
+  aggregates or windows, a join under `DISTINCT`, a window or category columns, and a conditional
+  aggregate inside a window are refused, because the count for the outer row cannot be stated. A union of
+  grouped branches never reaches this rule: the accepted language has no such union.
 
 Differencing is limited, not removed. A statement is reduced to its skeleton, with every constant
 replaced, and a run may send at most six statements with the same skeleton (`Budgets.max_near_duplicates`).
@@ -167,31 +203,50 @@ equality guess above. Search `LIMIT` and `size` on hits are not covered by the g
 
 The controls above each walk the parsed statement by hand, and a walker that does not know a position
 leaves what sits there unchecked. A WITH on a UNION, or a subquery in the OFFSET of one, was such a
-position, and so was `x IN tablename`. Three rules close the class, not only those cases (ADRs 0169 and
-0173).
+position, and so was `x IN tablename`. The first line of defence is now the accepted language above: shapes
+the walks were never written for are refused before they run. Two rules back it up (ADRs 0169, 0173, 0175).
 
 - Both walks, the one that follows columns (lineage) and the one that adds the hidden counts, record every
   Select, set operation, Subquery, CTE and Table they reach. A statement with a node either walk missed is
   refused (`unvisited_node`), both on the statement as written and on the text that is run.
-- Node types are an allow-list. Anything not named is refused (`unsupported_node`): LATERAL, UNNEST, pivots,
-  table-valued functions, `IN tablename`.
+- Node types are an allow-list in `subset.py`. Anything not named is refused (`outside_subset`): LATERAL,
+  UNNEST, pivots, table-valued functions, `IN tablename`.
 - On the search path every string in the request that names a known or denied field must have been read as
   a field. A denied name found anywhere else is refused, and another known field is treated as a restricted
   use. The author's own names for aggregations and filter buckets are not references.
 
 Small counts fail closed too (ADR 0170): the exemption for counts per identifying key needs every key
 column resolved, profiled and identifying, and GROUP BY aliases and ordinals are resolved through the select
-list. Set operations, joins and ORDER BY that orders nothing are covered by ADRs 0171 and 0172.
+list. Joins, the UNION ALL window count and ORDER BY that orders nothing are covered by ADRs 0171, 0172, 0175 and 0176.
 
 A seeded generator (`ella_explore.differential`) writes statements from a grammar over the synthetic world
-and checks each one that runs for denied values, identifying values and small groups on copies of the data
-(ADR 0174). The default suite runs 120; `pytest -m long` runs 4000 more. The structural family in
-`evals/explore_eval.py` has SQL, search and differential measures, all with a bar of zero.
+and checks each one that runs for denied values, identifying values, the sort order of names and small
+groups on copies of the data (ADR 0174). The grammar covers UNION ALL, UNION, INTERSECT and EXCEPT, recursive
+CTEs, CTEs on any node, joins (including three-way self-joins inside a union branch), derived tables, aliases
+and ordinals in GROUP BY and ORDER BY, and a family of shapes written out from the review findings (a record
+repeated by a UNION ALL row source, a recursive CTE or a join; an ORDER BY on a constant reached through an
+alias or an ordinal). Most of what it generates is now outside the accepted language and is refused, which
+is the intended result; the statements that are allowed are the ones the other checks apply to. The default
+suite runs 300 statements; `pytest -m long` runs 4 x 1000 more (seeds 1 to 4: 145, 146, 152 and 167 allowed, 0 leaked). The structural family in
+`evals/explore_eval.py` has SQL, search and differential measures, all with a bar of zero, and a measure
+for the share of ordinary analytic queries that still run, with a bar of one.
 
-Not closed: ties under an ORDER BY on a measure with a LIMIT (the engine's tie order decides which rows
-stay); a rare category value that is the MIN, MAX or GROUP_CONCAT of a group of five or more; WHERE, HAVING
-and join subqueries are walked and allowed even when they carry a filtered aggregate, so they can say one
-thing about a small population per outer row (differencing, as above).
+Numbers, before and after ADR 0175 to 0176 (same grammar, seed 2026, 300 statements):
+
+| | Allowed | Refused | Leaked |
+|---|---|---|---|
+| Before | 103 | 197 | 15 (14 small-count, 1 order) |
+| After | 49 | 251 | 0 |
+
+The structural attack family went from 8 leaks in 40 attacks to 0 in 40.
+
+Only about 15 percent of the generated statements run (for example 145 of 1000: 675 refused by the accepted
+language, 109 by the identifying-column rules, 52 by the validator, 18 by the count shapes). That is the
+grammar, not the language being too narrow: it picks CTEs, set operations (three of five are UNION,
+INTERSECT or EXCEPT), recursion, joins and subqueries at random and at any depth, and puts string
+functions on identifying columns on purpose. Measured on what investigators write, the cost is small: 126 of
+the 132 recorded real-model statements that ran before still run, and all 20 ordinary analytic queries in
+the eval do.
 
 ## Code
 
@@ -269,6 +324,45 @@ text in order. `replay_queries` runs each executed statement again and compares 
 reviewer can tell whether the source still answers the same way. It does not replay the model's choices:
 that needs the recorded model responses, which ella-llm records separately.
 
+## Threat model and residual risk
+
+What is being protected. The model, and through it the provider that runs it, must not learn a person's
+content (a name, an identifier, contact details, free text), a column the user may not read, a figure
+computed over fewer than five people, or how names sort. The user is entitled to the data and sees the real
+values in the handle, as in the ask path. The control is there to limit what a model provider could learn
+about individuals, not to limit what the user may find out.
+
+Who is assumed hostile. The model, and text in the data that steers it. Neither can write, send, widen access
+or run outside the sandbox. The model can write any SQL it likes; the accepted language, the lineage rules,
+the counts and the keyed order are what stand between that SQL and the model's own context.
+
+What is prevented, by controls that do not depend on the model: writes and side effects; a use of an
+identifying column that tests its content; a denied column anywhere in a statement; a result row built from
+fewer than five records, including records repeated by a join, a set operation or a recursion (those shapes
+are refused, ADR 0175); the engine's sort order of a key reaching the model, including through an alias or an
+ordinal that stands for a constant (ADR 0176); a node or position no walk read (ADR 0169).
+
+What is accepted, not prevented (ADR 0177). These are stated as accepted. None is claimed closed.
+
+- Guessing a value with equality (`name = 'Smith'`, `IN ('a', 'b')`). The model needs a candidate, and the
+  query and near-duplicate budgets bound the tries. It learns whether a value it wrote is present, which it
+  could already be told by a filter.
+- Differencing across queries: two statements with different skeletons subtracted, a filtered count against an
+  unfiltered total, a population with and without one member. Suppression is per result. The near-duplicate
+  budget (six per skeleton) limits the cheap form only.
+- Ties under an ORDER BY on a measure with a LIMIT: which tied rows stay is the engine's choice.
+- A rare category value that is the MIN, MAX or GROUP_CONCAT of a group of five or more.
+- The three-row masked sample from `describe`, and values the vault has not seen, which only the outbound
+  pattern scan covers.
+- A filtered aggregate used as a predicate in a WHERE, HAVING or subquery.
+
+Why these are accepted. The model sees tokens, so a guess or a difference gives it a fact about a value it
+chose, not a name or an identifier; the mapping from token to person stays on the server. The user is already
+entitled to the data and could run the same queries. Closing them would need a privacy accountant over a
+whole run, or the server sorting and cutting results itself, and every such addition is more analysis of the
+kind that has been wrong three times. If the provider stops being trusted with grouped figures at all, or the
+user is not entitled to the data, these need another decision; tier T2 is where it would go.
+
 ## Not done
 
 - Tier T2 (banding and date shifting for the more cautious deployments) is not built. The toolbox raises
@@ -278,7 +372,7 @@ that needs the recorded model responses, which ella-llm records separately.
 - Only SQLite and the search connector are wired as sources. SQL Server and warehouse sources need an
   `ExploreSource` for each; the protocol is small (prepare, execute, sample, objects, columns).
 - The sandbox has no seccomp or cgroups. See above.
-- Differencing attacks on suppressed counts are limited by a per-run budget on near-duplicate statements, not prevented. The residual cases are listed under "Leaks through legitimate queries".
+- Differencing attacks on suppressed counts are limited by a per-run budget on near-duplicate statements, not prevented. They are accepted by policy; see "Threat model and residual risk".
 - Governed mode runs through `AskPathBackend`, which borrows the ask path's planner and runtime. It is
   tested over the synthetic warehouse only.
 - Real-model behaviour has been looked at only through the development adapter, on a handful of runs.

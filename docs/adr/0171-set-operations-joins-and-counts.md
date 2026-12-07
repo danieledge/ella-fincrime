@@ -1,6 +1,6 @@
 # 0171. Set operations and joins in small-count weights
 
-Status: proposed, 2026-12-07
+Status: proposed, 2026-12-07. Changed by ADR 0175: UNION, INTERSECT and EXCEPT are refused, joins are accepted only in the outermost SELECT over base tables, and item 1 applies to a top-level UNION ALL of plain selects only.
 
 ## Context
 

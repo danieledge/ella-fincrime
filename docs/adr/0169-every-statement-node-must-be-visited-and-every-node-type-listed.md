@@ -1,6 +1,6 @@
 # 0169. Every query node must be visited by both walks, and every node type must be on a list
 
-Status: proposed, 2026-12-07
+Status: proposed, 2026-12-07. Item 3 (the node list) now lives in `subset.py`, and recursive CTEs and set operations in subqueries are refused before the walks (ADR 0175).
 
 ## Context
 

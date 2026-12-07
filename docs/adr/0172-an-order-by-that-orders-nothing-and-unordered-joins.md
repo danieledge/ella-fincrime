@@ -1,6 +1,6 @@
 # 0172. An ORDER BY that orders nothing, and joins nobody ordered, get the keyed order
 
-Status: proposed, 2026-12-07
+Status: proposed, 2026-12-07. Item 1 is changed by ADR 0176: ordinals and aliases are resolved before a term is judged.
 
 ## Context
 

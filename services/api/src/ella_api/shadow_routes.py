@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import Principal
 from .deps import Services
+from .grants import masked_grants
 
 
 class _Body(BaseModel):
@@ -66,19 +67,23 @@ def _fail(e: ShadowError) -> HTTPException:
 
 
 def privilege_view(conn: ReadOnlyConnector) -> dict[str, Any]:
-    """What was true of the source's account at this moment, for the release record."""
+    """What was true of the source's account at this moment, for the release record.
+
+    Release records are readable by investigators, so the snapshot keeps the
+    fingerprint and masked grants only. Raw grant text and the administrator's
+    acknowledgement reason stay behind the admin-only privilege routes."""
     with contextlib.suppress(WriteCapabilityDetected):
         conn.recheck()
     st = conn.status
     return {
         "state": st.state,
         "write_access": st.write_access,
-        "privileges": list(st.privileges),
+        "grant_count": len(st.privileges),
+        "grants": masked_grants(st.privileges),
         "fingerprint": st.fingerprint,
         "acknowledged_by": st.acknowledged_by,
         "acknowledged_at": st.acknowledged_at.isoformat() if st.acknowledged_at else None,
         "expires_at": st.expires_at.isoformat() if st.expires_at else None,
-        "reason": st.reason,
         "verified": st.verified,
     }
 

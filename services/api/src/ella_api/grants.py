@@ -8,6 +8,7 @@ because an acknowledgement has to name exactly what was found; the screen decide
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
@@ -24,8 +25,8 @@ def mask_object(name: str) -> str:
 
 def split_grant(grant: str) -> tuple[str, str]:
     """('INSERT', 'dbo.customers') from 'INSERT on dbo.customers'. No object gives ''."""
-    verb, sep, obj = grant.partition(" on ")
-    return (verb.strip(), obj.strip()) if sep else (grant.strip(), "")
+    parts = re.split(r"\s+on\s+", grant.strip(), maxsplit=1, flags=re.IGNORECASE)
+    return (parts[0].strip(), parts[1].strip()) if len(parts) == 2 else (grant.strip(), "")
 
 
 def masked_grants(grants: tuple[str, ...] | list[str]) -> list[dict[str, Any]]:

@@ -696,3 +696,31 @@ def test_an_error_on_one_path_is_not_a_disagreement_on_the_other() -> None:
 
 def test_every_token_in_the_fixture_is_distinct() -> None:
     assert len(set(TOKENS.values()) | {DANA}) == len(TOKENS) + 1
+
+
+def test_release_snapshot_holds_no_raw_grants_or_ack_reason() -> None:
+    from ella_api.shadow_routes import privilege_view
+
+    class Status:
+        state = "acknowledged"
+        write_access = True
+        privileges = ("INSERT ON payroll.salaries", "GRANT UPDATE ON core.accounts")
+        fingerprint = "f" * 64
+        acknowledged_by = "root"
+        acknowledged_at = None
+        expires_at = None
+        reason = "ticket 4411, payroll team account"
+        verified = True
+
+    class Conn:
+        status = Status()
+
+        def recheck(self) -> None:
+            return None
+
+    snap = privilege_view(Conn())  # type: ignore[arg-type]
+    text = repr(snap)
+    assert "privileges" not in snap and "reason" not in snap
+    assert "payroll" not in text and "4411" not in text
+    assert snap["grant_count"] == 2 and len(snap["grants"]) == 2
+    assert snap["fingerprint"] == "f" * 64

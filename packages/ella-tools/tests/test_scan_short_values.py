@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from ella_tools.query import PersistentTokenVault, TokenLeak
+from ella_vault.known import KnownMatcher
 
 
 @pytest.fixture
@@ -21,7 +22,6 @@ def vault(tmp_path: Path) -> PersistentTokenVault:
     "text",
     [
         "30 customers and 21045 payments",
-        "a total of 104.50 and 7.104 on average",
         "on 2104 there were 5104 items",
         "Adams and Canada",
         "KY90 is another code, so is SKY9",
@@ -64,3 +64,44 @@ def test_scrub_leaves_counts_alone_and_replaces_a_standalone_two_letter_code(
 ) -> None:
     assert vault.scrub("0 rows, 42 accounts, 30 customers") == "0 rows, 42 accounts, 30 customers"
     assert "XA" not in vault.scrub("country XA")
+
+
+# Three ways an earlier version of the relaxation let a value through.
+
+
+@pytest.mark.parametrize(
+    "text", ["x771204x", "ref771204", "7712045", "771204.5", "0.771204", "AC-9911Zq", "qq9911qq"]
+)
+def test_identifier_like_values_are_matched_as_substrings(tmp_path: Path, text: str) -> None:
+    v = PersistentTokenVault(tmp_path / "t.sqlite")
+    v.register("ID", ["771204", "9911"])
+    with pytest.raises(TokenLeak):
+        v.assert_clean(text)
+    v.assert_clean(v.scrub(text))
+
+
+@pytest.mark.parametrize("text", ["104.5", "7.104", "score 104.50", "0.104"])
+def test_a_decimal_next_to_a_numeric_id_does_not_exempt_it(
+    vault: PersistentTokenVault, text: str
+) -> None:
+    with pytest.raises(TokenLeak):
+        vault.assert_clean(text)
+    vault.assert_clean(vault.scrub(text))
+
+
+@pytest.mark.parametrize("text", ["104.5", "7.104", "score 104.50"])
+def test_the_known_value_matcher_has_no_decimal_exemption(text: str) -> None:
+    m = KnownMatcher()
+    m.add("ID", "104", "ID_1")
+    assert [x.token for x in m.find(text)] == ["ID_1"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["T/N", "T, N", "T & N", "T\nN", "t.\nn", "T (N)", "'T' N", "(T) N", "t_n", "T; N", "T | N"],
+)
+def test_initials_with_other_separators_are_still_blocked(
+    vault: PersistentTokenVault, text: str
+) -> None:
+    with pytest.raises(TokenLeak):
+        vault.assert_clean(text)

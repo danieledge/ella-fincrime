@@ -1,3 +1,4 @@
+import type { ExploreApi } from './explore';
 import type { StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
 import type { components } from './generated/schema';
@@ -173,7 +174,7 @@ export interface AskOptions {
 
 export type RespondBody = { interrupt_id?: string; choice: string; definition?: Record<string, unknown> };
 
-export interface ApiClient {
+export interface ApiClient extends ExploreApi {
   readonly mode: 'mock' | 'real';
   ask(question: string, opts?: AskOptions): AsyncGenerator<StreamEvent>;
   respond(runId: string, body: RespondBody, signal?: AbortSignal): AsyncGenerator<StreamEvent>;

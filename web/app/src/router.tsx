@@ -17,6 +17,7 @@ const explore = createRoute({
     handle: typeof s.handle === 'string' ? s.handle : undefined,
   }),
 });
+const exploration = createRoute({ getParentRoute: () => root, path: '/exploration', component: lazyRouteComponent(() => import('./screens/Exploration'), 'Exploration') });
 const exploreGraph = createRoute({ getParentRoute: () => root, path: '/explore/graph', component: lazyRouteComponent(() => import('./screens/Explore'), 'ExploreGraph') });
 const sources = createRoute({
   getParentRoute: () => root,
@@ -53,7 +54,7 @@ const investigations = createRoute({
 });
 const governance = createRoute({ getParentRoute: () => root, path: '/governance', component: lazyRouteComponent(() => import('./screens/Governance'), 'Governance') });
 
-const routeTree = root.addChildren([home, alerts, triage, explore, exploreGraph, sources, mappingReview, shadowRelease, knowledgeReview, investigations, governance]);
+const routeTree = root.addChildren([home, alerts, triage, explore, exploreGraph, exploration, sources, mappingReview, shadowRelease, knowledgeReview, investigations, governance]);
 
 export function createAppRouter(history?: RouterHistory) {
   return createRouter({ routeTree, defaultPreload: false, history });

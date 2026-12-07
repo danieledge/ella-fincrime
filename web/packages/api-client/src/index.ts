@@ -1,5 +1,6 @@
 export * from './types';
 export * from './sources';
+export * from './explore';
 export { createRealClient, type RealOptions } from './real';
 export { createMockClient, type MockOptions } from './mock/client';
 export { MOCK_ROLES, MOCK_WHO, type MockRole, type MockWho } from './mock/who';

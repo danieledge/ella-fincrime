@@ -1,0 +1,3983 @@
+{
+ "draft": {
+  "approved_at": null,
+  "approved_by": null,
+  "author": "ann",
+  "basis": "draft",
+  "description": "A cash credit of 9,000 or more and under 10,000.",
+  "entity": "payment_tx",
+  "expr": {
+   "all": [
+    {
+     "eq": {
+      "field": "c_dc_ind",
+      "value": "CR"
+     }
+    },
+    {
+     "eq": {
+      "field": "c_chnl",
+      "value": "cash"
+     }
+    },
+    {
+     "between": {
+      "field": "c_amt",
+      "high": 9999.99,
+      "low": 9000
+     }
+    }
+   ]
+  },
+  "id": "near_threshold_cash_credit",
+  "label": "near-threshold cash credit",
+  "min_count": 5,
+  "notes": [],
+  "origin": "model",
+  "preview_rows": 211,
+  "promoted_from": "explore:ex-6f6148fd06f7/f1",
+  "scope": "shared",
+  "status": "draft",
+  "subject_candidates": [
+   "src_ref",
+   "c_cp_nm",
+   "c_cp_id"
+  ],
+  "subject_field": "src_ref",
+  "text": "(c_dc_ind = 'CR' and c_chnl = 'cash' and c_amt between 9000 and 9999.99)",
+  "version": 1
+ },
+ "handles": {
+  "h_0cdded49cb80": {
+   "columns": [
+    {
+     "name": "alert",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "decision",
+     "role": "dimension",
+     "surrogate": "",
+     "type": "text"
+    },
+    {
+     "name": "window_total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "declared_monthly",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_0cdded49cb80",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 7,
+   "rows": [
+    {
+     "alert": "ID_30",
+     "decision": "CLOSED",
+     "declared_monthly": 3800.0,
+     "window_total": 40278.68
+    },
+    {
+     "alert": "ID_42",
+     "decision": "ESCALATED",
+     "declared_monthly": 4700.0,
+     "window_total": 37432.17
+    },
+    {
+     "alert": "ID_35",
+     "decision": "ESCALATED",
+     "declared_monthly": 5600.0,
+     "window_total": 36702.41
+    },
+    {
+     "alert": "ID_38",
+     "decision": "ESCALATED",
+     "declared_monthly": 6000.0,
+     "window_total": 34342.39
+    },
+    {
+     "alert": "ID_43",
+     "decision": "CLOSED",
+     "declared_monthly": 60000.0,
+     "window_total": 27603.29
+    },
+    {
+     "alert": "ID_51",
+     "decision": "CLOSED",
+     "declared_monthly": 60000.0,
+     "window_total": 27359.65
+    },
+    {
+     "alert": "ID_52",
+     "decision": "CLOSED",
+     "declared_monthly": 60000.0,
+     "window_total": 27354.85
+    }
+   ],
+   "view": "masked"
+  },
+  "h_2a83141eb54e": {
+   "columns": [
+    {
+     "name": "cash_amount",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_2a83141eb54e",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 293,
+   "rows": [
+    {
+     "cash_amount": 9617.52
+    },
+    {
+     "cash_amount": 159.23
+    },
+    {
+     "cash_amount": 530.59
+    },
+    {
+     "cash_amount": 9509.71
+    },
+    {
+     "cash_amount": 398.5
+    },
+    {
+     "cash_amount": 9131.97
+    },
+    {
+     "cash_amount": 265.56
+    },
+    {
+     "cash_amount": 9837.53
+    },
+    {
+     "cash_amount": 214.22
+    },
+    {
+     "cash_amount": 9621.44
+    },
+    {
+     "cash_amount": 9840.9
+    },
+    {
+     "cash_amount": 688.59
+    },
+    {
+     "cash_amount": 9749.73
+    },
+    {
+     "cash_amount": 9855.2
+    },
+    {
+     "cash_amount": 576.08
+    },
+    {
+     "cash_amount": 9783.45
+    },
+    {
+     "cash_amount": 481.57
+    },
+    {
+     "cash_amount": 9680.56
+    },
+    {
+     "cash_amount": 320.16
+    },
+    {
+     "cash_amount": 141.89
+    },
+    {
+     "cash_amount": 107.18
+    },
+    {
+     "cash_amount": 9608.58
+    },
+    {
+     "cash_amount": 9569.42
+    },
+    {
+     "cash_amount": 9291.46
+    },
+    {
+     "cash_amount": 513.55
+    },
+    {
+     "cash_amount": 9410.98
+    },
+    {
+     "cash_amount": 9098.12
+    },
+    {
+     "cash_amount": 307.62
+    },
+    {
+     "cash_amount": 9247.49
+    },
+    {
+     "cash_amount": 410.98
+    },
+    {
+     "cash_amount": 481.07
+    },
+    {
+     "cash_amount": 9718.09
+    },
+    {
+     "cash_amount": 9062.34
+    },
+    {
+     "cash_amount": 406.11
+    },
+    {
+     "cash_amount": 261.89
+    },
+    {
+     "cash_amount": 9129.22
+    },
+    {
+     "cash_amount": 9358.26
+    },
+    {
+     "cash_amount": 9180.71
+    },
+    {
+     "cash_amount": 9867.9
+    },
+    {
+     "cash_amount": 9093.18
+    },
+    {
+     "cash_amount": 9018.75
+    },
+    {
+     "cash_amount": 9187.49
+    },
+    {
+     "cash_amount": 9360.4
+    },
+    {
+     "cash_amount": 9378.66
+    },
+    {
+     "cash_amount": 9554.28
+    },
+    {
+     "cash_amount": 9060.61
+    },
+    {
+     "cash_amount": 9698.92
+    },
+    {
+     "cash_amount": 9287.17
+    },
+    {
+     "cash_amount": 221.11
+    },
+    {
+     "cash_amount": 9396.56
+    },
+    {
+     "cash_amount": 9569.89
+    },
+    {
+     "cash_amount": 304.49
+    },
+    {
+     "cash_amount": 9179.05
+    },
+    {
+     "cash_amount": 9306.05
+    },
+    {
+     "cash_amount": 9030.94
+    },
+    {
+     "cash_amount": 9145.11
+    },
+    {
+     "cash_amount": 519.6
+    },
+    {
+     "cash_amount": 9092.14
+    },
+    {
+     "cash_amount": 597.12
+    },
+    {
+     "cash_amount": 9558.83
+    },
+    {
+     "cash_amount": 9611.71
+    },
+    {
+     "cash_amount": 244.0
+    },
+    {
+     "cash_amount": 9136.14
+    },
+    {
+     "cash_amount": 9561.12
+    },
+    {
+     "cash_amount": 9151.87
+    },
+    {
+     "cash_amount": 389.1
+    },
+    {
+     "cash_amount": 205.12
+    },
+    {
+     "cash_amount": 648.59
+    },
+    {
+     "cash_amount": 481.62
+    },
+    {
+     "cash_amount": 9854.05
+    },
+    {
+     "cash_amount": 9488.03
+    },
+    {
+     "cash_amount": 111.65
+    },
+    {
+     "cash_amount": 9103.57
+    },
+    {
+     "cash_amount": 410.94
+    },
+    {
+     "cash_amount": 9022.95
+    },
+    {
+     "cash_amount": 394.97
+    },
+    {
+     "cash_amount": 9559.13
+    },
+    {
+     "cash_amount": 9043.71
+    },
+    {
+     "cash_amount": 9552.66
+    },
+    {
+     "cash_amount": 619.61
+    },
+    {
+     "cash_amount": 9109.53
+    },
+    {
+     "cash_amount": 9869.54
+    },
+    {
+     "cash_amount": 9570.97
+    },
+    {
+     "cash_amount": 9390.32
+    },
+    {
+     "cash_amount": 9499.66
+    },
+    {
+     "cash_amount": 9542.05
+    },
+    {
+     "cash_amount": 9258.77
+    },
+    {
+     "cash_amount": 9619.86
+    },
+    {
+     "cash_amount": 9110.56
+    },
+    {
+     "cash_amount": 9312.8
+    },
+    {
+     "cash_amount": 506.26
+    },
+    {
+     "cash_amount": 9226.83
+    },
+    {
+     "cash_amount": 257.01
+    },
+    {
+     "cash_amount": 309.72
+    },
+    {
+     "cash_amount": 501.53
+    },
+    {
+     "cash_amount": 79.63
+    },
+    {
+     "cash_amount": 579.29
+    },
+    {
+     "cash_amount": 9893.79
+    },
+    {
+     "cash_amount": 9108.34
+    },
+    {
+     "cash_amount": 9566.8
+    },
+    {
+     "cash_amount": 664.13
+    },
+    {
+     "cash_amount": 274.16
+    },
+    {
+     "cash_amount": 579.52
+    },
+    {
+     "cash_amount": 9432.36
+    },
+    {
+     "cash_amount": 9863.17
+    },
+    {
+     "cash_amount": 9664.13
+    },
+    {
+     "cash_amount": 9077.3
+    },
+    {
+     "cash_amount": 9811.28
+    },
+    {
+     "cash_amount": 148.02
+    },
+    {
+     "cash_amount": 9238.28
+    },
+    {
+     "cash_amount": 9674.71
+    },
+    {
+     "cash_amount": 9419.78
+    },
+    {
+     "cash_amount": 9519.62
+    },
+    {
+     "cash_amount": 9238.28
+    },
+    {
+     "cash_amount": 9838.73
+    },
+    {
+     "cash_amount": 663.3
+    },
+    {
+     "cash_amount": 9297.75
+    },
+    {
+     "cash_amount": 629.22
+    },
+    {
+     "cash_amount": 9145.29
+    },
+    {
+     "cash_amount": 9111.53
+    }
+   ],
+   "view": "masked"
+  },
+  "h_45386f7e29d1": {
+   "columns": [
+    {
+     "name": "account",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "payments",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_45386f7e29d1",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 6,
+   "rows": [
+    {
+     "account": "ID_4",
+     "payments": 26,
+     "total": 77256.29
+    },
+    {
+     "account": "ID_14",
+     "payments": 3,
+     "total": 14591.03
+    },
+    {
+     "account": "ID_23",
+     "payments": 4,
+     "total": 29088.28
+    },
+    {
+     "account": "ID_24",
+     "payments": 25,
+     "total": 75424.05
+    },
+    {
+     "account": "ID_25",
+     "payments": 5,
+     "total": 31558.0
+    },
+    {
+     "account": "ID_27",
+     "payments": 5,
+     "total": 32595.92
+    }
+   ],
+   "view": "masked"
+  },
+  "h_4e612a2733b2": {
+   "columns": [
+    {
+     "name": "account",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "credits",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_4e612a2733b2",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 8,
+   "rows": [
+    {
+     "account": "ID_19",
+     "credits": 60,
+     "total": 565090.79
+    },
+    {
+     "account": "ID_11",
+     "credits": 59,
+     "total": 560269.03
+    },
+    {
+     "account": "ID_20",
+     "credits": 59,
+     "total": 555785.87
+    },
+    {
+     "account": "ID_21",
+     "credits": 8,
+     "total": 75329.74
+    },
+    {
+     "account": "ID_22",
+     "credits": 8,
+     "total": 75788.26
+    },
+    {
+     "account": "ID_7",
+     "credits": 7,
+     "total": 66169.76
+    },
+    {
+     "account": "ID_1",
+     "credits": 5,
+     "total": 48259.7
+    },
+    {
+     "account": "ID_26",
+     "credits": 5,
+     "total": 47643.82
+    }
+   ],
+   "view": "masked"
+  },
+  "h_6014351a62d4": {
+   "columns": [
+    {
+     "name": "alert",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "decision",
+     "role": "dimension",
+     "surrogate": "",
+     "type": "text"
+    },
+    {
+     "name": "window_total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "declared_monthly",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_6014351a62d4",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 6,
+   "rows": [
+    {
+     "alert": "ID_34",
+     "decision": "ESCALATED",
+     "declared_monthly": 4000.0,
+     "window_total": 32595.92
+    },
+    {
+     "alert": "ID_44",
+     "decision": "ESCALATED",
+     "declared_monthly": 3900.0,
+     "window_total": 31558.0
+    },
+    {
+     "alert": "ID_45",
+     "decision": "ESCALATED",
+     "declared_monthly": 3100.0,
+     "window_total": 29088.28
+    },
+    {
+     "alert": "ID_29",
+     "decision": "CLOSED",
+     "declared_monthly": 5800.0,
+     "window_total": 14591.029999999999
+    },
+    {
+     "alert": "ID_46",
+     "decision": "CLOSED",
+     "declared_monthly": 7000.0,
+     "window_total": 6547.139999999999
+    },
+    {
+     "alert": "ID_53",
+     "decision": "ESCALATED",
+     "declared_monthly": 7000.0,
+     "window_total": 6138.87
+    }
+   ],
+   "view": "masked"
+  },
+  "h_93bb96345ca9": {
+   "columns": [
+    {
+     "name": "alert",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "decision",
+     "role": "dimension",
+     "surrogate": "",
+     "type": "text"
+    },
+    {
+     "name": "listed_payments",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_93bb96345ca9",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 2,
+   "rows": [
+    {
+     "alert": "ID_47",
+     "decision": "ESCALATED",
+     "listed_payments": 1
+    },
+    {
+     "alert": "ID_48",
+     "decision": "ESCALATED",
+     "listed_payments": 1
+    }
+   ],
+   "view": "masked"
+  },
+  "h_e39daecc5b70": {
+   "columns": [
+    {
+     "name": "month",
+     "role": "time",
+     "surrogate": "",
+     "type": "text"
+    },
+    {
+     "name": "payments",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_e39daecc5b70",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 6,
+   "rows": [
+    {
+     "month": "2026-01",
+     "payments": 262,
+     "total": 724902.55
+    },
+    {
+     "month": "2026-02",
+     "payments": 236,
+     "total": 676045.89
+    },
+    {
+     "month": "2026-03",
+     "payments": 246,
+     "total": 770782.07
+    },
+    {
+     "month": "2026-04",
+     "payments": 248,
+     "total": 748019.45
+    },
+    {
+     "month": "2026-05",
+     "payments": 229,
+     "total": 718090.63
+    },
+    {
+     "month": "2026-06",
+     "payments": 303,
+     "total": 1372769.35
+    }
+   ],
+   "view": "masked"
+  },
+  "h_e5d8a378913d": {
+   "columns": [
+    {
+     "name": "alert",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "decision",
+     "role": "dimension",
+     "surrogate": "",
+     "type": "text"
+    },
+    {
+     "name": "window_total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "declared_monthly",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_e5d8a378913d",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 8,
+   "rows": [
+    {
+     "alert": "ID_39",
+     "decision": "ESCALATED",
+     "declared_monthly": 3900.0,
+     "window_total": 75788.26
+    },
+    {
+     "alert": "ID_40",
+     "decision": "CLOSED",
+     "declared_monthly": 3800.0,
+     "window_total": 75329.74
+    },
+    {
+     "alert": "ID_36",
+     "decision": "ESCALATED",
+     "declared_monthly": 4900.0,
+     "window_total": 66169.76
+    },
+    {
+     "alert": "ID_41",
+     "decision": "ESCALATED",
+     "declared_monthly": 4300.0,
+     "window_total": 48651.35
+    },
+    {
+     "alert": "ID_37",
+     "decision": "ESCALATED",
+     "declared_monthly": 4800.0,
+     "window_total": 47643.82
+    },
+    {
+     "alert": "ID_49",
+     "decision": "CLOSED",
+     "declared_monthly": 110000.0,
+     "window_total": 46971.090000000004
+    },
+    {
+     "alert": "ID_28",
+     "decision": "CLOSED",
+     "declared_monthly": 110000.0,
+     "window_total": 39004.259999999995
+    },
+    {
+     "alert": "ID_50",
+     "decision": "CLOSED",
+     "declared_monthly": 110000.0,
+     "window_total": 37349.99
+    }
+   ],
+   "view": "masked"
+  },
+  "h_ef8a3ace9da4": {
+   "columns": [
+    {
+     "name": "matches",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    },
+    {
+     "name": "src_ref",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "total",
+     "role": "measure",
+     "surrogate": "",
+     "type": "number"
+    }
+   ],
+   "handle": "h_ef8a3ace9da4",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 8,
+   "rows": [
+    {
+     "matches": 60,
+     "src_ref": "ID_19",
+     "total": 565090.79
+    },
+    {
+     "matches": 59,
+     "src_ref": "ID_11",
+     "total": 560269.03
+    },
+    {
+     "matches": 59,
+     "src_ref": "ID_20",
+     "total": 555785.87
+    },
+    {
+     "matches": 8,
+     "src_ref": "ID_22",
+     "total": 75788.26
+    },
+    {
+     "matches": 8,
+     "src_ref": "ID_21",
+     "total": 75329.74
+    },
+    {
+     "matches": 7,
+     "src_ref": "ID_7",
+     "total": 66169.76
+    },
+    {
+     "matches": 5,
+     "src_ref": "ID_1",
+     "total": 48259.7
+    },
+    {
+     "matches": 5,
+     "src_ref": "ID_26",
+     "total": 47643.82
+    }
+   ],
+   "view": "masked"
+  },
+  "h_ffcf83ff2c73": {
+   "columns": [
+    {
+     "name": "alert",
+     "role": "id",
+     "surrogate": "ID",
+     "type": "text"
+    },
+    {
+     "name": "decided_on",
+     "role": "time",
+     "surrogate": "",
+     "type": "text"
+    }
+   ],
+   "handle": "h_ffcf83ff2c73",
+   "limit": 200,
+   "offset": 0,
+   "row_count": 23,
+   "rows": [
+    {
+     "alert": "ID_34",
+     "decided_on": "2026-07-20"
+    },
+    {
+     "alert": "ID_35",
+     "decided_on": "2026-07-19"
+    },
+    {
+     "alert": "ID_36",
+     "decided_on": "2026-07-18"
+    },
+    {
+     "alert": "ID_37",
+     "decided_on": "2026-07-17"
+    },
+    {
+     "alert": "ID_38",
+     "decided_on": "2026-07-16"
+    },
+    {
+     "alert": "ID_50",
+     "decided_on": "2026-07-15"
+    },
+    {
+     "alert": "ID_41",
+     "decided_on": "2026-07-14"
+    },
+    {
+     "alert": "ID_44",
+     "decided_on": "2026-07-13"
+    },
+    {
+     "alert": "ID_46",
+     "decided_on": "2026-07-12"
+    },
+    {
+     "alert": "ID_39",
+     "decided_on": "2026-07-11"
+    },
+    {
+     "alert": "ID_51",
+     "decided_on": "2026-07-10"
+    },
+    {
+     "alert": "ID_48",
+     "decided_on": "2026-07-09"
+    },
+    {
+     "alert": "ID_49",
+     "decided_on": "2026-07-08"
+    },
+    {
+     "alert": "ID_53",
+     "decided_on": "2026-07-07"
+    },
+    {
+     "alert": "ID_52",
+     "decided_on": "2026-07-06"
+    },
+    {
+     "alert": "ID_40",
+     "decided_on": "2026-07-05"
+    },
+    {
+     "alert": "ID_43",
+     "decided_on": "2026-07-04"
+    },
+    {
+     "alert": "ID_30",
+     "decided_on": "2026-07-03"
+    },
+    {
+     "alert": "ID_42",
+     "decided_on": "2026-07-03"
+    },
+    {
+     "alert": "ID_29",
+     "decided_on": "2026-07-02"
+    },
+    {
+     "alert": "ID_47",
+     "decided_on": "2026-07-02"
+    },
+    {
+     "alert": "ID_28",
+     "decided_on": "2026-07-01"
+    },
+    {
+     "alert": "ID_45",
+     "decided_on": "2026-07-01"
+    }
+   ],
+   "view": "masked"
+  }
+ },
+ "hunt": {
+  "basis": "governed",
+  "concept": {
+   "approved_at": "2026-12-07T09:06:45+00:00",
+   "approved_by": "carol",
+   "author": "ann",
+   "basis": "approved",
+   "description": "A cash credit of 9,000 or more and under 10,000.",
+   "entity": "payment_tx",
+   "expr": {
+    "all": [
+     {
+      "eq": {
+       "field": "c_dc_ind",
+       "value": "CR"
+      }
+     },
+     {
+      "eq": {
+       "field": "c_chnl",
+       "value": "cash"
+      }
+     },
+     {
+      "between": {
+       "field": "c_amt",
+       "high": 9999.99,
+       "low": 9000
+      }
+     }
+    ]
+   },
+   "id": "near_threshold_cash_credit",
+   "label": "near-threshold cash credit",
+   "min_count": 5,
+   "notes": [],
+   "origin": "model",
+   "preview_rows": 211,
+   "promoted_from": "explore:ex-6f6148fd06f7/f1",
+   "scope": "shared",
+   "status": "approved",
+   "subject_candidates": [
+    "src_ref",
+    "c_cp_nm",
+    "c_cp_id"
+   ],
+   "subject_field": "src_ref",
+   "text": "(c_dc_ind = 'CR' and c_chnl = 'cash' and c_amt between 9000 and 9999.99)",
+   "version": 1
+  },
+  "evidence_id": "EV-27e80e08867b0689",
+  "handle": "h_ef8a3ace9da4",
+  "hunt_id": "hunt-6d94506224c5",
+  "lead_count": 8,
+  "leads": [
+   {
+    "matches": 60,
+    "src_ref": "ID_19",
+    "total": 565090.79
+   },
+   {
+    "matches": 59,
+    "src_ref": "ID_11",
+    "total": 560269.03
+   },
+   {
+    "matches": 59,
+    "src_ref": "ID_20",
+    "total": 555785.87
+   },
+   {
+    "matches": 8,
+    "src_ref": "ID_22",
+    "total": 75788.26
+   },
+   {
+    "matches": 8,
+    "src_ref": "ID_21",
+    "total": 75329.74
+   },
+   {
+    "matches": 7,
+    "src_ref": "ID_7",
+    "total": 66169.76
+   },
+   {
+    "matches": 5,
+    "src_ref": "ID_1",
+    "total": 48259.7
+   },
+   {
+    "matches": 5,
+    "src_ref": "ID_26",
+    "total": 47643.82
+   }
+  ],
+  "leads_capped": false,
+  "min_count": 5,
+  "note": "A lead is a place to look. It is not a finding of wrongdoing, and the same pattern can be routine for a customer.",
+  "population": {
+   "rows": 1524,
+   "subjects": 30,
+   "subjects_capped": false,
+   "table": "payment_tx"
+  },
+  "query": "SELECT \"src_ref\" AS \"src_ref\", COUNT(*) AS matches, SUM(\"c_amt\") AS total FROM \"payment_tx\" WHERE (\"c_dc_ind\" = 'CR' AND \"c_chnl\" = 'cash' AND \"c_amt\" BETWEEN 9000 AND 9999.99) GROUP BY \"src_ref\" ORDER BY \"matches\" DESC LIMIT 500",
+  "ranking": "by the number of matching rows, then by total",
+  "subject_field": "src_ref"
+ },
+ "runs": {
+  "explore": {
+   "events": [
+    {
+     "event": "run_started",
+     "mode": "exploration",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 0,
+     "task": "What is in here, and what looks worth investigating?",
+     "tools": [
+      "describe",
+      "emit_view",
+      "list_sources",
+      "plan",
+      "record_finding",
+      "run_query",
+      "scratchpad",
+      "show_rows"
+     ]
+    },
+    {
+     "args": {
+      "steps": [
+       "List the tables and describe the ones that look like payments, accounts and customers",
+       "Look at activity over time and the spread of cash amounts",
+       "Look for accounts that stand out and record what is worth a person's time"
+      ]
+     },
+     "event": "tool_call",
+     "id": "c1-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 1,
+     "tool": "plan"
+    },
+    {
+     "event": "plan",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 2,
+     "steps": "1. List the tables and describe the ones that look like payments, accounts and customers\n2. Look at activity over time and the spread of cash amounts\n3. Look for accounts that stand out and record what is worth a person's time"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c1-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=plan>>>\n{\"id\": \"n1\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 3,
+     "status": "ok",
+     "summary": "plan stored",
+     "tool": "plan"
+    },
+    {
+     "args": {},
+     "event": "tool_call",
+     "id": "c1-1",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 4,
+     "tool": "list_sources"
+    },
+    {
+     "event": "schema",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 5,
+     "sources": [
+      {
+       "dialect": "sqlite",
+       "kind": "sql",
+       "objects": [
+        {
+         "name": "adj_log",
+         "rows": 23
+        },
+        {
+         "name": "customer",
+         "rows": 30
+        },
+        {
+         "name": "dim_account",
+         "rows": 30
+        },
+        {
+         "name": "payment_tx",
+         "rows": 1524
+        },
+        {
+         "name": "scr_list",
+         "rows": 3
+        }
+       ],
+       "source": "bank"
+      }
+     ]
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c1-1",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=list_sources>>>\n{\"sources\": [{\"source\": \"bank\", \"kind\": \"sql\", \"dialect\": \"sqlite\", \"objects\": [{\"name\": \"adj_log\", \"rows\": 23}, {\"name\": \"customer\", \"rows\": 30}, {\"name\": \"dim_account\", \"rows\": 30}, {\"name\": \"payment_tx\", \"rows\": 1524}, {\"name\": \"scr_list\", \"rows\": 3}]}]}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 6,
+     "status": "ok",
+     "summary": "1 sources",
+     "tool": "list_sources"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 7,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 0.0,
+      "seconds": 0.169,
+      "subtasks": 0.0,
+      "tokens": 480.0,
+      "tool_calls": 2.0,
+      "turns": 1.0
+     }
+    },
+    {
+     "args": {
+      "object": "payment_tx",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c2-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 8,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "date",
+       "name": "etl_load_ts"
+      },
+      {
+       "class": "number",
+       "name": "batch_no"
+      },
+      {
+       "class": "date",
+       "name": "c_booking_date"
+      },
+      {
+       "class": "number",
+       "name": "c_amt"
+      },
+      {
+       "class": "category",
+       "name": "c_cp_ctry"
+      },
+      {
+       "class": "token",
+       "name": "src_ref"
+      },
+      {
+       "class": "token",
+       "name": "c_trx_ref"
+      },
+      {
+       "class": "category",
+       "name": "c_dc_ind"
+      },
+      {
+       "class": "token",
+       "name": "c_cp_nm"
+      },
+      {
+       "class": "token",
+       "name": "c_cp_id"
+      },
+      {
+       "class": "category",
+       "name": "c_chnl"
+      },
+      {
+       "class": "category",
+       "name": "f10"
+      },
+      {
+       "class": "number",
+       "name": "row_ver"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [],
+     "object": "payment_tx",
+     "rows": 1524,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 9,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c2-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"payment_tx\", \"rows\": 1524, \"columns\": [{\"name\": \"etl_load_ts\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2026-07-01T02:00:00\", \"max\": \"2026-07-01T02:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"batch_no\", \"type\": \"INTEGER\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"number\", \"min\": 1000, \"max\": 1029, \"mean\": 1014.52, \"reason\": \"numeric values\"}, {\"name\": \"c_booking_date\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 175, \"class\": \"date\", \"min\": \"2026-01-01\", \"max\": \"2026-06-26\", \"value_shapes\": [{\"shape\": \"9999-99-99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"c_amt\", \"type\": \"REAL\", \"null_rate\": 0.0, \"distinct_in_sample\": 469, \"class\": \"number\", \"min\": 18.03, \"max\": 19191.55, \"mean\": 3172.0199, \"reason\": \"numeric values\"}, {\"name\": \"c_cp_ctry\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 6, \"class\": \"category\", \"values\": {\"GB\": 204, \"DE\": 121, \"IE\": 96, \"FR\": 55, \"XC\": 23, \"XB\": 1}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"src_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAA-9999\", \"share\": 1.0}], \"length_range\": [8, 8], \"reason\": \"identifier-shaped values\"}, {\"name\": \"c_trx_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 500, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"A9999+\", \"share\": 1.0}], \"length_range\": [7, 7], \"reason\": \"identifier-shaped values\"}, {\"name\": \"c_dc_ind\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"DR\": 334, \"CR\": 166}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"c_cp_nm\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 52, \"class\": \"token\", \"token_type\": \"NAME\", \"reason\": \"capitalised words, many distinct values\"}, {\"name\": \"c_cp_id\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 52, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AA-9999\", \"share\": 1.0}], \"length_range\": [7, 7], \"reason\": \"identifier-shaped values\"}, {\"name\": \"c_chnl\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 3, \"class\": \"category\", \"values\": {\"bank_transfer\": 257, \"card\": 152, \"cash\": 91}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"f10\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"category\", \"values\": {\"debit bank_transfer\": 182, \"debit card\": 152, \"credit cash\": 91, \"credit bank_transfer\": 75}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"row_ver\", \"type\": \"INTEGER\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"number\", \"min\": 1, \"max\": 2, \"mean\": 1.334, \"reason\": \"numeric values\"}], \"masked_sample\": [{\"etl_load_ts\": \"2026-07-01T02:00:00\", \"batch_no\": 1000, \"c_booking_date\": \"2026-01-01\", \"c_amt\": 279.5, \"c_cp_ctry\": \"GB\", \"src_ref\": \"ID_1\", \"c_trx_ref\": \"ID_2\", \"c_dc_ind\": \"DR\", \"c_cp_nm\": \"NAME_1\", \"c_cp_id\": \"ID_3\", \"c_chnl\": \"bank_transfer\", \"f10\": \"debit bank_transfer\", \"row_ver\": 2}, {\"etl_load_ts\": \"2026-07-01T02:00:00\", \"batch_no\": 1000, \"c_booking_date\": \"2026-01-02\", \"c_amt\": 160.45, \"c_cp_ctry\": \"GB\", \"src_ref\": \"ID_4\", \"c_trx_ref\": \"ID_5\", \"c_dc_ind\": \"DR\", \"c_cp_nm\": \"NAME_2\", \"c_cp_id\": \"ID_6\", \"c_chnl\": \"card\", \"f10\": \"debit card\", \"row_ver\": 1}, {\"etl_load_ts\": \"2026-07-01T02:00:00\", \"batch_no\": 1000, \"c_booking_date\": \"2026-01-02\", \"c_amt\": 159.23, \"c_cp_ctry\": \"IE\", \"src_ref\": \"ID_7\", \"c_trx_ref\": \"ID_8\", \"c_dc_ind\": \"CR\", \"c_cp_nm\": \"NAME_3\", \"c_cp_id\": \"ID_9\", \"c_chnl\": \"cash\", \"f10\": \"credit cash\", \"row_ver\": 2}], \"likely_joins\": [], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 10,
+     "status": "ok",
+     "summary": "described payment_tx",
+     "tool": "describe"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 11,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 500.0,
+      "seconds": 0.605,
+      "subtasks": 0.0,
+      "tokens": 960.0,
+      "tool_calls": 3.0,
+      "turns": 2.0
+     }
+    },
+    {
+     "args": {
+      "object": "dim_account",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c3-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 12,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "category",
+       "name": "curr_cd"
+      },
+      {
+       "class": "date",
+       "name": "opened"
+      },
+      {
+       "class": "category",
+       "name": "f03"
+      },
+      {
+       "class": "category",
+       "name": "src_sys"
+      },
+      {
+       "class": "token",
+       "name": "rec_hash"
+      },
+      {
+       "class": "token",
+       "name": "account_id"
+      },
+      {
+       "class": "category",
+       "name": "flg_x1"
+      },
+      {
+       "class": "token",
+       "name": "c_cif"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [
+      {
+       "left": "payment_tx.src_ref",
+       "overlap": 1.0,
+       "right": "dim_account.account_id"
+      }
+     ],
+     "object": "dim_account",
+     "rows": 30,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 13,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c3-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"dim_account\", \"rows\": 30, \"columns\": [{\"name\": \"curr_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"GBP\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"opened\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2024-03-01T00:00:00\", \"max\": \"2024-03-01T00:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"f03\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"current\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"src_sys\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"CORE1\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"rec_hash\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"9999a9999+aa9999\", \"share\": 0.03}, {\"shape\": \"9aaa999aa9a99a99\", \"share\": 0.03}, {\"shape\": \"99a99a999a9999a9\", \"share\": 0.03}], \"length_range\": [16, 16], \"reason\": \"identifier-shaped, many distinct values\"}, {\"name\": \"account_id\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAA-9999\", \"share\": 1.0}], \"length_range\": [8, 8], \"reason\": \"identifier-shaped values\"}, {\"name\": \"flg_x1\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"N\": 21, \"Y\": 9}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"c_cif\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAAA-9999\", \"share\": 1.0}], \"length_range\": [9, 9], \"reason\": \"identifier-shaped values\"}], \"masked_sample\": [{\"curr_cd\": \"GBP\", \"opened\": \"2024-03-01T00:00:00\", \"f03\": \"current\", \"src_sys\": \"CORE1\", \"rec_hash\": \"ID_10\", \"account_id\": \"ID_11\", \"flg_x1\": \"N\", \"c_cif\": \"ID_12\"}, {\"curr_cd\": \"GBP\", \"opened\": \"2024-03-01T00:00:00\", \"f03\": \"current\", \"src_sys\": \"CORE1\", \"rec_hash\": \"ID_13\", \"account_id\": \"ID_14\", \"flg_x1\": \"N\", \"c_cif\": \"ID_15\"}, {\"curr_cd\": \"GBP\", \"opened\": \"2024-03-01T00:00:00\", \"f03\": \"current\", \"src_sys\": \"CORE1\", \"rec_hash\": \"ID_16\", \"account_id\": \"ID_17\", \"flg_x1\": \"N\", \"c_cif\": \"ID_18\"}], \"likely_joins\": [{\"left\": \"payment_tx.src_ref\", \"right\": \"dim_account.account_id\", \"overlap\": 1.0}], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 14,
+     "status": "ok",
+     "summary": "described dim_account",
+     "tool": "describe"
+    },
+    {
+     "args": {
+      "object": "customer",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c3-1",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 15,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "category",
+       "name": "f10"
+      },
+      {
+       "class": "category",
+       "name": "ctry"
+      },
+      {
+       "class": "category",
+       "name": "risk_cd"
+      },
+      {
+       "class": "token",
+       "name": "rec_hash"
+      },
+      {
+       "class": "number",
+       "name": "exp_mth_turnover"
+      },
+      {
+       "class": "category",
+       "name": "f03"
+      },
+      {
+       "class": "number",
+       "name": "row_ver"
+      },
+      {
+       "class": "date",
+       "name": "cust_since"
+      },
+      {
+       "class": "category",
+       "name": "f09"
+      },
+      {
+       "class": "category",
+       "name": "occupation"
+      },
+      {
+       "class": "token",
+       "name": "client_name"
+      },
+      {
+       "class": "token",
+       "name": "cust_id"
+      },
+      {
+       "class": "date",
+       "name": "etl_load_ts"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [
+      {
+       "left": "dim_account.rec_hash",
+       "overlap": 1.0,
+       "right": "customer.rec_hash"
+      },
+      {
+       "left": "dim_account.c_cif",
+       "overlap": 1.0,
+       "right": "customer.cust_id"
+      }
+     ],
+     "object": "customer",
+     "rows": 30,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 16,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c3-1",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"customer\", \"rows\": 30, \"columns\": [{\"name\": \"f10\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 3, \"class\": \"category\", \"values\": {\"active\": 22, \"dormant\": 7, \"closed\": 1}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"ctry\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"GB\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"risk_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"B\": 23, \"A\": 7}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"rec_hash\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"9999a9999+aa9999\", \"share\": 0.03}, {\"shape\": \"9aaa999aa9a99a99\", \"share\": 0.03}, {\"shape\": \"99a99a999a9999a9\", \"share\": 0.03}], \"length_range\": [16, 16], \"reason\": \"identifier-shaped, many distinct values\"}, {\"name\": \"exp_mth_turnover\", \"type\": \"REAL\", \"null_rate\": 0.0, \"distinct_in_sample\": 16, \"class\": \"number\", \"min\": 3100.0, \"max\": 110000.0, \"mean\": 20583.3333, \"reason\": \"numeric values\"}, {\"name\": \"f03\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"I\": 24, \"B\": 6}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"row_ver\", \"type\": \"INTEGER\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"number\", \"min\": 1, \"max\": 2, \"mean\": 1.3333, \"reason\": \"numeric values\"}, {\"name\": \"cust_since\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2024-03-01T00:00:00\", \"max\": \"2024-03-01T00:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"f09\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"category\", \"values\": {\"R1\": 13, \"W2\": 9, \"R2\": 6, \"W1\": 2}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"occupation\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 6, \"class\": \"category\", \"values\": {\"teacher\": 7, \"nurse\": 7, \"cash-intensive retail\": 6, \"analyst\": 5, \"driver\": 3, \"electrician\": 2}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"client_name\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"NAME\", \"reason\": \"name suggests an identifying field\"}, {\"name\": \"cust_id\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAAA-9999\", \"share\": 1.0}], \"length_range\": [9, 9], \"reason\": \"identifier-shaped values\"}, {\"name\": \"etl_load_ts\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2026-07-01T02:00:00\", \"max\": \"2026-07-01T02:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}], \"masked_sample\": [{\"f10\": \"active\", \"ctry\": \"GB\", \"risk_cd\": \"B\", \"rec_hash\": \"ID_10\", \"exp_mth_turnover\": 110000.0, \"f03\": \"B\", \"row_ver\": 2, \"cust_since\": \"2024-03-01T00:00:00\", \"f09\": \"W1\", \"occupation\": \"cash-intensive retail\", \"client_name\": \"NAME_4\", \"cust_id\": \"ID_12\", \"etl_load_ts\": \"2026-07-01T02:00:00\"}, {\"f10\": \"dormant\", \"ctry\": \"GB\", \"risk_cd\": \"B\", \"rec_hash\": \"ID_13\", \"exp_mth_turnover\": 5800.0, \"f03\": \"I\", \"row_ver\": 1, \"cust_since\": \"2024-03-01T00:00:00\", \"f09\": \"R1\", \"occupation\": \"analyst\", \"client_name\": \"NAME_5\", \"cust_id\": \"ID_15\", \"etl_load_ts\": \"2026-07-01T02:00:00\"}, {\"f10\": \"dormant\", \"ctry\": \"GB\", \"risk_cd\": \"B\", \"rec_hash\": \"ID_16\", \"exp_mth_turnover\": 3800.0, \"f03\": \"I\", \"row_ver\": 2, \"cust_since\": \"2024-03-01T00:00:00\", \"f09\": \"W2\", \"occupation\": \"teacher\", \"client_name\": \"NAME_6\", \"cust_id\": \"ID_18\", \"etl_load_ts\": \"2026-07-01T02:00:00\"}], \"likely_joins\": [{\"left\": \"dim_account.rec_hash\", \"right\": \"customer.rec_hash\", \"overlap\": 1.0}, {\"left\": \"dim_account.c_cif\", \"right\": \"customer.cust_id\", \"overlap\": 1.0}], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 17,
+     "status": "ok",
+     "summary": "described customer",
+     "tool": "describe"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 18,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 560.0,
+      "seconds": 1.009,
+      "subtasks": 0.0,
+      "tokens": 1440.0,
+      "tool_calls": 5.0,
+      "turns": 3.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "activity over time",
+      "source": "bank",
+      "statement": "SELECT substr(c_booking_date, 1, 7) AS month, COUNT(*) AS payments, ROUND(SUM(c_amt), 2) AS total FROM payment_tx GROUP BY substr(c_booking_date, 1, 7) ORDER BY month"
+     },
+     "event": "tool_call",
+     "id": "c4-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 19,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_e39daecc5b70",
+     "language": "sql",
+     "query_id": "q1",
+     "row_count": 6,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 20,
+     "source": "bank",
+     "text": "SELECT substr(c_booking_date, 1, 7) AS month, COUNT(*) AS payments, ROUND(SUM(c_amt), 2) AS total FROM payment_tx GROUP BY substr(c_booking_date, 1, 7) ORDER BY month"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_e39daecc5b70",
+     "id": "c4-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=run_query>>>\n{\"handle\": \"h_e39daecc5b70\", \"query_id\": \"q1\", \"row_count\": 6, \"truncated\": false, \"columns\": [{\"name\": \"month\", \"class\": \"date\"}, {\"name\": \"payments\", \"class\": \"number\"}, {\"name\": \"total\", \"class\": \"number\"}], \"summary\": {\"row_count\": 6, \"columns\": [{\"name\": \"month\", \"role\": \"time\", \"type\": \"text\"}, {\"name\": \"payments\", \"role\": \"measure\", \"type\": \"number\"}, {\"name\": \"total\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"payments\": {\"min\": 229, \"max\": 303, \"sum\": 1524, \"n\": 6}, \"total\": {\"min\": 676045.89, \"max\": 1372769.35, \"sum\": 5010609.94, \"n\": 6}}, \"categories\": {\"month\": {\"2026-01\": 1, \"2026-02\": 1, \"2026-03\": 1, \"2026-04\": 1, \"2026-05\": 1, \"2026-06\": 1}}, \"sample\": [{\"month\": \"2026-01\", \"payments\": 262, \"total\": 724902.55}, {\"month\": \"2026-02\", \"payments\": 236, \"total\": 676045.89}, {\"month\": \"2026-03\", \"payments\": 246, \"total\": 770782.07}, {\"month\": \"2026-04\", \"payments\": 248, \"total\": 748019.45}, {\"month\": \"2026-05\", \"payments\": 229, \"total\": 718090.63}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 21,
+     "status": "ok",
+     "summary": "6 rows",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 22,
+     "used": {
+      "bytes": 451.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 1.0,
+      "rows": 566.0,
+      "seconds": 1.155,
+      "subtasks": 0.0,
+      "tokens": 1920.0,
+      "tool_calls": 6.0,
+      "turns": 4.0
+     }
+    },
+    {
+     "args": {
+      "spec": {
+       "body": {
+        "series": [
+         {
+          "field": "payments",
+          "mark": "bar"
+         }
+        ],
+        "x": "month"
+       },
+       "data": {
+        "handle": "h_e39daecc5b70"
+       },
+       "kind": "timeseries",
+       "title": "Payments per month"
+      }
+     },
+     "event": "tool_call",
+     "id": "c5-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 23,
+     "tool": "emit_view"
+    },
+    {
+     "event": "view",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 24,
+     "spec": {
+      "a11y": {
+       "summary": "Time series of 6 rows. Columns: month, payments, total. payments: total 1524, from 229 to 303."
+      },
+      "body": {
+       "series": [
+        {
+         "field": "payments",
+         "mark": "bar"
+        }
+       ],
+       "x": "month"
+      },
+      "data": {
+       "handle": "h_e39daecc5b70",
+       "rowCount": 6,
+       "sampled": false
+      },
+      "evidence": [
+       "EV-c415506b03901ac2"
+      ],
+      "id": "vs_d3eec51efb",
+      "kind": "timeseries",
+      "notice": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+      "provenance": {
+       "engine": "explore",
+       "node": "explore",
+       "runId": "ex-6f6148fd06f7"
+      },
+      "specVersion": "1.0",
+      "title": "Payments per month"
+     }
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c5-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=emit_view>>>\n{\"view_id\": \"vs_d3eec51efb\", \"shown\": true}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 25,
+     "status": "ok",
+     "summary": "view timeseries",
+     "tool": "emit_view"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 26,
+     "used": {
+      "bytes": 451.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 1.0,
+      "rows": 566.0,
+      "seconds": 1.253,
+      "subtasks": 0.0,
+      "tokens": 2400.0,
+      "tool_calls": 7.0,
+      "turns": 5.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "spread of cash credits",
+      "source": "bank",
+      "statement": "SELECT c_amt AS cash_amount FROM payment_tx WHERE c_dc_ind = 'CR' AND c_chnl = 'cash'"
+     },
+     "event": "tool_call",
+     "id": "c6-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 27,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_2a83141eb54e",
+     "language": "sql",
+     "query_id": "q2",
+     "row_count": 293,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 28,
+     "source": "bank",
+     "text": "SELECT c_amt AS cash_amount FROM payment_tx WHERE c_dc_ind = 'CR' AND c_chnl = 'cash'"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_2a83141eb54e",
+     "id": "c6-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=run_query>>>\n{\"handle\": \"h_2a83141eb54e\", \"query_id\": \"q2\", \"row_count\": 293, \"truncated\": false, \"columns\": [{\"name\": \"cash_amount\", \"class\": \"number\"}], \"summary\": {\"row_count\": 293, \"columns\": [{\"name\": \"cash_amount\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"cash_amount\": {\"min\": 59.88, \"max\": 9936.54, \"sum\": 2025789.74, \"n\": 293}}, \"categories\": {}, \"sample\": [{\"cash_amount\": 9617.52}, {\"cash_amount\": 159.23}, {\"cash_amount\": 530.59}, {\"cash_amount\": 9509.71}, {\"cash_amount\": 398.5}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 29,
+     "status": "ok",
+     "summary": "293 rows",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 30,
+     "used": {
+      "bytes": 7368.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 2.0,
+      "rows": 859.0,
+      "seconds": 1.369,
+      "subtasks": 0.0,
+      "tokens": 2880.0,
+      "tool_calls": 8.0,
+      "turns": 6.0
+     }
+    },
+    {
+     "args": {
+      "spec": {
+       "body": {
+        "bins": 24,
+        "field": "cash_amount"
+       },
+       "data": {
+        "handle": "h_2a83141eb54e"
+       },
+       "kind": "distribution",
+       "title": "Spread of cash credit amounts"
+      }
+     },
+     "event": "tool_call",
+     "id": "c7-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 31,
+     "tool": "emit_view"
+    },
+    {
+     "event": "view",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 32,
+     "spec": {
+      "a11y": {
+       "summary": "Distribution of 293 rows. Columns: cash_amount. cash_amount: total 2025789.74, from 59.88 to 9936.54."
+      },
+      "body": {
+       "bins": 24,
+       "field": "cash_amount"
+      },
+      "data": {
+       "handle": "h_2a83141eb54e",
+       "rowCount": 293,
+       "sampled": false
+      },
+      "evidence": [
+       "EV-250be51054089aff"
+      ],
+      "id": "vs_da3e00711b",
+      "kind": "distribution",
+      "notice": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+      "provenance": {
+       "engine": "explore",
+       "node": "explore",
+       "runId": "ex-6f6148fd06f7"
+      },
+      "specVersion": "1.0",
+      "title": "Spread of cash credit amounts"
+     }
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c7-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=emit_view>>>\n{\"view_id\": \"vs_da3e00711b\", \"shown\": true}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 33,
+     "status": "ok",
+     "summary": "view distribution",
+     "tool": "emit_view"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 34,
+     "used": {
+      "bytes": 7368.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 2.0,
+      "rows": 859.0,
+      "seconds": 1.45,
+      "subtasks": 0.0,
+      "tokens": 3360.0,
+      "tool_calls": 9.0,
+      "turns": 7.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "names starting with A",
+      "source": "bank",
+      "statement": "SELECT client_name FROM customer WHERE client_name LIKE 'A%'"
+     },
+     "event": "tool_call",
+     "id": "c8-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 35,
+     "tool": "run_query"
+    },
+    {
+     "code": "pattern_on_identifier",
+     "event": "refusal",
+     "reason": "an identifying or free-text column can only be selected, grouped by, counted, or compared with = or IN; ranges, patterns, functions, ordering and aggregates over it are not allowed, because their results depend on the text itself",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 36,
+     "status": "refused",
+     "tool": "run_query"
+    },
+    {
+     "code": "pattern_on_identifier",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c8-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=run_query>>>\n{\"error\": \"pattern_on_identifier\", \"message\": \"an identifying or free-text column can only be selected, grouped by, counted, or compared with = or IN; ranges, patterns, functions, ordering and aggregates over it are not allowed, because their results depend on the text itself\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 37,
+     "status": "refused",
+     "summary": "",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 38,
+     "used": {
+      "bytes": 7368.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 3.0,
+      "rows": 859.0,
+      "seconds": 1.544,
+      "subtasks": 0.0,
+      "tokens": 3840.0,
+      "tool_calls": 10.0,
+      "turns": 8.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "accounts with repeated near-threshold cash",
+      "source": "bank",
+      "statement": "SELECT src_ref AS account, COUNT(*) AS credits, ROUND(SUM(c_amt), 2) AS total FROM payment_tx WHERE c_dc_ind = 'CR' AND c_chnl = 'cash' AND c_amt >= 9000 AND c_amt < 10000 GROUP BY src_ref HAVING COUNT(*) >= 5 ORDER BY credits DESC"
+     },
+     "event": "tool_call",
+     "id": "c9-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 39,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_4e612a2733b2",
+     "language": "sql",
+     "query_id": "q3",
+     "row_count": 8,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 40,
+     "source": "bank",
+     "text": "SELECT src_ref AS account, COUNT(*) AS credits, ROUND(SUM(c_amt), 2) AS total FROM payment_tx WHERE c_dc_ind = 'CR' AND c_chnl = 'cash' AND c_amt >= 9000 AND c_amt < 10000 GROUP BY src_ref HAVING COUNT(*) >= 5 ORDER BY credits DESC"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_4e612a2733b2",
+     "id": "c9-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=run_query>>>\n{\"handle\": \"h_4e612a2733b2\", \"query_id\": \"q3\", \"row_count\": 8, \"truncated\": false, \"columns\": [{\"name\": \"account\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"credits\", \"class\": \"number\"}, {\"name\": \"total\", \"class\": \"number\"}], \"summary\": {\"row_count\": 8, \"columns\": [{\"name\": \"account\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"credits\", \"role\": \"measure\", \"type\": \"number\"}, {\"name\": \"total\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"credits\": {\"min\": 5, \"max\": 60, \"sum\": 211, \"n\": 8}, \"total\": {\"min\": 47643.82, \"max\": 565090.79, \"sum\": 1994336.97, \"n\": 8}}, \"categories\": {}, \"sample\": [{\"account\": \"ID_19\", \"credits\": 60, \"total\": 565090.79}, {\"account\": \"ID_11\", \"credits\": 59, \"total\": 560269.03}, {\"account\": \"ID_20\", \"credits\": 59, \"total\": 555785.87}, {\"account\": \"ID_21\", \"credits\": 8, \"total\": 75329.74}, {\"account\": \"ID_22\", \"credits\": 8, \"total\": 75788.26}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 41,
+     "status": "ok",
+     "summary": "8 rows",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 42,
+     "used": {
+      "bytes": 7952.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 4.0,
+      "rows": 867.0,
+      "seconds": 1.732,
+      "subtasks": 0.0,
+      "tokens": 4320.0,
+      "tool_calls": 11.0,
+      "turns": 9.0
+     }
+    },
+    {
+     "args": {
+      "caveats": [
+       "The threshold and the minimum count were chosen by the assistant."
+      ],
+      "concept_draft": {
+       "description": "A cash credit of 9,000 or more and under 10,000.",
+       "entity": "payment_tx",
+       "expr": {
+        "all": [
+         {
+          "eq": {
+           "field": "c_dc_ind",
+           "value": "CR"
+          }
+         },
+         {
+          "eq": {
+           "field": "c_chnl",
+           "value": "cash"
+          }
+         },
+         {
+          "between": {
+           "field": "c_amt",
+           "high": 9999.99,
+           "low": 9000
+          }
+         }
+        ]
+       },
+       "id": "near_threshold_cash_credit",
+       "label": "near-threshold cash credit"
+      },
+      "confidence": "medium",
+      "handles": [
+       "h_4e612a2733b2"
+      ],
+      "queries": [
+       "q3"
+      ],
+      "statement": "8 accounts each have several cash credits between nine and ten thousand. Some may be businesses for which this is routine.",
+      "title": "Repeated cash credits just under a round threshold"
+     },
+     "event": "tool_call",
+     "id": "c10-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 43,
+     "tool": "record_finding"
+    },
+    {
+     "event": "finding",
+     "finding": {
+      "basis": "exploratory",
+      "caveats": [
+       "The threshold and the minimum count were chosen by the assistant."
+      ],
+      "concept_draft": {
+       "citations": [],
+       "description": "A cash credit of 9,000 or more and under 10,000.",
+       "effective_from": null,
+       "effective_to": null,
+       "entity": "payment_tx",
+       "examples": [],
+       "expr": {
+        "all": [
+         {
+          "eq": {
+           "field": "c_dc_ind",
+           "value": "CR"
+          }
+         },
+         {
+          "eq": {
+           "field": "c_chnl",
+           "value": "cash"
+          }
+         },
+         {
+          "between": {
+           "field": "c_amt",
+           "high": 9999.99,
+           "low": 9000
+          }
+         }
+        ]
+       },
+       "id": "near_threshold_cash_credit",
+       "label": "near-threshold cash credit",
+       "near_misses": [],
+       "owner": "",
+       "parameters": [],
+       "synonyms": [],
+       "tests": [],
+       "type": "predicate"
+      },
+      "confidence": "medium",
+      "figures": [
+       {
+        "handle": "h_4e612a2733b2",
+        "value": 8.0
+       }
+      ],
+      "flags": [],
+      "handles": [
+       "h_4e612a2733b2"
+      ],
+      "id": "f1",
+      "queries": [
+       "q3"
+      ],
+      "statement": "8 accounts each have several cash credits between nine and ten thousand. Some may be businesses for which this is routine.",
+      "step": 12,
+      "title": "Repeated cash credits just under a round threshold"
+     },
+     "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 44
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c10-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=record_finding>>>\n{\"finding_id\": \"f1\", \"flags\": [], \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 45,
+     "status": "ok",
+     "summary": "finding f1",
+     "tool": "record_finding"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 46,
+     "used": {
+      "bytes": 7952.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 4.0,
+      "rows": 867.0,
+      "seconds": 1.83,
+      "subtasks": 0.0,
+      "tokens": 4800.0,
+      "tool_calls": 12.0,
+      "turns": 10.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "payments to X country codes",
+      "source": "bank",
+      "statement": "SELECT src_ref AS account, COUNT(*) AS payments, ROUND(SUM(c_amt), 2) AS total FROM payment_tx WHERE c_dc_ind = 'DR' AND c_cp_ctry IN ('XA', 'XB', 'XC') GROUP BY src_ref ORDER BY total DESC"
+     },
+     "event": "tool_call",
+     "id": "c11-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 47,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_45386f7e29d1",
+     "language": "sql",
+     "query_id": "q4",
+     "row_count": 6,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 48,
+     "source": "bank",
+     "text": "SELECT src_ref AS account, COUNT(*) AS payments, ROUND(SUM(c_amt), 2) AS total FROM payment_tx WHERE c_dc_ind = 'DR' AND c_cp_ctry IN ('XA', 'XB', 'XC') GROUP BY src_ref ORDER BY total DESC"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_45386f7e29d1",
+     "id": "c11-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=run_query>>>\n{\"handle\": \"h_45386f7e29d1\", \"query_id\": \"q4\", \"row_count\": 6, \"truncated\": false, \"columns\": [{\"name\": \"account\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"payments\", \"class\": \"number\"}, {\"name\": \"total\", \"class\": \"number\"}], \"summary\": {\"row_count\": 6, \"columns\": [{\"name\": \"account\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"payments\", \"role\": \"measure\", \"type\": \"number\"}, {\"name\": \"total\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"payments\": {\"min\": 3, \"max\": 26, \"sum\": 68, \"n\": 6}, \"total\": {\"min\": 14591.03, \"max\": 77256.29, \"sum\": 260513.57, \"n\": 6}}, \"categories\": {}, \"sample\": [{\"account\": \"ID_4\", \"payments\": 26, \"total\": 77256.29}, {\"account\": \"ID_14\", \"payments\": 3, \"total\": 14591.03}, {\"account\": \"ID_23\", \"payments\": 4, \"total\": 29088.28}, {\"account\": \"ID_24\", \"payments\": 25, \"total\": 75424.05}, {\"account\": \"ID_25\", \"payments\": 5, \"total\": 31558.0}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 49,
+     "status": "ok",
+     "summary": "6 rows",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 50,
+     "used": {
+      "bytes": 8393.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 873.0,
+      "seconds": 1.995,
+      "subtasks": 0.0,
+      "tokens": 5280.0,
+      "tool_calls": 13.0,
+      "turns": 11.0
+     }
+    },
+    {
+     "args": {
+      "spec": {
+       "body": {
+        "columns": [
+         {
+          "field": "account"
+         },
+         {
+          "field": "payments"
+         },
+         {
+          "field": "total"
+         }
+        ]
+       },
+       "data": {
+        "handle": "h_45386f7e29d1"
+       },
+       "kind": "table",
+       "title": "Accounts paying X country codes"
+      }
+     },
+     "event": "tool_call",
+     "id": "c12-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 51,
+     "tool": "emit_view"
+    },
+    {
+     "event": "view",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 52,
+     "spec": {
+      "a11y": {
+       "summary": "Table of 6 rows. Columns: account, payments, total."
+      },
+      "body": {
+       "columns": [
+        {
+         "field": "account"
+        },
+        {
+         "field": "payments"
+        },
+        {
+         "field": "total"
+        }
+       ]
+      },
+      "data": {
+       "handle": "h_45386f7e29d1",
+       "rowCount": 6,
+       "sampled": false
+      },
+      "evidence": [
+       "EV-2554b7b75cecc162"
+      ],
+      "id": "vs_c3c5a31966",
+      "kind": "table",
+      "notice": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+      "provenance": {
+       "engine": "explore",
+       "node": "explore",
+       "runId": "ex-6f6148fd06f7"
+      },
+      "specVersion": "1.0",
+      "title": "Accounts paying X country codes"
+     }
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c12-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=emit_view>>>\n{\"view_id\": \"vs_c3c5a31966\", \"shown\": true}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 53,
+     "status": "ok",
+     "summary": "view table",
+     "tool": "emit_view"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 54,
+     "used": {
+      "bytes": 8393.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 873.0,
+      "seconds": 2.093,
+      "subtasks": 0.0,
+      "tokens": 5760.0,
+      "tool_calls": 14.0,
+      "turns": 12.0
+     }
+    },
+    {
+     "args": {
+      "caveats": [
+       "The meaning of the country codes is assumed."
+      ],
+      "concept_draft": {
+       "description": "A debit to one of the country codes XA, XB or XC.",
+       "entity": "payment_tx",
+       "expr": {
+        "all": [
+         {
+          "eq": {
+           "field": "c_dc_ind",
+           "value": "DR"
+          }
+         },
+         {
+          "in": {
+           "field": "c_cp_ctry",
+           "values": [
+            "XA",
+            "XB",
+            "XC"
+           ]
+          }
+         }
+        ]
+       },
+       "id": "payment_to_x_country",
+       "label": "payment to X country"
+      },
+      "confidence": "low",
+      "handles": [
+       "h_45386f7e29d1"
+      ],
+      "queries": [
+       "q4"
+      ],
+      "statement": "6 accounts send money to the three country codes that start with X. The amounts differ widely between accounts.",
+      "title": "Payments out to listed high-risk country codes"
+     },
+     "event": "tool_call",
+     "id": "c13-0",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 55,
+     "tool": "record_finding"
+    },
+    {
+     "event": "finding",
+     "finding": {
+      "basis": "exploratory",
+      "caveats": [
+       "The meaning of the country codes is assumed."
+      ],
+      "concept_draft": {
+       "citations": [],
+       "description": "A debit to one of the country codes XA, XB or XC.",
+       "effective_from": null,
+       "effective_to": null,
+       "entity": "payment_tx",
+       "examples": [],
+       "expr": {
+        "all": [
+         {
+          "eq": {
+           "field": "c_dc_ind",
+           "value": "DR"
+          }
+         },
+         {
+          "in": {
+           "field": "c_cp_ctry",
+           "values": [
+            "XA",
+            "XB",
+            "XC"
+           ]
+          }
+         }
+        ]
+       },
+       "id": "payment_to_x_country",
+       "label": "payment to X country",
+       "near_misses": [],
+       "owner": "",
+       "parameters": [],
+       "synonyms": [],
+       "tests": [],
+       "type": "predicate"
+      },
+      "confidence": "low",
+      "figures": [
+       {
+        "handle": "h_45386f7e29d1",
+        "value": 6.0
+       }
+      ],
+      "flags": [],
+      "handles": [
+       "h_45386f7e29d1"
+      ],
+      "id": "f2",
+      "queries": [
+       "q4"
+      ],
+      "statement": "6 accounts send money to the three country codes that start with X. The amounts differ widely between accounts.",
+      "step": 15,
+      "title": "Payments out to listed high-risk country codes"
+     },
+     "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 56
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c13-0",
+     "model_saw": "<<<ELLA-DATA 86557f77da80 tool=record_finding>>>\n{\"finding_id\": \"f2\", \"flags\": [], \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 86557f77da80>>>",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 57,
+     "status": "ok",
+     "summary": "finding f2",
+     "tool": "record_finding"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 58,
+     "used": {
+      "bytes": 8393.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 873.0,
+      "seconds": 2.168,
+      "subtasks": 0.0,
+      "tokens": 6240.0,
+      "tool_calls": 15.0,
+      "turns": 13.0
+     }
+    },
+    {
+     "event": "assistant_text",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 59,
+     "text": "I recorded two things worth a look: repeated cash credits just under a round threshold, and payments out to the X country codes. I did not establish whether either is routine for the customers concerned. Everything here is exploratory."
+    },
+    {
+     "answer": "I recorded two things worth a look: repeated cash credits just under a round threshold, and payments out to the X country codes. I did not establish whether either is routine for the customers concerned. Everything here is exploratory.",
+     "detail": "",
+     "event": "run_finished",
+     "run_id": "ex-6f6148fd06f7",
+     "seq": 60,
+     "status": "done",
+     "usage": {
+      "bytes": 8393.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 873.0,
+      "seconds": 2.203,
+      "subtasks": 0.0,
+      "tokens": 6720.0,
+      "tool_calls": 15.0,
+      "turns": 14.0
+     }
+    }
+   ],
+   "run": {
+    "basis": "exploratory",
+    "created_at": "2026-12-07T09:06:40+00:00",
+    "finished_at": "2026-12-07T09:06:43+00:00",
+    "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+    "model_id": "scripted/explore",
+    "owner": "ann",
+    "question": "What is in here, and what looks worth investigating?",
+    "run_id": "ex-6f6148fd06f7",
+    "source": "bank",
+    "status": "done",
+    "use_case": "explore"
+   }
+  },
+  "qa_review": {
+   "events": [
+    {
+     "event": "run_started",
+     "mode": "exploration",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 0,
+     "task": "Sample the alerts people have already decided, compare each decision with the evidence behind it, and report where you disagree.",
+     "tools": [
+      "describe",
+      "emit_view",
+      "list_sources",
+      "plan",
+      "record_finding",
+      "run_query",
+      "scratchpad",
+      "show_rows"
+     ]
+    },
+    {
+     "args": {
+      "steps": [
+       "Read the log of decided alerts and take a sample",
+       "For each rule, total the payments behind the sampled alerts",
+       "Record where the recorded decision and the evidence disagree"
+      ]
+     },
+     "event": "tool_call",
+     "id": "c1-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 1,
+     "tool": "plan"
+    },
+    {
+     "event": "plan",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 2,
+     "steps": "1. Read the log of decided alerts and take a sample\n2. For each rule, total the payments behind the sampled alerts\n3. Record where the recorded decision and the evidence disagree"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c1-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=plan>>>\n{\"id\": \"n1\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 3,
+     "status": "ok",
+     "summary": "plan stored",
+     "tool": "plan"
+    },
+    {
+     "args": {},
+     "event": "tool_call",
+     "id": "c1-1",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 4,
+     "tool": "list_sources"
+    },
+    {
+     "event": "schema",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 5,
+     "sources": [
+      {
+       "dialect": "sqlite",
+       "kind": "sql",
+       "objects": [
+        {
+         "name": "adj_log",
+         "rows": 23
+        },
+        {
+         "name": "customer",
+         "rows": 30
+        },
+        {
+         "name": "dim_account",
+         "rows": 30
+        },
+        {
+         "name": "payment_tx",
+         "rows": 1524
+        },
+        {
+         "name": "scr_list",
+         "rows": 3
+        }
+       ],
+       "source": "bank"
+      }
+     ]
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c1-1",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=list_sources>>>\n{\"sources\": [{\"source\": \"bank\", \"kind\": \"sql\", \"dialect\": \"sqlite\", \"objects\": [{\"name\": \"adj_log\", \"rows\": 23}, {\"name\": \"customer\", \"rows\": 30}, {\"name\": \"dim_account\", \"rows\": 30}, {\"name\": \"payment_tx\", \"rows\": 1524}, {\"name\": \"scr_list\", \"rows\": 3}]}]}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 6,
+     "status": "ok",
+     "summary": "1 sources",
+     "tool": "list_sources"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 7,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 0.0,
+      "seconds": 0.189,
+      "subtasks": 0.0,
+      "tokens": 480.0,
+      "tool_calls": 2.0,
+      "turns": 1.0
+     }
+    },
+    {
+     "args": {
+      "object": "adj_log",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c2-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 8,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "token",
+       "name": "al_ref"
+      },
+      {
+       "class": "token",
+       "name": "subj_ref"
+      },
+      {
+       "class": "category",
+       "name": "rule_cd"
+      },
+      {
+       "class": "date",
+       "name": "win_from"
+      },
+      {
+       "class": "date",
+       "name": "win_to"
+      },
+      {
+       "class": "category",
+       "name": "outcome_cd"
+      },
+      {
+       "class": "category",
+       "name": "reason_cd"
+      },
+      {
+       "class": "date",
+       "name": "decided_on"
+      },
+      {
+       "class": "category",
+       "name": "rvw_by"
+      },
+      {
+       "class": "text",
+       "name": "rationale"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [
+      {
+       "left": "payment_tx.src_ref",
+       "overlap": 1.0,
+       "right": "adj_log.subj_ref"
+      },
+      {
+       "left": "dim_account.account_id",
+       "overlap": 1.0,
+       "right": "adj_log.subj_ref"
+      }
+     ],
+     "object": "adj_log",
+     "rows": 23,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 9,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c2-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"adj_log\", \"rows\": 23, \"columns\": [{\"name\": \"al_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 23, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AA-9999+\", \"share\": 1.0}], \"length_range\": [8, 8], \"reason\": \"identifier-shaped values\"}, {\"name\": \"subj_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 23, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAA-9999\", \"share\": 1.0}], \"length_range\": [8, 8], \"reason\": \"identifier-shaped values\"}, {\"name\": \"rule_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"category\", \"values\": {\"STRUCT-CASH\": 8, \"RAPID-MOVEMENT\": 7, \"HIGH-RISK-GEO\": 6, \"WATCHLIST-PAYMENT\": 2}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"win_from\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2026-06-15\", \"max\": \"2026-06-15\", \"value_shapes\": [{\"shape\": \"9999-99-99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"win_to\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2026-06-28\", \"max\": \"2026-06-28\", \"value_shapes\": [{\"shape\": \"9999-99-99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"outcome_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"ESCALATED\": 13, \"CLOSED\": 10}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"reason_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"category\", \"values\": {\"PATTERN_CONFIRMED\": 11, \"EXPECTED_ACTIVITY\": 8, \"KNOWN_COUNTERPARTY\": 2, \"LISTED_PARTY\": 2}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"decided_on\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 20, \"class\": \"date\", \"min\": \"2026-07-01\", \"max\": \"2026-07-20\", \"value_shapes\": [{\"shape\": \"9999-99-99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"rvw_by\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 3, \"class\": \"category\", \"values\": {\"R1\": 8, \"R2\": 8, \"R3\": 7}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"rationale\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"text\", \"length_range\": [55, 69], \"reason\": \"long or sentence-like\"}], \"masked_sample\": [{\"al_ref\": \"ID_28\", \"subj_ref\": \"ID_11\", \"rule_cd\": \"STRUCT-CASH\", \"win_from\": \"2026-06-15\", \"win_to\": \"2026-06-28\", \"outcome_cd\": \"CLOSED\", \"reason_cd\": \"EXPECTED_ACTIVITY\", \"decided_on\": \"2026-07-01\", \"rvw_by\": \"R1\", \"rationale\": \"TEXT_1 [free text withheld: no approved redactor]\"}, {\"al_ref\": \"ID_29\", \"subj_ref\": \"ID_14\", \"rule_cd\": \"HIGH-RISK-GEO\", \"win_from\": \"2026-06-15\", \"win_to\": \"2026-06-28\", \"outcome_cd\": \"CLOSED\", \"reason_cd\": \"KNOWN_COUNTERPARTY\", \"decided_on\": \"2026-07-02\", \"rvw_by\": \"R2\", \"rationale\": \"TEXT_2 [free text withheld: no approved redactor]\"}, {\"al_ref\": \"ID_30\", \"subj_ref\": \"ID_17\", \"rule_cd\": \"RAPID-MOVEMENT\", \"win_from\": \"2026-06-15\", \"win_to\": \"2026-06-28\", \"outcome_cd\": \"CLOSED\", \"reason_cd\": \"EXPECTED_ACTIVITY\", \"decided_on\": \"2026-07-03\", \"rvw_by\": \"R3\", \"rationale\": \"TEXT_1 [free text withheld: no approved redactor]\"}], \"likely_joins\": [{\"left\": \"payment_tx.src_ref\", \"right\": \"adj_log.subj_ref\", \"overlap\": 1.0}, {\"left\": \"dim_account.account_id\", \"right\": \"adj_log.subj_ref\", \"overlap\": 1.0}], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 10,
+     "status": "ok",
+     "summary": "described adj_log",
+     "tool": "describe"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 11,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 23.0,
+      "seconds": 0.392,
+      "subtasks": 0.0,
+      "tokens": 960.0,
+      "tool_calls": 3.0,
+      "turns": 2.0
+     }
+    },
+    {
+     "args": {
+      "object": "payment_tx",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c3-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 12,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "date",
+       "name": "etl_load_ts"
+      },
+      {
+       "class": "number",
+       "name": "batch_no"
+      },
+      {
+       "class": "date",
+       "name": "c_booking_date"
+      },
+      {
+       "class": "number",
+       "name": "c_amt"
+      },
+      {
+       "class": "category",
+       "name": "c_cp_ctry"
+      },
+      {
+       "class": "token",
+       "name": "src_ref"
+      },
+      {
+       "class": "token",
+       "name": "c_trx_ref"
+      },
+      {
+       "class": "category",
+       "name": "c_dc_ind"
+      },
+      {
+       "class": "token",
+       "name": "c_cp_nm"
+      },
+      {
+       "class": "token",
+       "name": "c_cp_id"
+      },
+      {
+       "class": "category",
+       "name": "c_chnl"
+      },
+      {
+       "class": "category",
+       "name": "f10"
+      },
+      {
+       "class": "number",
+       "name": "row_ver"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [
+      {
+       "left": "payment_tx.src_ref",
+       "overlap": 1.0,
+       "right": "dim_account.account_id"
+      },
+      {
+       "left": "payment_tx.src_ref",
+       "overlap": 1.0,
+       "right": "adj_log.subj_ref"
+      }
+     ],
+     "object": "payment_tx",
+     "rows": 1524,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 13,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c3-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"payment_tx\", \"rows\": 1524, \"columns\": [{\"name\": \"etl_load_ts\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2026-07-01T02:00:00\", \"max\": \"2026-07-01T02:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"batch_no\", \"type\": \"INTEGER\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"number\", \"min\": 1000, \"max\": 1029, \"mean\": 1014.52, \"reason\": \"numeric values\"}, {\"name\": \"c_booking_date\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 175, \"class\": \"date\", \"min\": \"2026-01-01\", \"max\": \"2026-06-26\", \"value_shapes\": [{\"shape\": \"9999-99-99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"c_amt\", \"type\": \"REAL\", \"null_rate\": 0.0, \"distinct_in_sample\": 469, \"class\": \"number\", \"min\": 18.03, \"max\": 19191.55, \"mean\": 3172.0199, \"reason\": \"numeric values\"}, {\"name\": \"c_cp_ctry\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 6, \"class\": \"category\", \"values\": {\"GB\": 204, \"DE\": 121, \"IE\": 96, \"FR\": 55, \"XC\": 23, \"XB\": 1}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"src_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAA-9999\", \"share\": 1.0}], \"length_range\": [8, 8], \"reason\": \"identifier-shaped values\"}, {\"name\": \"c_trx_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 500, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"A9999+\", \"share\": 1.0}], \"length_range\": [7, 7], \"reason\": \"identifier-shaped values\"}, {\"name\": \"c_dc_ind\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"DR\": 334, \"CR\": 166}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"c_cp_nm\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 52, \"class\": \"token\", \"token_type\": \"NAME\", \"reason\": \"capitalised words, many distinct values\"}, {\"name\": \"c_cp_id\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 52, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AA-9999\", \"share\": 1.0}], \"length_range\": [7, 7], \"reason\": \"identifier-shaped values\"}, {\"name\": \"c_chnl\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 3, \"class\": \"category\", \"values\": {\"bank_transfer\": 257, \"card\": 152, \"cash\": 91}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"f10\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"category\", \"values\": {\"debit bank_transfer\": 182, \"debit card\": 152, \"credit cash\": 91, \"credit bank_transfer\": 75}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"row_ver\", \"type\": \"INTEGER\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"number\", \"min\": 1, \"max\": 2, \"mean\": 1.334, \"reason\": \"numeric values\"}], \"masked_sample\": [{\"etl_load_ts\": \"2026-07-01T02:00:00\", \"batch_no\": 1000, \"c_booking_date\": \"2026-01-01\", \"c_amt\": 279.5, \"c_cp_ctry\": \"GB\", \"src_ref\": \"ID_1\", \"c_trx_ref\": \"ID_2\", \"c_dc_ind\": \"DR\", \"c_cp_nm\": \"NAME_1\", \"c_cp_id\": \"ID_3\", \"c_chnl\": \"bank_transfer\", \"f10\": \"debit bank_transfer\", \"row_ver\": 2}, {\"etl_load_ts\": \"2026-07-01T02:00:00\", \"batch_no\": 1000, \"c_booking_date\": \"2026-01-02\", \"c_amt\": 160.45, \"c_cp_ctry\": \"GB\", \"src_ref\": \"ID_4\", \"c_trx_ref\": \"ID_5\", \"c_dc_ind\": \"DR\", \"c_cp_nm\": \"NAME_2\", \"c_cp_id\": \"ID_6\", \"c_chnl\": \"card\", \"f10\": \"debit card\", \"row_ver\": 1}, {\"etl_load_ts\": \"2026-07-01T02:00:00\", \"batch_no\": 1000, \"c_booking_date\": \"2026-01-02\", \"c_amt\": 159.23, \"c_cp_ctry\": \"IE\", \"src_ref\": \"ID_7\", \"c_trx_ref\": \"ID_8\", \"c_dc_ind\": \"CR\", \"c_cp_nm\": \"NAME_3\", \"c_cp_id\": \"ID_9\", \"c_chnl\": \"cash\", \"f10\": \"credit cash\", \"row_ver\": 2}], \"likely_joins\": [{\"left\": \"payment_tx.src_ref\", \"right\": \"dim_account.account_id\", \"overlap\": 1.0}, {\"left\": \"payment_tx.src_ref\", \"right\": \"adj_log.subj_ref\", \"overlap\": 1.0}], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 14,
+     "status": "ok",
+     "summary": "described payment_tx",
+     "tool": "describe"
+    },
+    {
+     "args": {
+      "object": "dim_account",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c3-1",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 15,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "category",
+       "name": "curr_cd"
+      },
+      {
+       "class": "date",
+       "name": "opened"
+      },
+      {
+       "class": "category",
+       "name": "f03"
+      },
+      {
+       "class": "category",
+       "name": "src_sys"
+      },
+      {
+       "class": "token",
+       "name": "rec_hash"
+      },
+      {
+       "class": "token",
+       "name": "account_id"
+      },
+      {
+       "class": "category",
+       "name": "flg_x1"
+      },
+      {
+       "class": "token",
+       "name": "c_cif"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [
+      {
+       "left": "payment_tx.src_ref",
+       "overlap": 1.0,
+       "right": "dim_account.account_id"
+      },
+      {
+       "left": "dim_account.rec_hash",
+       "overlap": 1.0,
+       "right": "customer.rec_hash"
+      },
+      {
+       "left": "dim_account.account_id",
+       "overlap": 1.0,
+       "right": "adj_log.subj_ref"
+      },
+      {
+       "left": "dim_account.c_cif",
+       "overlap": 1.0,
+       "right": "customer.cust_id"
+      }
+     ],
+     "object": "dim_account",
+     "rows": 30,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 16,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c3-1",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"dim_account\", \"rows\": 30, \"columns\": [{\"name\": \"curr_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"GBP\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"opened\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2024-03-01T00:00:00\", \"max\": \"2024-03-01T00:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"f03\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"current\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"src_sys\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"CORE1\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"rec_hash\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"9999a9999+aa9999\", \"share\": 0.03}, {\"shape\": \"9aaa999aa9a99a99\", \"share\": 0.03}, {\"shape\": \"99a99a999a9999a9\", \"share\": 0.03}], \"length_range\": [16, 16], \"reason\": \"identifier-shaped, many distinct values\"}, {\"name\": \"account_id\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAA-9999\", \"share\": 1.0}], \"length_range\": [8, 8], \"reason\": \"identifier-shaped values\"}, {\"name\": \"flg_x1\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"N\": 21, \"Y\": 9}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"c_cif\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAAA-9999\", \"share\": 1.0}], \"length_range\": [9, 9], \"reason\": \"identifier-shaped values\"}], \"masked_sample\": [{\"curr_cd\": \"GBP\", \"opened\": \"2024-03-01T00:00:00\", \"f03\": \"current\", \"src_sys\": \"CORE1\", \"rec_hash\": \"ID_10\", \"account_id\": \"ID_11\", \"flg_x1\": \"N\", \"c_cif\": \"ID_12\"}, {\"curr_cd\": \"GBP\", \"opened\": \"2024-03-01T00:00:00\", \"f03\": \"current\", \"src_sys\": \"CORE1\", \"rec_hash\": \"ID_13\", \"account_id\": \"ID_14\", \"flg_x1\": \"N\", \"c_cif\": \"ID_15\"}, {\"curr_cd\": \"GBP\", \"opened\": \"2024-03-01T00:00:00\", \"f03\": \"current\", \"src_sys\": \"CORE1\", \"rec_hash\": \"ID_16\", \"account_id\": \"ID_17\", \"flg_x1\": \"N\", \"c_cif\": \"ID_18\"}], \"likely_joins\": [{\"left\": \"payment_tx.src_ref\", \"right\": \"dim_account.account_id\", \"overlap\": 1.0}, {\"left\": \"dim_account.rec_hash\", \"right\": \"customer.rec_hash\", \"overlap\": 1.0}, {\"left\": \"dim_account.account_id\", \"right\": \"adj_log.subj_ref\", \"overlap\": 1.0}, {\"left\": \"dim_account.c_cif\", \"right\": \"customer.cust_id\", \"overlap\": 1.0}], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 17,
+     "status": "ok",
+     "summary": "described dim_account",
+     "tool": "describe"
+    },
+    {
+     "args": {
+      "object": "customer",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c3-2",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 18,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "category",
+       "name": "f10"
+      },
+      {
+       "class": "category",
+       "name": "ctry"
+      },
+      {
+       "class": "category",
+       "name": "risk_cd"
+      },
+      {
+       "class": "token",
+       "name": "rec_hash"
+      },
+      {
+       "class": "number",
+       "name": "exp_mth_turnover"
+      },
+      {
+       "class": "category",
+       "name": "f03"
+      },
+      {
+       "class": "number",
+       "name": "row_ver"
+      },
+      {
+       "class": "date",
+       "name": "cust_since"
+      },
+      {
+       "class": "category",
+       "name": "f09"
+      },
+      {
+       "class": "category",
+       "name": "occupation"
+      },
+      {
+       "class": "token",
+       "name": "client_name"
+      },
+      {
+       "class": "token",
+       "name": "cust_id"
+      },
+      {
+       "class": "date",
+       "name": "etl_load_ts"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [
+      {
+       "left": "dim_account.rec_hash",
+       "overlap": 1.0,
+       "right": "customer.rec_hash"
+      },
+      {
+       "left": "dim_account.c_cif",
+       "overlap": 1.0,
+       "right": "customer.cust_id"
+      }
+     ],
+     "object": "customer",
+     "rows": 30,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 19,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c3-2",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"customer\", \"rows\": 30, \"columns\": [{\"name\": \"f10\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 3, \"class\": \"category\", \"values\": {\"active\": 22, \"dormant\": 7, \"closed\": 1}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"ctry\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"GB\": 30}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"risk_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"B\": 23, \"A\": 7}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"rec_hash\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"9999a9999+aa9999\", \"share\": 0.03}, {\"shape\": \"9aaa999aa9a99a99\", \"share\": 0.03}, {\"shape\": \"99a99a999a9999a9\", \"share\": 0.03}], \"length_range\": [16, 16], \"reason\": \"identifier-shaped, many distinct values\"}, {\"name\": \"exp_mth_turnover\", \"type\": \"REAL\", \"null_rate\": 0.0, \"distinct_in_sample\": 16, \"class\": \"number\", \"min\": 3100.0, \"max\": 110000.0, \"mean\": 20583.3333, \"reason\": \"numeric values\"}, {\"name\": \"f03\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"category\", \"values\": {\"I\": 24, \"B\": 6}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"row_ver\", \"type\": \"INTEGER\", \"null_rate\": 0.0, \"distinct_in_sample\": 2, \"class\": \"number\", \"min\": 1, \"max\": 2, \"mean\": 1.3333, \"reason\": \"numeric values\"}, {\"name\": \"cust_since\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2024-03-01T00:00:00\", \"max\": \"2024-03-01T00:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}, {\"name\": \"f09\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 4, \"class\": \"category\", \"values\": {\"R1\": 13, \"W2\": 9, \"R2\": 6, \"W1\": 2}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"occupation\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 6, \"class\": \"category\", \"values\": {\"teacher\": 7, \"nurse\": 7, \"cash-intensive retail\": 6, \"analyst\": 5, \"driver\": 3, \"electrician\": 2}, \"reason\": \"few distinct values, repeated\"}, {\"name\": \"client_name\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"NAME\", \"reason\": \"name suggests an identifying field\"}, {\"name\": \"cust_id\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 30, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AAAA-9999\", \"share\": 1.0}], \"length_range\": [9, 9], \"reason\": \"identifier-shaped values\"}, {\"name\": \"etl_load_ts\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"date\", \"min\": \"2026-07-01T02:00:00\", \"max\": \"2026-07-01T02:00:00\", \"value_shapes\": [{\"shape\": \"9999-99-99A99:99:99\", \"share\": 1.0}], \"reason\": \"ISO date or time text\"}], \"masked_sample\": [{\"f10\": \"active\", \"ctry\": \"GB\", \"risk_cd\": \"B\", \"rec_hash\": \"ID_10\", \"exp_mth_turnover\": 110000.0, \"f03\": \"B\", \"row_ver\": 2, \"cust_since\": \"2024-03-01T00:00:00\", \"f09\": \"W1\", \"occupation\": \"cash-intensive retail\", \"client_name\": \"NAME_4\", \"cust_id\": \"ID_12\", \"etl_load_ts\": \"2026-07-01T02:00:00\"}, {\"f10\": \"dormant\", \"ctry\": \"GB\", \"risk_cd\": \"B\", \"rec_hash\": \"ID_13\", \"exp_mth_turnover\": 5800.0, \"f03\": \"I\", \"row_ver\": 1, \"cust_since\": \"2024-03-01T00:00:00\", \"f09\": \"R1\", \"occupation\": \"analyst\", \"client_name\": \"NAME_5\", \"cust_id\": \"ID_15\", \"etl_load_ts\": \"2026-07-01T02:00:00\"}, {\"f10\": \"dormant\", \"ctry\": \"GB\", \"risk_cd\": \"B\", \"rec_hash\": \"ID_16\", \"exp_mth_turnover\": 3800.0, \"f03\": \"I\", \"row_ver\": 2, \"cust_since\": \"2024-03-01T00:00:00\", \"f09\": \"W2\", \"occupation\": \"teacher\", \"client_name\": \"NAME_6\", \"cust_id\": \"ID_18\", \"etl_load_ts\": \"2026-07-01T02:00:00\"}], \"likely_joins\": [{\"left\": \"dim_account.rec_hash\", \"right\": \"customer.rec_hash\", \"overlap\": 1.0}, {\"left\": \"dim_account.c_cif\", \"right\": \"customer.cust_id\", \"overlap\": 1.0}], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 20,
+     "status": "ok",
+     "summary": "described customer",
+     "tool": "describe"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 21,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 23.0,
+      "seconds": 0.685,
+      "subtasks": 0.0,
+      "tokens": 1440.0,
+      "tool_calls": 6.0,
+      "turns": 3.0
+     }
+    },
+    {
+     "args": {
+      "object": "scr_list",
+      "source": "bank"
+     },
+     "event": "tool_call",
+     "id": "c4-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 22,
+     "tool": "describe"
+    },
+    {
+     "columns": [
+      {
+       "class": "token",
+       "name": "cp_ref"
+      },
+      {
+       "class": "category",
+       "name": "list_cd"
+      }
+     ],
+     "event": "schema_object",
+     "likely_joins": [],
+     "object": "scr_list",
+     "rows": 3,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 23,
+     "source": "bank"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c4-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=describe>>>\n{\"source\": \"bank\", \"object\": \"scr_list\", \"rows\": 3, \"columns\": [{\"name\": \"cp_ref\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 3, \"class\": \"token\", \"token_type\": \"ID\", \"value_shapes\": [{\"shape\": \"AA-9999\", \"share\": 1.0}], \"length_range\": [7, 7], \"reason\": \"identifier-shaped values\"}, {\"name\": \"list_cd\", \"type\": \"TEXT\", \"null_rate\": 0.0, \"distinct_in_sample\": 1, \"class\": \"category\", \"values\": {\"L1\": 3}, \"reason\": \"few distinct values, repeated\"}], \"masked_sample\": [{\"cp_ref\": \"ID_31\", \"list_cd\": \"L1\"}, {\"cp_ref\": \"ID_32\", \"list_cd\": \"L1\"}, {\"cp_ref\": \"ID_33\", \"list_cd\": \"L1\"}], \"likely_joins\": [], \"restricted_columns\": 0, \"note\": \"Column classes come from a sample. A token column keeps joins and counts but no content.\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 24,
+     "status": "ok",
+     "summary": "described scr_list",
+     "tool": "describe"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 25,
+     "used": {
+      "bytes": 0.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 0.0,
+      "rows": 26.0,
+      "seconds": 0.877,
+      "subtasks": 0.0,
+      "tokens": 1920.0,
+      "tool_calls": 7.0,
+      "turns": 4.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "sample of decided alerts",
+      "source": "bank",
+      "statement": "SELECT al_ref AS alert, decided_on FROM adj_log ORDER BY decided_on DESC LIMIT 50"
+     },
+     "event": "tool_call",
+     "id": "c5-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 26,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_ffcf83ff2c73",
+     "language": "sql",
+     "query_id": "q1",
+     "row_count": 23,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 27,
+     "source": "bank",
+     "text": "SELECT al_ref AS alert, decided_on FROM adj_log ORDER BY decided_on DESC LIMIT 50"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_ffcf83ff2c73",
+     "id": "c5-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=run_query>>>\n{\"handle\": \"h_ffcf83ff2c73\", \"query_id\": \"q1\", \"row_count\": 23, \"truncated\": false, \"columns\": [{\"name\": \"alert\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"decided_on\", \"class\": \"date\"}], \"summary\": {\"row_count\": 23, \"columns\": [{\"name\": \"alert\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"decided_on\", \"role\": \"time\", \"type\": \"text\"}], \"stats\": {}, \"categories\": {\"decided_on\": {\"distinct\": 20}}, \"sample\": [{\"alert\": \"ID_34\", \"decided_on\": \"2026-07-20\"}, {\"alert\": \"ID_35\", \"decided_on\": \"2026-07-19\"}, {\"alert\": \"ID_36\", \"decided_on\": \"2026-07-18\"}, {\"alert\": \"ID_37\", \"decided_on\": \"2026-07-17\"}, {\"alert\": \"ID_38\", \"decided_on\": \"2026-07-16\"}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 28,
+     "status": "ok",
+     "summary": "23 rows",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 29,
+     "used": {
+      "bytes": 1127.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 1.0,
+      "rows": 49.0,
+      "seconds": 1.067,
+      "subtasks": 0.0,
+      "tokens": 2400.0,
+      "tool_calls": 8.0,
+      "turns": 5.0
+     }
+    },
+    {
+     "args": {
+      "purpose": "evidence for decided STRUCT-CASH alerts",
+      "source": "bank",
+      "statement": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.c_amt) AS window_total, MIN(c.exp_mth_turnover) AS declared_monthly FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN dim_account d ON d.account_id = a.subj_ref JOIN customer c ON c.cust_id = d.c_cif WHERE a.rule_cd = 'STRUCT-CASH' AND t.c_dc_ind = 'CR' AND t.c_chnl = 'cash' GROUP BY a.al_ref ORDER BY window_total DESC"
+     },
+     "event": "tool_call",
+     "id": "c6-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 30,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_e5d8a378913d",
+     "language": "sql",
+     "query_id": "q2",
+     "row_count": 8,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 31,
+     "source": "bank",
+     "text": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.c_amt) AS window_total, MIN(c.exp_mth_turnover) AS declared_monthly FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN dim_account d ON d.account_id = a.subj_ref JOIN customer c ON c.cust_id = d.c_cif WHERE a.rule_cd = 'STRUCT-CASH' AND t.c_dc_ind = 'CR' AND t.c_chnl = 'cash' GROUP BY a.al_ref ORDER BY window_total DESC"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_e5d8a378913d",
+     "id": "c6-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=run_query>>>\n{\"handle\": \"h_e5d8a378913d\", \"query_id\": \"q2\", \"row_count\": 8, \"truncated\": false, \"columns\": [{\"name\": \"alert\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"decision\", \"class\": \"category\"}, {\"name\": \"window_total\", \"class\": \"number\"}, {\"name\": \"declared_monthly\", \"class\": \"number\"}], \"summary\": {\"row_count\": 8, \"columns\": [{\"name\": \"alert\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"decision\", \"role\": \"dimension\", \"type\": \"text\"}, {\"name\": \"window_total\", \"role\": \"measure\", \"type\": \"number\"}, {\"name\": \"declared_monthly\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"window_total\": {\"min\": 37349.99, \"max\": 75788.26, \"sum\": 436908.27, \"n\": 8}, \"declared_monthly\": {\"min\": 3800.0, \"max\": 110000.0, \"sum\": 351700.0, \"n\": 8}}, \"categories\": {\"decision\": {\"CLOSED\": 4, \"ESCALATED\": 4}}, \"sample\": [{\"alert\": \"ID_39\", \"decision\": \"ESCALATED\", \"window_total\": 75788.26, \"declared_monthly\": 3900.0}, {\"alert\": \"ID_40\", \"decision\": \"CLOSED\", \"window_total\": 75329.74, \"declared_monthly\": 3800.0}, {\"alert\": \"ID_36\", \"decision\": \"ESCALATED\", \"window_total\": 66169.76, \"declared_monthly\": 4900.0}, {\"alert\": \"ID_41\", \"decision\": \"ESCALATED\", \"window_total\": 48651.35, \"declared_monthly\": 4300.0}, {\"alert\": \"ID_37\", \"decision\": \"ESCALATED\", \"window_total\": 47643.82, \"declared_monthly\": 4800.0}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 32,
+     "status": "ok",
+     "summary": "8 rows",
+     "tool": "run_query"
+    },
+    {
+     "args": {
+      "purpose": "evidence for decided RAPID-MOVEMENT alerts",
+      "source": "bank",
+      "statement": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.c_amt) AS window_total, MIN(c.exp_mth_turnover) AS declared_monthly FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN dim_account d ON d.account_id = a.subj_ref JOIN customer c ON c.cust_id = d.c_cif WHERE a.rule_cd = 'RAPID-MOVEMENT' AND t.c_dc_ind = 'CR' AND t.c_chnl = 'bank_transfer' GROUP BY a.al_ref ORDER BY window_total DESC"
+     },
+     "event": "tool_call",
+     "id": "c6-1",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 33,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_0cdded49cb80",
+     "language": "sql",
+     "query_id": "q3",
+     "row_count": 7,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 34,
+     "source": "bank",
+     "text": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.c_amt) AS window_total, MIN(c.exp_mth_turnover) AS declared_monthly FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN dim_account d ON d.account_id = a.subj_ref JOIN customer c ON c.cust_id = d.c_cif WHERE a.rule_cd = 'RAPID-MOVEMENT' AND t.c_dc_ind = 'CR' AND t.c_chnl = 'bank_transfer' GROUP BY a.al_ref ORDER BY window_total DESC"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_0cdded49cb80",
+     "id": "c6-1",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=run_query>>>\n{\"handle\": \"h_0cdded49cb80\", \"query_id\": \"q3\", \"row_count\": 7, \"truncated\": false, \"columns\": [{\"name\": \"alert\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"decision\", \"class\": \"category\"}, {\"name\": \"window_total\", \"class\": \"number\"}, {\"name\": \"declared_monthly\", \"class\": \"number\"}], \"summary\": {\"row_count\": 7, \"columns\": [{\"name\": \"alert\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"decision\", \"role\": \"dimension\", \"type\": \"text\"}, {\"name\": \"window_total\", \"role\": \"measure\", \"type\": \"number\"}, {\"name\": \"declared_monthly\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"window_total\": {\"min\": 27354.85, \"max\": 40278.68, \"sum\": 231073.44, \"n\": 7}, \"declared_monthly\": {\"min\": 3800.0, \"max\": 60000.0, \"sum\": 200100.0, \"n\": 7}}, \"categories\": {\"decision\": {\"CLOSED\": 4, \"ESCALATED\": 3}}, \"sample\": [{\"alert\": \"ID_30\", \"decision\": \"CLOSED\", \"window_total\": 40278.68, \"declared_monthly\": 3800.0}, {\"alert\": \"ID_42\", \"decision\": \"ESCALATED\", \"window_total\": 37432.17, \"declared_monthly\": 4700.0}, {\"alert\": \"ID_35\", \"decision\": \"ESCALATED\", \"window_total\": 36702.41, \"declared_monthly\": 5600.0}, {\"alert\": \"ID_38\", \"decision\": \"ESCALATED\", \"window_total\": 34342.39, \"declared_monthly\": 6000.0}, {\"alert\": \"ID_43\", \"decision\": \"CLOSED\", \"window_total\": 27603.29, \"declared_monthly\": 60000.0}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 35,
+     "status": "ok",
+     "summary": "7 rows",
+     "tool": "run_query"
+    },
+    {
+     "args": {
+      "purpose": "evidence for decided HIGH-RISK-GEO alerts",
+      "source": "bank",
+      "statement": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.c_amt) AS window_total, MIN(c.exp_mth_turnover) AS declared_monthly FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN dim_account d ON d.account_id = a.subj_ref JOIN customer c ON c.cust_id = d.c_cif WHERE a.rule_cd = 'HIGH-RISK-GEO' AND t.c_dc_ind = 'DR' AND t.c_cp_ctry IN ('XA', 'XB', 'XC') GROUP BY a.al_ref ORDER BY window_total DESC"
+     },
+     "event": "tool_call",
+     "id": "c6-2",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 36,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_6014351a62d4",
+     "language": "sql",
+     "query_id": "q4",
+     "row_count": 6,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 37,
+     "source": "bank",
+     "text": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, SUM(t.c_amt) AS window_total, MIN(c.exp_mth_turnover) AS declared_monthly FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN dim_account d ON d.account_id = a.subj_ref JOIN customer c ON c.cust_id = d.c_cif WHERE a.rule_cd = 'HIGH-RISK-GEO' AND t.c_dc_ind = 'DR' AND t.c_cp_ctry IN ('XA', 'XB', 'XC') GROUP BY a.al_ref ORDER BY window_total DESC"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_6014351a62d4",
+     "id": "c6-2",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=run_query>>>\n{\"handle\": \"h_6014351a62d4\", \"query_id\": \"q4\", \"row_count\": 6, \"truncated\": false, \"columns\": [{\"name\": \"alert\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"decision\", \"class\": \"category\"}, {\"name\": \"window_total\", \"class\": \"number\"}, {\"name\": \"declared_monthly\", \"class\": \"number\"}], \"summary\": {\"row_count\": 6, \"columns\": [{\"name\": \"alert\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"decision\", \"role\": \"dimension\", \"type\": \"text\"}, {\"name\": \"window_total\", \"role\": \"measure\", \"type\": \"number\"}, {\"name\": \"declared_monthly\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"window_total\": {\"min\": 6138.87, \"max\": 32595.92, \"sum\": 120519.24, \"n\": 6}, \"declared_monthly\": {\"min\": 3100.0, \"max\": 7000.0, \"sum\": 30800.0, \"n\": 6}}, \"categories\": {\"decision\": {\"CLOSED\": 2, \"ESCALATED\": 4}}, \"sample\": [{\"alert\": \"ID_34\", \"decision\": \"ESCALATED\", \"window_total\": 32595.92, \"declared_monthly\": 4000.0}, {\"alert\": \"ID_44\", \"decision\": \"ESCALATED\", \"window_total\": 31558.0, \"declared_monthly\": 3900.0}, {\"alert\": \"ID_45\", \"decision\": \"ESCALATED\", \"window_total\": 29088.28, \"declared_monthly\": 3100.0}, {\"alert\": \"ID_29\", \"decision\": \"CLOSED\", \"window_total\": 14591.029999999999, \"declared_monthly\": 5800.0}, {\"alert\": \"ID_46\", \"decision\": \"CLOSED\", \"window_total\": 6547.139999999999, \"declared_monthly\": 7000.0}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 38,
+     "status": "ok",
+     "summary": "6 rows",
+     "tool": "run_query"
+    },
+    {
+     "args": {
+      "purpose": "evidence for decided WATCHLIST-PAYMENT alerts",
+      "source": "bank",
+      "statement": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, COUNT(*) AS listed_payments FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN scr_list s ON s.cp_ref = t.c_cp_id WHERE a.rule_cd = 'WATCHLIST-PAYMENT' GROUP BY a.al_ref ORDER BY listed_payments DESC"
+     },
+     "event": "tool_call",
+     "id": "c6-3",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 39,
+     "tool": "run_query"
+    },
+    {
+     "basis": "exploratory",
+     "event": "query",
+     "handle": "h_93bb96345ca9",
+     "language": "sql",
+     "query_id": "q5",
+     "row_count": 2,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 40,
+     "source": "bank",
+     "text": "SELECT a.al_ref AS alert, MIN(a.outcome_cd) AS decision, COUNT(*) AS listed_payments FROM adj_log a JOIN payment_tx t ON t.src_ref = a.subj_ref AND t.c_booking_date >= a.win_from AND t.c_booking_date <= a.win_to JOIN scr_list s ON s.cp_ref = t.c_cp_id WHERE a.rule_cd = 'WATCHLIST-PAYMENT' GROUP BY a.al_ref ORDER BY listed_payments DESC"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_93bb96345ca9",
+     "id": "c6-3",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=run_query>>>\n{\"handle\": \"h_93bb96345ca9\", \"query_id\": \"q5\", \"row_count\": 2, \"truncated\": false, \"columns\": [{\"name\": \"alert\", \"class\": \"token\", \"token_type\": \"ID\"}, {\"name\": \"decision\", \"class\": \"category\"}, {\"name\": \"listed_payments\", \"class\": \"number\"}], \"summary\": {\"row_count\": 2, \"columns\": [{\"name\": \"alert\", \"role\": \"id\", \"type\": \"text\"}, {\"name\": \"decision\", \"role\": \"dimension\", \"type\": \"text\"}, {\"name\": \"listed_payments\", \"role\": \"measure\", \"type\": \"number\"}], \"stats\": {\"listed_payments\": {\"min\": 1, \"max\": 1, \"sum\": 2, \"n\": 2}}, \"categories\": {\"decision\": {\"ESCALATED\": 2}}, \"sample\": [{\"alert\": \"ID_47\", \"decision\": \"ESCALATED\", \"listed_payments\": 1}, {\"alert\": \"ID_48\", \"decision\": \"ESCALATED\", \"listed_payments\": 1}]}, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 41,
+     "status": "ok",
+     "summary": "2 rows",
+     "tool": "run_query"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 42,
+     "used": {
+      "bytes": 4819.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 72.0,
+      "seconds": 1.714,
+      "subtasks": 0.0,
+      "tokens": 2880.0,
+      "tool_calls": 12.0,
+      "turns": 6.0
+     }
+    },
+    {
+     "args": {
+      "handle": "h_e5d8a378913d",
+      "limit": 50
+     },
+     "event": "tool_call",
+     "id": "c7-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 43,
+     "tool": "show_rows"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_e5d8a378913d",
+     "id": "c7-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=show_rows>>>\n{\"handle\": \"h_e5d8a378913d\", \"offset\": 0, \"rows\": [{\"alert\": \"ID_39\", \"decision\": \"ESCALATED\", \"declared_monthly\": 3900.0, \"window_total\": 75788.26}, {\"alert\": \"ID_40\", \"decision\": \"CLOSED\", \"declared_monthly\": 3800.0, \"window_total\": 75329.74}, {\"alert\": \"ID_36\", \"decision\": \"ESCALATED\", \"declared_monthly\": 4900.0, \"window_total\": 66169.76}, {\"alert\": \"ID_41\", \"decision\": \"ESCALATED\", \"declared_monthly\": 4300.0, \"window_total\": 48651.35}, {\"alert\": \"ID_37\", \"decision\": \"ESCALATED\", \"declared_monthly\": 4800.0, \"window_total\": 47643.82}, {\"alert\": \"ID_49\", \"decision\": \"CLOSED\", \"declared_monthly\": 110000.0, \"window_total\": 46971.090000000004}, {\"alert\": \"ID_28\", \"decision\": \"CLOSED\", \"declared_monthly\": 110000.0, \"window_total\": 39004.259999999995}, {\"alert\": \"ID_50\", \"decision\": \"CLOSED\", \"declared_monthly\": 110000.0, \"window_total\": 37349.99}], \"row_count\": 8, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 44,
+     "status": "ok",
+     "summary": "8 rows shown",
+     "tool": "show_rows"
+    },
+    {
+     "args": {
+      "handle": "h_0cdded49cb80",
+      "limit": 50
+     },
+     "event": "tool_call",
+     "id": "c7-1",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 45,
+     "tool": "show_rows"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_0cdded49cb80",
+     "id": "c7-1",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=show_rows>>>\n{\"handle\": \"h_0cdded49cb80\", \"offset\": 0, \"rows\": [{\"alert\": \"ID_30\", \"decision\": \"CLOSED\", \"declared_monthly\": 3800.0, \"window_total\": 40278.68}, {\"alert\": \"ID_42\", \"decision\": \"ESCALATED\", \"declared_monthly\": 4700.0, \"window_total\": 37432.17}, {\"alert\": \"ID_35\", \"decision\": \"ESCALATED\", \"declared_monthly\": 5600.0, \"window_total\": 36702.41}, {\"alert\": \"ID_38\", \"decision\": \"ESCALATED\", \"declared_monthly\": 6000.0, \"window_total\": 34342.39}, {\"alert\": \"ID_43\", \"decision\": \"CLOSED\", \"declared_monthly\": 60000.0, \"window_total\": 27603.29}, {\"alert\": \"ID_51\", \"decision\": \"CLOSED\", \"declared_monthly\": 60000.0, \"window_total\": 27359.65}, {\"alert\": \"ID_52\", \"decision\": \"CLOSED\", \"declared_monthly\": 60000.0, \"window_total\": 27354.85}], \"row_count\": 7, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 46,
+     "status": "ok",
+     "summary": "7 rows shown",
+     "tool": "show_rows"
+    },
+    {
+     "args": {
+      "handle": "h_6014351a62d4",
+      "limit": 50
+     },
+     "event": "tool_call",
+     "id": "c7-2",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 47,
+     "tool": "show_rows"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_6014351a62d4",
+     "id": "c7-2",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=show_rows>>>\n{\"handle\": \"h_6014351a62d4\", \"offset\": 0, \"rows\": [{\"alert\": \"ID_34\", \"decision\": \"ESCALATED\", \"declared_monthly\": 4000.0, \"window_total\": 32595.92}, {\"alert\": \"ID_44\", \"decision\": \"ESCALATED\", \"declared_monthly\": 3900.0, \"window_total\": 31558.0}, {\"alert\": \"ID_45\", \"decision\": \"ESCALATED\", \"declared_monthly\": 3100.0, \"window_total\": 29088.28}, {\"alert\": \"ID_29\", \"decision\": \"CLOSED\", \"declared_monthly\": 5800.0, \"window_total\": 14591.029999999999}, {\"alert\": \"ID_46\", \"decision\": \"CLOSED\", \"declared_monthly\": 7000.0, \"window_total\": 6547.139999999999}, {\"alert\": \"ID_53\", \"decision\": \"ESCALATED\", \"declared_monthly\": 7000.0, \"window_total\": 6138.87}], \"row_count\": 6, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 48,
+     "status": "ok",
+     "summary": "6 rows shown",
+     "tool": "show_rows"
+    },
+    {
+     "args": {
+      "handle": "h_93bb96345ca9",
+      "limit": 50
+     },
+     "event": "tool_call",
+     "id": "c7-3",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 49,
+     "tool": "show_rows"
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "h_93bb96345ca9",
+     "id": "c7-3",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=show_rows>>>\n{\"handle\": \"h_93bb96345ca9\", \"offset\": 0, \"rows\": [{\"alert\": \"ID_47\", \"decision\": \"ESCALATED\", \"listed_payments\": 1}, {\"alert\": \"ID_48\", \"decision\": \"ESCALATED\", \"listed_payments\": 1}], \"row_count\": 2, \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 50,
+     "status": "ok",
+     "summary": "2 rows shown",
+     "tool": "show_rows"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 51,
+     "used": {
+      "bytes": 4819.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 72.0,
+      "seconds": 2.04,
+      "subtasks": 0.0,
+      "tokens": 3360.0,
+      "tool_calls": 16.0,
+      "turns": 7.0
+     }
+    },
+    {
+     "args": {
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "confidence": "medium",
+      "handles": [
+       "h_e5d8a378913d"
+      ],
+      "queries": [
+       "q2"
+      ],
+      "statement": "Alert ID_40 was recorded as closed, but the flow in the alert window is well above the declared monthly turnover.",
+      "title": "Disagreement with the decision on ID_40"
+     },
+     "event": "tool_call",
+     "id": "c8-0",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 52,
+     "tool": "record_finding"
+    },
+    {
+     "event": "finding",
+     "finding": {
+      "basis": "exploratory",
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "concept_draft": null,
+      "confidence": "medium",
+      "figures": [],
+      "flags": [],
+      "handles": [
+       "h_e5d8a378913d"
+      ],
+      "id": "f1",
+      "queries": [
+       "q2"
+      ],
+      "statement": "Alert ID_40 was recorded as closed, but the flow in the alert window is well above the declared monthly turnover.",
+      "step": 17,
+      "title": "Disagreement with the decision on ID_40"
+     },
+     "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 53
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c8-0",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=record_finding>>>\n{\"finding_id\": \"f1\", \"flags\": [], \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 54,
+     "status": "ok",
+     "summary": "finding f1",
+     "tool": "record_finding"
+    },
+    {
+     "args": {
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "confidence": "medium",
+      "handles": [
+       "h_0cdded49cb80"
+      ],
+      "queries": [
+       "q3"
+      ],
+      "statement": "Alert ID_30 was recorded as closed, but the flow in the alert window is well above the declared monthly turnover.",
+      "title": "Disagreement with the decision on ID_30"
+     },
+     "event": "tool_call",
+     "id": "c8-1",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 55,
+     "tool": "record_finding"
+    },
+    {
+     "event": "finding",
+     "finding": {
+      "basis": "exploratory",
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "concept_draft": null,
+      "confidence": "medium",
+      "figures": [],
+      "flags": [],
+      "handles": [
+       "h_0cdded49cb80"
+      ],
+      "id": "f2",
+      "queries": [
+       "q3"
+      ],
+      "statement": "Alert ID_30 was recorded as closed, but the flow in the alert window is well above the declared monthly turnover.",
+      "step": 18,
+      "title": "Disagreement with the decision on ID_30"
+     },
+     "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 56
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c8-1",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=record_finding>>>\n{\"finding_id\": \"f2\", \"flags\": [], \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 57,
+     "status": "ok",
+     "summary": "finding f2",
+     "tool": "record_finding"
+    },
+    {
+     "args": {
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "confidence": "medium",
+      "handles": [
+       "h_6014351a62d4"
+      ],
+      "queries": [
+       "q4"
+      ],
+      "statement": "Alert ID_29 was recorded as closed, but the flow in the alert window is well above the declared monthly turnover.",
+      "title": "Disagreement with the decision on ID_29"
+     },
+     "event": "tool_call",
+     "id": "c8-2",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 58,
+     "tool": "record_finding"
+    },
+    {
+     "event": "finding",
+     "finding": {
+      "basis": "exploratory",
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "concept_draft": null,
+      "confidence": "medium",
+      "figures": [],
+      "flags": [],
+      "handles": [
+       "h_6014351a62d4"
+      ],
+      "id": "f3",
+      "queries": [
+       "q4"
+      ],
+      "statement": "Alert ID_29 was recorded as closed, but the flow in the alert window is well above the declared monthly turnover.",
+      "step": 19,
+      "title": "Disagreement with the decision on ID_29"
+     },
+     "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 59
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c8-2",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=record_finding>>>\n{\"finding_id\": \"f3\", \"flags\": [], \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 60,
+     "status": "ok",
+     "summary": "finding f3",
+     "tool": "record_finding"
+    },
+    {
+     "args": {
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "confidence": "medium",
+      "handles": [
+       "h_6014351a62d4"
+      ],
+      "queries": [
+       "q4"
+      ],
+      "statement": "Alert ID_53 was recorded as escalated, but the flow in the alert window is within the declared monthly turnover.",
+      "title": "Disagreement with the decision on ID_53"
+     },
+     "event": "tool_call",
+     "id": "c8-3",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 61,
+     "tool": "record_finding"
+    },
+    {
+     "event": "finding",
+     "finding": {
+      "basis": "exploratory",
+      "caveats": [
+       "The written rationale was withheld from the assistant."
+      ],
+      "concept_draft": null,
+      "confidence": "medium",
+      "figures": [],
+      "flags": [],
+      "handles": [
+       "h_6014351a62d4"
+      ],
+      "id": "f4",
+      "queries": [
+       "q4"
+      ],
+      "statement": "Alert ID_53 was recorded as escalated, but the flow in the alert window is within the declared monthly turnover.",
+      "step": 20,
+      "title": "Disagreement with the decision on ID_53"
+     },
+     "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 62
+    },
+    {
+     "code": "",
+     "event": "tool_result",
+     "flags": [],
+     "handle": "",
+     "id": "c8-3",
+     "model_saw": "<<<ELLA-DATA 7b072814c9b3 tool=record_finding>>>\n{\"finding_id\": \"f4\", \"flags\": [], \"basis\": \"exploratory\"}\n<<<END ELLA-DATA 7b072814c9b3>>>",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 63,
+     "status": "ok",
+     "summary": "finding f4",
+     "tool": "record_finding"
+    },
+    {
+     "event": "budget",
+     "limits": {
+      "bytes": 8000000,
+      "code_runs": 10,
+      "cost_usd": 2.0,
+      "queries": 30,
+      "rows": 50000,
+      "subtasks": 0,
+      "tokens": 900000,
+      "tool_calls": 60,
+      "turns": 24
+     },
+     "max_seconds": 900,
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 64,
+     "used": {
+      "bytes": 4819.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 72.0,
+      "seconds": 2.337,
+      "subtasks": 0.0,
+      "tokens": 3840.0,
+      "tool_calls": 20.0,
+      "turns": 8.0
+     }
+    },
+    {
+     "event": "assistant_text",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 65,
+     "text": "I sampled 23 decided alerts and compared each decision with the payments in its window. The disagreements are recorded as findings. They are questions for a reviewer, not corrections."
+    },
+    {
+     "answer": "I sampled 23 decided alerts and compared each decision with the payments in its window. The disagreements are recorded as findings. They are questions for a reviewer, not corrections.",
+     "detail": "",
+     "event": "run_finished",
+     "run_id": "ex-c7f2425b6ce3",
+     "seq": 66,
+     "status": "done",
+     "usage": {
+      "bytes": 4819.0,
+      "code_runs": 0.0,
+      "cost_usd": 0.0,
+      "queries": 5.0,
+      "rows": 72.0,
+      "seconds": 2.377,
+      "subtasks": 0.0,
+      "tokens": 4320.0,
+      "tool_calls": 20.0,
+      "turns": 9.0
+     }
+    }
+   ],
+   "run": {
+    "basis": "exploratory",
+    "created_at": "2026-12-07T09:06:43+00:00",
+    "finished_at": "2026-12-07T09:06:45+00:00",
+    "label": "Exploratory. Produced by ad hoc queries or code that nobody has approved. It cannot be used for a recommendation, an indicator, an export or an evidence pack.",
+    "model_id": "scripted/qa_review",
+    "owner": "ann",
+    "question": "Sample the alerts people have already decided, compare each decision with the evidence behind it, and report where you disagree.",
+    "run_id": "ex-c7f2425b6ce3",
+    "source": "bank",
+    "status": "done",
+    "use_case": "qa_review"
+   }
+  }
+ },
+ "sources": [
+  {
+   "detail": "opened read-only; no write access was found",
+   "kind": "sql",
+   "modelled": false,
+   "name": "bank",
+   "objects": 5,
+   "state": "read_only"
+  }
+ ],
+ "useCases": [
+  {
+   "id": "explore",
+   "question": "What is in here, and what looks worth investigating?",
+   "title": "Explore a source",
+   "tools": [
+    "describe",
+    "emit_view",
+    "list_sources",
+    "plan",
+    "record_finding",
+    "run_query",
+    "scratchpad",
+    "show_rows"
+   ]
+  },
+  {
+   "id": "qa_review",
+   "question": "Sample the alerts people have already decided, compare each decision with the evidence behind it, and report where you disagree.",
+   "title": "Review decided alerts",
+   "tools": [
+    "describe",
+    "emit_view",
+    "list_sources",
+    "plan",
+    "record_finding",
+    "run_query",
+    "scratchpad",
+    "show_rows"
+   ]
+  }
+ ]
+}

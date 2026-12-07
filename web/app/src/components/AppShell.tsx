@@ -19,6 +19,7 @@ const NAV = [
   { to: '/alerts', label: 'Alerts' },
   { to: '/investigations', label: 'Investigations' },
   { to: '/explore', label: 'Explore' },
+  { to: '/exploration', label: 'New source' },
   { to: '/sources', label: 'Sources' },
   { to: '/governance', label: 'Governance' },
 ] as const;
@@ -63,6 +64,7 @@ export function AppShell() {
     'g i': () => void navigate({ to: '/investigations' }),
     'g d': () => void navigate({ to: '/governance' }),
     'g e': () => void navigate({ to: '/explore' }),
+    'g n': () => void navigate({ to: '/exploration' }),
     'g s': () => void navigate({ to: '/sources' }),
     'g m': () => void navigate({ to: '/sources/mapping' }),
     'g k': () => void navigate({ to: '/sources/knowledge' }),

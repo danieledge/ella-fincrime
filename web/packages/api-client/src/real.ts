@@ -1,5 +1,6 @@
-import { readEvents, type StreamEvent } from '@ella/stream-client';
+import { SseParser, readEvents, type StreamEvent } from '@ella/stream-client';
 import type { HandleRows } from '@ella/view-registry';
+import type { ExploreConcept, ExploreEvent, ExploreReplay, ExploreRun, ExploreSource, ExploreUseCase, HuntResult } from './explore';
 import { parsePage, toHandleRows } from './rows';
 import type {
   AcknowledgeInput,
@@ -141,11 +142,44 @@ export function createRealClient(opts: RealOptions): ApiClient {
     yield* readEvents(res.body);
   }
 
+  /** Exploration events have their own names, so they are read frame by frame here. */
+  async function* explore(path: string, init: RequestInit): AsyncGenerator<ExploreEvent> {
+    const res = await check(
+      await f(url(path), { ...init, headers: headers({ ...(init.headers as Record<string, string>), Accept: 'text/event-stream' }) }),
+    );
+    if (!res.body) throw new ApiError('The server sent no stream.', res.status);
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    const parser = new SseParser();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        const frames = done ? parser.flush() : parser.push(dec.decode(value, { stream: true }));
+        for (const frame of frames) yield JSON.parse(frame.data) as ExploreEvent;
+        if (done) return;
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
   const enc = encodeURIComponent;
   const ws = (alertId: string) => `/triage/${enc(alertId)}`;
 
   return {
     mode: 'real',
+    exploreSources: () => json<ExploreSource[]>('/explore/sources'),
+    exploreUseCases: () => json<ExploreUseCase[]>('/explore/use-cases'),
+    exploreStart: (input, signal) =>
+      explore('/explore/runs', { method: 'POST', body: JSON.stringify(input), headers: { 'Content-Type': 'application/json' }, signal }),
+    exploreRuns: () => json<ExploreRun[]>('/explore/runs'),
+    exploreRun: (id) => json<ExploreReplay>(`/explore/runs/${enc(id)}`),
+    exploreFollow: (id, after, signal) => explore(`/explore/runs/${enc(id)}/stream?after=${after}`, { signal }),
+    explorePromote: (runId, findingId, scope) =>
+      post<ExploreConcept>(`/explore/runs/${enc(runId)}/findings/${enc(findingId)}/promote`, { scope }),
+    exploreConcepts: () => json<ExploreConcept[]>('/explore/concepts'),
+    exploreDecide: (action, id, version) => post<ExploreConcept>(`/explore/concepts/${enc(id)}/versions/${version}/${action}`, undefined),
+    exploreHunt: (input) => post<HuntResult>('/explore/hunts', input),
     ask: (question, o?: AskOptions) =>
       stream('/ask', { question, ...(o?.previousRunId ? { previous_run_id: o.previousRunId } : {}) }, o?.signal),
     respond: (runId, body: RespondBody, signal) => stream(`/ask/${enc(runId)}/respond`, body, signal),

@@ -14,6 +14,7 @@ import {
 import { ALERTS, mockTriage, ruleText } from './alerts';
 import { EV, EVIDENCE_TOOLS, mockHandleRows } from './data';
 import { MAPPING, createMockDiscovery } from './discovery';
+import { createMockExplore, exploreHandleRows } from './explore';
 import { createMockKnowledge } from './knowledge';
 import { adminWho, isAdmin, isApprover, type WhoFn } from './who';
 import { MockInvestigations, mockChallenge, mockConcept, mockGovernance, mockPanel, mockRationale, mockViews } from './extras';
@@ -324,6 +325,7 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
 
   return {
     mode: 'mock',
+    ...createMockExplore(who, (signal) => (delay > 0 ? sleep(delay, signal) : Promise.resolve())),
     ask(question, o) {
       const signal = o?.signal;
       const run = new Run(`run_mock_${String(++n).padStart(3, '0')}`);
@@ -357,7 +359,7 @@ export function createMockClient(opts: MockOptions = {}): ApiClient {
     },
     async rows(handle, o) {
       if (delay > 0) await sleep(Math.min(delay, 80), o?.signal);
-      const r = extra.get(handle) ?? mockHandleRows(handle, o?.limit);
+      const r = extra.get(handle) ?? exploreHandleRows(handle) ?? mockHandleRows(handle, o?.limit);
       if (!r) throw new ApiError(`Handle ${handle} was not found.`, 404);
       return r;
     },

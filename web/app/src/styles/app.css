@@ -176,3 +176,33 @@ pre.machine { padding: 6px 8px; white-space: pre-wrap; }
 .plain-list li svg { margin-right: 4px; vertical-align: -1px; }
 dl.readiness { flex-wrap: wrap; row-gap: 8px; }
 dl.readiness dt { font-size: var(--text-tiny); color: var(--muted); }
+
+/* exploration of a new source */
+.xp-start { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
+.xp-source { margin: 0; padding: 4px 0; }
+.xp-question { flex: 1 1 320px; }
+.xp-question input { width: 100%; }
+.xp-earlier { margin-top: 8px; }
+.xp-runbar { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin: 10px 0; }
+.xp-state { margin: 0; font-weight: 600; }
+.xp-meter { display: inline-flex; gap: 6px; align-items: center; }
+.xp-meter progress { width: 60px; }
+.xp-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 12px; align-items: start; margin-bottom: 12px; }
+@media (max-width: 1000px) { .xp-grid { grid-template-columns: minmax(0, 1fr); } }
+.xp-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.xp-tables, .xp-cols, .xp-log, .xp-list { list-style: none; margin: 0; padding: 0; }
+.xp-tables summary { min-height: 24px; padding: 2px 0; cursor: pointer; }
+.xp-tables li { min-height: 24px; }
+.xp-cols { padding: 4px 0 4px 16px; }
+.xp-log li, .xp-finding { border-top: 1px solid var(--hairline); padding: 8px 0; }
+.xp-log li:first-child, .xp-finding:first-child { border-top: 0; }
+.xp-log pre, .xp-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
+.xp-refusal { border-left: 3px solid var(--accent); padding-left: 8px !important; }
+.xp-finding h3 { font-size: 0.95rem; margin: 0; }
+.xp-sub { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 10px 0 4px; }
+.xp-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.xp-scroll { max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xp-actions { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.xp-count { width: 6em; }
+.xp-tag { border-style: dashed; }
+.xp-governed { border-style: solid; }

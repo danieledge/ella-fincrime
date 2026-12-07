@@ -71,7 +71,10 @@ def test_a_legitimate_statement_with_comments_runs_as_regenerated_text(env: Env)
     tb = make_toolbox(env)
     out = tb.call(
         "run_query",
-        {"source": "wh", "statement": "SELECT cd /* why */, label FROM codes -- note\nORDER BY cd"},
+        {
+            "source": "wh",
+            "statement": "SELECT cd /* why */, label FROM codes -- note\nWHERE cd = 'GB'",
+        },
     )
     assert out.status == "ok"
     q = tb.record.queries[0]

@@ -152,6 +152,7 @@ def make_env(
     runner: Any = None,
     source_name: str = "wh",
     max_rows: int = 5000,
+    mutate: Callable[[dict[str, list[dict[str, Any]]]], None] | None = None,
 ) -> Env:
     from ella_discovery.testing import make_variant, read_world, write_tables
 
@@ -185,6 +186,8 @@ def make_env(
             ("GB", "home"),
         ]
     ]
+    if mutate is not None:
+        mutate(tables)
     db = write_tables(tmp / "unmodelled.sqlite", tables)
     audit = audit if audit is not None else MemoryAudit()
     src = SqliteExploreSource(source_name, db, audit=audit, max_rows=max_rows)

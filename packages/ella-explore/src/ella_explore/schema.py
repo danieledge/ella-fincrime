@@ -31,23 +31,35 @@ class ObjectProfile:
 
 
 class SchemaCache:
+    """Profiles are keyed by (source, object, the columns denied to the caller on that object).
+
+    Two callers with different restrictions never share an entry, and an entry only ever holds
+    columns its callers may read: their classes, their sample values, their join values. Nothing
+    is filtered on the way out, so there is no read path that could forget to filter. The cost
+    is one extra profile per distinct restriction set.
+    """
+
     def __init__(self, sample_size: int = SAMPLE_VALUES) -> None:
         self._lock = threading.RLock()
-        self._objs: dict[tuple[str, str], ObjectProfile] = {}
+        self._objs: dict[tuple[str, str, frozenset[str]], ObjectProfile] = {}
         self._n = sample_size
+
+    @staticmethod
+    def _key(source: str, obj: str, scope: Scope) -> tuple[str, str, frozenset[str]]:
+        return (source, obj, scope.denied_for(obj))
 
     def profile(
         self, source: ExploreSource, obj: str, scope: Scope, *, row_count: int | None = None
     ) -> ObjectProfile:
-        key = (source.name, obj)
+        key = self._key(source.name, obj, scope)
         with self._lock:
             hit = self._objs.get(key)
             if hit is not None:
                 return hit
-        cols = source.columns(obj)
-        denied = {c for o, c in scope.denied if o == obj}
-        visible = [(c, t) for c, t in cols if c not in denied]
+        denied = key[2]
+        visible = [(c, t) for c, t in source.columns(obj) if c not in denied]
         rows = source.sample(obj, [c for c, _ in visible], self._n, scope)
+        rows = [{k: v for k, v in r.items() if k not in denied} for r in rows]
         prof = ObjectProfile(source.name, obj, row_count, sample=rows)
         for c, t in visible:
             vals = [r.get(c) for r in rows]
@@ -60,23 +72,28 @@ class SchemaCache:
         with self._lock:
             return self._objs.setdefault(key, prof)
 
-    def cls(self, source: str, obj: str, column: str) -> ColumnClass:
-        """The class of a column, or the strictest class if it was never profiled."""
-        p = self._objs.get((source, obj))
+    def cls(self, source: str, obj: str, column: str, scope: Scope) -> ColumnClass:
+        """The class of a column for this caller, or the strictest class if it was never
+        profiled for this caller's restrictions."""
+        p = self._objs.get(self._key(source, obj, scope))
         if p is None:
             return STRICT_DEFAULT
         return p.classes.get(column, STRICT_DEFAULT)
 
-    def known(self, source: str, obj: str) -> bool:
-        return (source, obj) in self._objs
+    def known(self, source: str, obj: str, scope: Scope) -> bool:
+        return self._key(source, obj, scope) in self._objs
 
-    def likely_joins(self, source: str, min_overlap: float = 0.5) -> list[dict[str, Any]]:
-        """Pairs of identifier-like columns whose sampled values overlap. Names and ratios only."""
+    def likely_joins(
+        self, source: str, scope: Scope, min_overlap: float = 0.5
+    ) -> list[dict[str, Any]]:
+        """Pairs of identifier-like columns whose sampled values overlap, over the objects this
+        caller can read and only from profiles made under this caller's restrictions. Names and
+        ratios only."""
         with self._lock:
             cols = [
                 (p.obj, c, v)
-                for (s, _), p in self._objs.items()
-                if s == source
+                for (s, o, d), p in self._objs.items()
+                if s == source and o in scope.objects and d == scope.denied_for(o)
                 for c, v in p.values.items()
                 if len(v) >= 5
             ]

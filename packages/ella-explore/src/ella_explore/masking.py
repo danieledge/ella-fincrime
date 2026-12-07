@@ -26,6 +26,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
+from ella_domain import hash_json
 from ella_vault import TOKEN_TYPE, detect
 
 Kind = Literal["number", "date", "category", "token", "text", "drop"]
@@ -252,6 +253,28 @@ def suppress_small_groups(
         else:
             kept.append(r)
     return kept, dropped, held
+
+
+def suppress_by_quasi(
+    rows: list[dict[str, Any]], quasi: Sequence[str], k: int
+) -> tuple[list[dict[str, Any]], int]:
+    """Row-level k-anonymity on the returned columns: rows are grouped by the values of the
+    quasi-identifier columns they carry, and a group of fewer than k rows is dropped. Returns
+    (kept rows, rows dropped). With no quasi-identifier column nothing is dropped.
+
+    This counts rows of the result. A caller that can count the query's whole population (a
+    window count over the same filter, before any LIMIT) should do that instead."""
+    if not quasi:
+        return rows, 0
+    tally = Counter(tuple(r.get(q) for q in quasi) for r in rows)
+    kept = [r for r in rows if tally[tuple(r.get(q) for q in quasi)] >= k]
+    return kept, len(rows) - len(kept)
+
+
+def result_hash(rows: Sequence[Sequence[Any]]) -> str:
+    """A hash of a result that does not depend on row order, so a replay that gets the same rows
+    in another order still matches."""
+    return hash_json(sorted(hash_json(list(r)) for r in rows))
 
 
 def role_of(cls: ColumnClass) -> str:

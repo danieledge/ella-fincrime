@@ -89,19 +89,79 @@ SQLite as a plain comment; the test checks that what executes is a bare SELECT.
 
 ### Leaks through legitimate queries
 
-Read-only does not mean safe. A model can ask yes/no questions that recover values.
+Read-only does not mean safe. A model can ask yes/no questions that recover values, read columns it was
+told it cannot have, or count its way down to one person. Four kinds of leak are handled, each by a
+control that does not depend on the model. Their decisions are in ADRs 0165 to 0168.
 
-- Range, pattern and function predicates on a column classed as identifying or free text are refused
-  (`LIKE 'A%'`, `name > 'M'`, `SUBSTR(name,1,1) = 'A'`). Equality and IN are allowed, because a token
-  on the model side resolves to its value on the trusted side and an equality check reveals nothing the
-  model did not already hold.
-- Any output that derives from an identifying column is tokenised whole, found by lineage through
-  expressions, subqueries and CTEs. A predicate on an alias from a CTE is refused when the statement
-  touches an identifying column anywhere.
-- Small groups are held back, as above. This is the usual count suppression and has the usual limit:
-  differencing across two queries (`n` for a group and `n` for the group plus one person) can still
-  work. The query and row budgets limit how much of that is possible; they do not remove it.
-- `SELECT *` is refused when the user has denied columns on the object.
+**What a statement may do with an identifying column.** An identifying column (a name, an identifier,
+free text) may be selected, grouped by, used as a partition key, counted, or compared with `=`, `<>`, `IN`
+and `IS NULL`. It may be passed through `COALESCE`, `NULLIF`, the result of a CASE or IF, and `LAG`,
+`LEAD`, `FIRST_VALUE` and `LAST_VALUE`. Every other use is refused wherever it appears: in the select
+list, a WHERE or HAVING, a join, a CASE condition, an aggregate argument, a window clause or a subquery.
+That covers any function (`SUBSTR`, `LENGTH`, `INSTR`, `UPPER`, `CAST`, concatenation, arithmetic),
+`LIKE`, ranges and `BETWEEN`, `ORDER BY` in a query or a window, `MIN`, `MAX`, `SUM`, `AVG` and
+`GROUP_CONCAT`, and a bare column used as a condition. The walk covers the whole statement and follows
+columns through CTEs, derived tables and subqueries to the base column. A column it cannot follow is
+treated as identifying if the statement names an identifying column anywhere.
+
+Two things follow from the same idea. A token the model writes is resolved to its value only when it is
+compared for equality; anywhere else it stays the text the model wrote. And a result nobody ordered is
+put in an order keyed by a secret that stays on the server, because `GROUP BY`, `DISTINCT` and `UNION`
+often return rows sorted by the grouped value, and that order is a copy of how the names sort. A `LIMIT`
+on groups of an identifying column needs an `ORDER BY` on a measure, and a result that was cut short
+without one is refused, for the same reason: which groups survive the cut would depend on the text.
+
+The residual is the guess. `name = 'Smith'` answers whether a row with that name exists, exactly as a
+`WHERE` filter does. It is allowed, it needs the model to have a candidate, and the query budgets bound
+how many it can try.
+
+Search sources get the same rule. `sort`, `search_after`, `min`, `max`, `stats`, `range`, `histogram`,
+`date_histogram` and a `terms` order by `_key` on an identifying field are refused, as are `match`,
+`prefix`, `wildcard`, `range` and `multi_match` queries on one.
+
+**Denied columns.** A column the user may not read is refused in SQL by resolved name (case-insensitive,
+through `USING` and `NATURAL` joins, through subqueries), and `SELECT *` is refused when the user has
+any denied column. On a search source the request tells the engine which fields to return: an explicit
+`_source` include list built from the allowed fields, narrowed by anything the model asked for and never
+widened. A request that names a denied field, a field under a denied object, or a wildcard that matches
+one, in a query, an aggregation, `fields`, a sort or `_source`, is refused. The flattened rows are
+filtered again after the engine answers, so an engine that ignores `_source` still cannot return a denied
+field. `sample()` takes the same list and the same filter. A denied object hides every field under it.
+
+**The shared profile cache.** Profiles are kept per source and object, and different users have different
+denied columns. The cache key includes the columns denied to the caller on that object, so users with
+different restrictions never share an entry and an entry only ever holds columns its callers may read.
+Class lookups, the sample and the likely-join suggestions all go through the caller's own scope. A column
+that was never profiled for a caller gets the strictest class.
+
+**Small counts.** Suppression is applied to the result, whatever shape the SQL has. The server adds hidden
+columns that say how many records each result row stands for, and a row built from fewer than five is
+held back, with the count of held-back rows reported and their size not.
+
+- An aggregated select gets a count. When it joins, the count is of distinct driving rows, so a self-join
+  cannot inflate it. Each conditional aggregate (a CASE, IF or FILTER inside `SUM` or `COUNT`) gets the
+  smaller of the two sides of its condition, because `SUM(CASE WHEN c THEN 1 END)` over a population of
+  twenty can still describe one person.
+- A `DISTINCT` select and a windowed select get a window count over the same partition, taken before
+  `DISTINCT` and `LIMIT`. This is what stops `COUNT(*) OVER (PARTITION BY tier)`, `NTILE`, and `DISTINCT`
+  of a rare value.
+- Nested selects pass their counts outward, and the smallest one in the chain applies.
+- A row-level result with a category column among its outputs gets a window count over those columns, so
+  a single customer with a rare state is not shown. Dates and numbers are not treated as quasi-identifiers.
+  On a search source, hit rows are returned as tokens, so there is nothing to group; bucket counts and
+  `hits.total` play the part of the weights.
+- A count per identifying key (transactions per customer) is exempt: every group is one person's and the
+  key holds no content. A count with no key, or with any key that is not identifying, is not exempt.
+- A grouped, windowed or `DISTINCT` subquery in a select list, `DISTINCT` combined with grouping,
+  aggregates or windows, a set operation over grouped branches, and a conditional aggregate inside a
+  window are refused, because the count for the outer row cannot be stated.
+
+Differencing is limited, not removed. A statement is reduced to its skeleton, with every constant
+replaced, and a run may send at most six statements with the same skeleton (`Budgets.max_near_duplicates`).
+The count is kept on the root ledger, so subtasks share it. What is still possible: two statements with
+different skeletons whose answers are subtracted, a complementary count against an unfiltered total, the
+three-row masked sample that `describe` returns, ties in the order of an `ORDER BY` on a measure, and the
+equality guess above. Search `LIMIT` and `size` on hits are not covered by the grouping rule.
 
 ## Code
 
@@ -188,7 +248,7 @@ that needs the recorded model responses, which ella-llm records separately.
 - Only SQLite and the search connector are wired as sources. SQL Server and warehouse sources need an
   `ExploreSource` for each; the protocol is small (prepare, execute, sample, objects, columns).
 - The sandbox has no seccomp or cgroups. See above.
-- Differencing attacks on suppressed counts are limited, not prevented.
+- Differencing attacks on suppressed counts are limited by a per-run budget on near-duplicate statements, not prevented. The residual cases are listed under "Leaks through legitimate queries".
 - Governed mode runs through `AskPathBackend`, which borrows the ask path's planner and runtime. It is
   tested over the synthetic warehouse only.
 - Real-model behaviour has been looked at only through the development adapter, on a handful of runs.

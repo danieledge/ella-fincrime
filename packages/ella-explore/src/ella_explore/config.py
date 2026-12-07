@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -56,6 +57,7 @@ class Budgets:
     query_timeout_s: float = 10.0
     max_scan_rows: int = 2_000_000  # estimated rows a statement may examine
     small_count_k: int = 5  # groups smaller than this are suppressed in what a model sees
+    max_near_duplicates: int = 6  # queries per run that differ from each other only in constants
 
     def slice(self, share: float) -> Budgets:
         """A child's share of this budget. Counts round up so a small slice can still act."""
@@ -135,6 +137,7 @@ class BudgetLedger:
         self._start = clock()
         self._lock = threading.Lock()
         self.used: dict[str, float] = dict.fromkeys(self.KINDS, 0.0)
+        self._shapes: Counter[str] = Counter()
 
     def _limit(self, kind: str) -> float:
         return float(getattr(self.limits, f"max_{kind}"))
@@ -150,6 +153,15 @@ class BudgetLedger:
                     self._parent.refund(kind, amount)
                 raise BudgetExhausted(kind, limit, self.used[kind])
             self.used[kind] += amount
+
+    def note_shape(self, shape: str) -> int:
+        """Count one more query of this shape (a statement with its constants removed) in the run
+        and return the count. Kept on the root ledger, so subtasks share it."""
+        if self._parent is not None:
+            return self._parent.note_shape(shape)
+        with self._lock:
+            self._shapes[shape] += 1
+            return self._shapes[shape]
 
     def refund(self, kind: str, amount: float) -> None:
         with self._lock:

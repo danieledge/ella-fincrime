@@ -12,7 +12,9 @@ boundary (label, scan) before it reaches the model.
 from __future__ import annotations
 
 import functools
+import hmac
 import json
+import secrets
 import sqlite3
 import time
 from collections.abc import Callable
@@ -52,9 +54,9 @@ from .errors import BudgetExhausted, Refused
 from .governed import GovernedBackend
 from .masking import (
     ColumnClass,
+    result_hash,
     schema_entry,
     stricter,
-    suppress_small_groups,
 )
 from .record import FindingRecord, NoteRecord, QueryRecord, RunRecord, StepRecord
 from .sandbox import CodeRunner
@@ -65,8 +67,10 @@ from .sources import (
     Prepared,
     RawResult,
     Scope,
+    Weight,
     sql_error_class,
 )
+from .sqlrules import HIDDEN_PREFIX
 
 Emit = Callable[[str, dict[str, Any]], None]
 SubtaskRunner = Callable[["Toolbox", list[dict[str, Any]]], list[dict[str, Any]]]
@@ -271,6 +275,7 @@ class Toolbox:
         self.run_handles: dict[str, dict[str, Any]] = {}  # handle -> model-facing summary
         self.child_handles: set[str] = set()
         self._ordinal = 0
+        self._order_key = secrets.token_bytes(16)  # keys the row order of unordered results
         self._view_fail: dict[str, int] = {}
         self._objects_cache: dict[str, dict[str, Any]] = {}
         self.governed = cfg.mode is Mode.GOVERNED
@@ -424,13 +429,20 @@ class Toolbox:
             if self.ent.allows_object(src.name, o.name)
         ]
 
+    def _column_allowed(self, source: str, obj: str, col: str) -> bool:
+        """A nested field is denied when it, or any object it sits under, is denied."""
+        parts = col.split(".")
+        return all(
+            self.ent.allows_column(source, obj, ".".join(parts[: i + 1])) for i in range(len(parts))
+        )
+
     def _scope(self, src: ExploreSource) -> Scope:
         objs = frozenset(o.name for o in self._visible_objects(src))
         denied = frozenset(
             (o, c)
             for o in objs
             for c, _ in src.columns(o)
-            if not self.ent.allows_column(src.name, o, c)
+            if not self._column_allowed(src.name, o, c)
         )
         return Scope(objs, denied)
 
@@ -461,7 +473,7 @@ class Toolbox:
                 "unknown_object", f"there is no object {obj!r} in {src.name} that you can read"
             )
         info = self._objects_cache[src.name][obj]
-        fresh = not self.sh.schema.known(src.name, obj)
+        fresh = not self.sh.schema.known(src.name, obj, scope)
         prof = self.sh.schema.profile(src, obj, scope, row_count=info.rows)
         if fresh:
             self.ledger.charge_up_to("rows", len(prof.sample))
@@ -490,7 +502,7 @@ class Toolbox:
                 "masked_sample": sample,
                 "likely_joins": [
                     j
-                    for j in self.sh.schema.likely_joins(src.name)
+                    for j in self.sh.schema.likely_joins(src.name, scope)
                     if obj in (j["left"].split(".")[0], j["right"].split(".")[0])
                 ],
                 "restricted_columns": sum(1 for o, _c in scope.denied if o == obj),
@@ -516,7 +528,7 @@ class Toolbox:
         return out
 
     # ---- run_query -----------------------------------------------------------------------------
-    def _class_of(self, out: OutputCol, source: str) -> ColumnClass:
+    def _class_of(self, out: OutputCol, source: str, scope: Scope) -> ColumnClass:
         if out.kind == "count":
             return NUMBER
         if out.kind == "literal":
@@ -525,7 +537,7 @@ class Toolbox:
             return NUMBER
         if any(s == ("?", "?") for s in out.sources):
             return STRICT_DEFAULT
-        classes = [self.sh.schema.cls(source, o, c) for o, c in out.sources]
+        classes = [self.sh.schema.cls(source, o, c, scope) for o, c in out.sources]
         worst = functools.reduce(stricter, classes)
         if out.kind == "aggregate" and out.agg in ("SUM", "AVG"):
             return STRICT_DEFAULT if worst.tainted else NUMBER
@@ -535,6 +547,20 @@ class Toolbox:
             return ColumnClass("token", "VAL", "derived from an identifying column")
         return worst
 
+    def _tainted_ref(
+        self, src: ExploreSource, prep: Prepared, scope: Scope, o: str, c: str
+    ) -> bool:
+        if o == "?":
+            # a column of a derived table or CTE that could not be followed: assume it carries an
+            # identifying column if the statement names one anywhere
+            low = prep.text.lower()
+            return any(
+                self.sh.schema.cls(src.name, obj, col, scope).tainted and col.lower() in low
+                for obj in prep.objects
+                for col, _t in src.columns(obj)
+            )
+        return self.sh.schema.cls(src.name, o, c, scope).tainted
+
     def _t_run_query(self, a: dict[str, Any]) -> ToolOutput:
         src = self._source(_first_str(a, "source"))
         stmt = _first_str(a, "statement")
@@ -542,13 +568,17 @@ class Toolbox:
         limit = min(int(a.get("limit") or b.per_query_rows), b.per_query_rows)
         scope = self._scope(src)
         self.ledger.charge("queries")
-        prep = src.prepare(stmt, scope, limit=limit, resolve=self.sh.vault.lookup)
+        resolve = self.sh.vault.lookup
+        prep = src.prepare(stmt, scope, limit=limit, resolve=resolve)
+        if self.ledger.note_shape(prep.shape) > b.max_near_duplicates:
+            raise Refused(
+                "near_duplicate",
+                f"this run has already sent {b.max_near_duplicates} queries that differ from this one "
+                "only in the constants they test. Change the question, not the constants.",
+            )
         for obj in sorted(prep.objects):
             self.sh.schema.profile(
-                src,
-                obj,
-                scope,
-                row_count=_rows_of(self._objects_cache[src.name].get(obj)),
+                src, obj, scope, row_count=_rows_of(self._objects_cache[src.name].get(obj))
             )
         if (
             prep.estimate.rows_examined is not None
@@ -560,33 +590,76 @@ class Toolbox:
                 "Add filters on indexed columns or aggregate in steps.",
             )
         for o, c in prep.restricted:
-            if o == "?":
-                # a column of a derived table or CTE: refuse only if the statement touches an
-                # identifying column anywhere, since the alias may carry it
-                low = prep.text.lower()
-                hit = any(
-                    self.sh.schema.cls(src.name, obj, col).tainted and col.lower() in low
-                    for obj in prep.objects
-                    for col, _t in src.columns(obj)
-                )
-            else:
-                hit = self.sh.schema.cls(src.name, o, c).tainted
-            if hit:
+            if self._tainted_ref(src, prep, scope, o, c):
                 raise Refused(
                     "pattern_on_identifier",
-                    "range, pattern and function predicates on identifying or free-text columns are not "
-                    "allowed; compare with = or IN, using a token or a value",
+                    "an identifying or free-text column can only be selected, grouped by, counted, or "
+                    "compared with = or IN; ranges, patterns, functions, ordering and aggregates over "
+                    "it are not allowed, because their results depend on the text itself",
                 )
+        tainted = any(self._tainted_ref(src, prep, scope, o, c) for o, c in set(prep.refs))
+        hash_order = tainted and prep.may_sort and not prep.ordered
+        if hash_order and prep.unordered_limit:
+            raise Refused(
+                "pattern_on_identifier",
+                "a LIMIT on groups of an identifying column needs an ORDER BY on a measure "
+                "(for example ORDER BY the count DESC); otherwise the groups kept depend on the text",
+            )
+        if len(prep.outputs) and prep.row_level and src.kind == "sql":
+            classes = [self._class_of(o, src.name, scope) for o in prep.outputs]
+            quasi = [
+                o.name
+                for o, c in zip(prep.outputs, classes, strict=True)
+                if c.kind == "category" and o.kind in ("column", "expr")
+            ]
+            if quasi:
+                prep = src.prepare(stmt, scope, limit=limit, resolve=resolve, quasi=quasi)
         raw = src.execute(prep, timeout_s=b.query_timeout_s)
-        return self._materialise(src, stmt, prep, raw)
+        if hash_order and raw.truncated and src.kind == "sql":
+            raise Refused(
+                "too_many_groups",
+                "more groups than one result can hold, and without an ORDER BY on a measure the ones "
+                "kept would depend on the text of an identifying column; filter or order by a measure",
+            )
+        if hash_order:
+            raw = RawResult(
+                raw.columns,
+                sorted(raw.rows, key=self._row_rank),
+                raw.truncated,
+                raw.fingerprint,
+                raw.elapsed_s,
+            )
+        return self._materialise(src, stmt, prep, raw, scope)
+
+    def _row_rank(self, row: tuple[Any, ...]) -> str:
+        """A position for a row in a result nobody ordered. The engine's own order can follow the
+        text of an identifying column (GROUP BY and DISTINCT often sort), so rows are put in an
+        order keyed by a secret that stays on this side: the same rows come out in the same order
+        within a run, and the order says nothing about how the values sort."""
+        data = json.dumps(list(row), default=str).encode()
+        return hmac.new(self._order_key, data, "sha256").hexdigest()
+
+    def _weight_exempt(self, src: ExploreSource, w: Weight, scope: Scope) -> bool:
+        """Counts per identifying key (transactions per customer) are ordinary analysis: the key
+        holds no content and every group is one person's. A count with no key, or any key that is
+        not identifying, is a population and falls under the small-count rule."""
+        if not w.keys:
+            return False
+        for key in w.keys:
+            if not key or not any(
+                s == ("?", "?") or self.sh.schema.cls(src.name, s[0], s[1], scope).tainted
+                for s in key
+            ):
+                return False
+        return True
 
     def _materialise(
-        self, src: ExploreSource, stmt: str, prep: Prepared, raw: RawResult
+        self, src: ExploreSource, stmt: str, prep: Prepared, raw: RawResult, scope: Scope
     ) -> ToolOutput:
         b = self.cfg.budgets
         cols = list(raw.columns)
         if len(prep.outputs) == len(cols):
-            classes = [self._class_of(o, src.name) for o in prep.outputs]
+            classes = [self._class_of(o, src.name, scope) for o in prep.outputs]
         else:
             classes = [STRICT_DEFAULT] * len(cols)
         names = _dedupe(cols)
@@ -608,30 +681,33 @@ class Toolbox:
         if got < sum(len(json.dumps(r, default=str)) for r in rows):
             truncated = True
         cls_by_name = dict(zip(names, classes, strict=True))
-        count_col = _name_for(prep.count_col, cols, names)
-        quasi = any(
-            o.group_key and not c.tainted for o, c in zip(prep.outputs, classes, strict=False)
-        )
-        suppressed_idx: list[int] = []
-        dropped_groups = held = 0
-        if prep.grouped and count_col and quasi:
-            kept, dropped_groups, held = suppress_small_groups(rows, count_col, b.small_count_k)
-            kept_ids = {id(r) for r in kept}
-            suppressed_idx = [i for i, r in enumerate(rows) if id(r) not in kept_ids]
+        # a row stands for as many records as its weights say; fewer than k of them and it is held back
+        active = [
+            n
+            for w in prep.weights
+            if not self._weight_exempt(src, w, scope)
+            for n in [_name_for(w.name, cols, names)]
+            if n
+        ]
+        suppressed_idx = [
+            i for i, r in enumerate(rows) if any(_small(r.get(n), b.small_count_k) for n in active)
+        ]
+        dropped_groups = len(suppressed_idx)
         drop = {n for n, c in cls_by_name.items() if c.kind == "drop"}
-        if prep.hidden_count and count_col:
-            drop.add(count_col)
+        hidden = {n for n in names if n.startswith(HIDDEN_PREFIX)}
         store_rows = []
         for r in rows:
             s: dict[str, Any] = {}
             for n, v in r.items():
-                if n in drop:
+                if n in drop or n in hidden:
                     continue
                 c = cls_by_name[n]
                 s[n] = str(v) if (c.kind == "token" and v is not None) else v
             store_rows.append(s)
-        schema = [schema_entry(n, cls_by_name[n]) for n in names if n not in drop]
-        content_hash = hash_json([[r[n] for n in names] for r in rows])
+        schema = [
+            schema_entry(n, cls_by_name[n]) for n in names if n not in drop and n not in hidden
+        ]
+        content_hash = result_hash([[r[n] for n in names] for r in rows])
         self._ordinal += 1
         qid = f"q{len(self.record.queries) + 1}"
         evidence = make_evidence_id(self.run_id, "run_query", hash_json(prep.text), content_hash)
@@ -641,20 +717,21 @@ class Toolbox:
             "definition_basis": "exploratory", "assumption": True, "mode": self.cfg.mode.value,
             "content_hash": content_hash, "suppressed_idx": suppressed_idx,
             "estimate": prep.estimate.rows_examined, "truncated": truncated,
-            "classes": {n: c.kind for n, c in cls_by_name.items() if n not in drop},
+            "classes": {n: c.kind for n, c in cls_by_name.items() if n not in drop and n not in hidden},
         }  # fmt: skip
         meta = self.sh.handles.create(
             owner=self.ent.subject, run_id=self.run_id, evidence_id=evidence, ordinal=self._ordinal,
             rows=store_rows, schema=schema, provenance=prov, assumption=True,
         )  # fmt: skip
-        visible = [r for i, r in enumerate(store_rows) if i not in set(suppressed_idx)]
+        gone = set(suppressed_idx)
+        visible = [r for i, r in enumerate(store_rows) if i not in gone]
         summary = summarise(visible, schema, self.sh.vault)
         summary["row_count"] = len(visible)
         if dropped_groups:
             summary["suppressed"] = {
-                "groups": dropped_groups, "rows_in_them": held,
-                "rule": f"groups with fewer than {b.small_count_k} rows are not shown to you",
-            }  # fmt: skip
+                "groups": dropped_groups,
+                "rule": f"rows that stand for fewer than {b.small_count_k} records are not shown to you",
+            }
         self.run_handles[meta.handle_id] = summary
         self.record.handles.append(meta.handle_id)
         self.record.queries.append(
@@ -686,9 +763,7 @@ class Toolbox:
             "summary": summary,
         }  # fmt: skip
         if drop:
-            payload["dropped_columns"] = sorted(
-                n for n in drop if n != count_col or not prep.hidden_count
-            )
+            payload["dropped_columns"] = sorted(drop)
         if prep.tokens_resolved:
             payload["tokens_resolved_in_statement"] = prep.tokens_resolved
         return ToolOutput(payload, handle=meta.handle_id, summary=f"{len(visible)} rows")
@@ -1031,6 +1106,13 @@ def _dedupe(cols: list[str]) -> list[str]:
         seen[c] = n + 1
         out.append(c if n == 0 else f"{c}_{n + 1}")
     return out
+
+
+def _small(v: Any, k: int) -> bool:
+    """A weight under k. A missing weight cannot be judged and counts as small."""
+    if v is None:
+        return True
+    return isinstance(v, int | float) and not isinstance(v, bool) and v < k
 
 
 def _name_for(col: str | None, raw: list[str], names: list[str]) -> str | None:

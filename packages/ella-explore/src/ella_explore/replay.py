@@ -13,9 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ella_domain import hash_json
-
 from .config import Budgets
+from .masking import result_hash
 from .record import RunRecord
 from .sources import ExploreSource, Scope
 
@@ -57,12 +56,13 @@ def replay_queries(
                 scope,
                 limit=q.row_count if q.truncated else b.per_query_rows,
                 resolve=lambda _t: None,
+                replay=True,
             )
             raw = src.execute(prep, timeout_s=b.query_timeout_s)
         except Exception as e:
             out.append(QueryReplay(q.id, False, False, q.row_count, 0, type(e).__name__))
             continue
         rows = [list(x) for x in raw.rows]
-        same = hash_json(rows) == q.content_hash
+        same = result_hash(rows) == q.content_hash
         out.append(QueryReplay(q.id, True, same, q.row_count, len(rows)))
     return out

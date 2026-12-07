@@ -30,7 +30,10 @@ approved concepts only.
 
 Read-only validation before the wire, a driver-level read-only connection, a scan-cost estimate,
 row and byte caps and a timeout. Per-run budgets for turns, tool calls, queries, rows, bytes,
-tokens, seconds and cost. Small-count suppression. Vault tokenisation of identifying columns, chosen
+tokens, seconds and cost. Small-count suppression on the result, with a per-run limit on near-duplicate
+statements. A rule for what a statement may do with an identifying column, and a keyed order for results
+nobody ordered. Denied columns refused by resolved name and filtered again after the source answers, and a
+profile cache keyed by what each caller may read. Vault tokenisation of identifying columns, chosen
 from the values and not from column names. An outbound scan over everything sent to the model, which
 fails closed. Tool results wrapped and labelled as data. Per-user entitlements. A hash-chained audit
 event for every call. A run record that can be replayed.

@@ -724,3 +724,19 @@ def test_release_snapshot_holds_no_raw_grants_or_ack_reason() -> None:
     assert "payroll" not in text and "4411" not in text
     assert snap["grant_count"] == 2 and len(snap["grants"]) == 2
     assert snap["fingerprint"] == "f" * 64
+
+
+def test_old_snapshots_with_raw_grants_are_redacted_on_read() -> None:
+    from ella_discovery.shadow import ShadowService
+
+    old = {
+        "state": "acknowledged",
+        "write_access": True,
+        "privileges": ["INSERT on payroll.salaries"],
+        "reason": "ticket 4411",
+        "fingerprint": "abc",
+    }
+    safe = ShadowService._safe_priv(old)
+    assert "privileges" not in safe and "reason" not in safe
+    assert safe["grant_count"] == 1 and safe["fingerprint"] == "abc"
+    assert "payroll" not in repr(safe) and "4411" not in repr(safe)

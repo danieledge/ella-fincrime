@@ -143,9 +143,28 @@ class ShadowService:
             raise ShadowError("no such release", 404)
         return r
 
+    @staticmethod
+    def _safe_priv(snap: Any) -> Any:
+        """Drop raw grant text and the acknowledgement reason from a stored snapshot.
+
+        New snapshots never hold them. A store written before that change might, and
+        release records are readable by investigators."""
+        if not isinstance(snap, dict):
+            return snap
+        out = {k: v for k, v in snap.items() if k not in {"privileges", "reason"}}
+        if "privileges" in snap and "grant_count" not in out:
+            out["grant_count"] = len(snap["privileges"])
+        return out
+
+    def _scrub(self, row: dict[str, Any]) -> dict[str, Any]:
+        for k in ("privilege_snapshot", "privilege_at_promotion"):
+            if k in row:
+                row[k] = self._safe_priv(row[k])
+        return row
+
     def view(self, release_id: str, *, with_report: bool = False) -> dict[str, Any]:
         r = self.get(release_id)
-        out = {k: v for k, v in r.items() if k != "yaml"}
+        out = self._scrub({k: v for k, v in r.items() if k != "yaml"})
         out["history"] = self.store.transitions(release_id)
         out["counters"] = self.store.counters(release_id)
         if with_report and r["state"] in {"shadow", "live", "retired"} and r["gates"]:
@@ -155,7 +174,9 @@ class ShadowService:
     def listing(self, connector_id: str | None = None) -> list[dict[str, Any]]:
         out = []
         for r in self.store.releases(connector_id):
-            row = {k: v for k, v in r.items() if k not in {"yaml", "privilege_at_promotion"}}
+            row = self._scrub(
+                {k: v for k, v in r.items() if k not in {"yaml", "privilege_at_promotion"}}
+            )
             row["counters"] = self.store.counters(r["release_id"])
             out.append(row)
         return out

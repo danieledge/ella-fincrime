@@ -1,5 +1,11 @@
 # ella-fincrime
 
+> **This is an experiment.** It is a personal project to find out how far a read-only, evidence-led investigation
+> assistant can be taken. It is not a product and is not ready for use. Do not connect it to real customer or
+> transaction data. The security and privacy controls have had automated review only, no independent assessment,
+> and some are known to have limits. Interfaces and design may change or be dropped without notice. No support is
+> offered.
+
 ELLA (Evidence-Led, Look-only Assistant) is a planned web-based assistant for financial-crime investigators. It reads
 from transaction, order, settlement and KYC sources and from existing transaction monitoring and case management
 systems, then triages alerts and recommends a disposition with cited evidence. It never writes to those systems and
@@ -7,7 +13,8 @@ never runs workflow. A person takes every action.
 
 Status: Phase 0 vertical slice. One synthetic alert is triaged end to end with cited evidence, read-only
 behaviour is proven by tests, and a stored run can be replayed byte for byte. It runs locally with no network
-and no API key, on a deterministic fake model. No real model adapter exists yet.
+and no API key, on a deterministic fake model. The only real model adapter is a development one for open
+exploration, off by default.
 
 Start with [PLAN.md](PLAN.md). The detailed design documents are in [docs/](docs/).
 

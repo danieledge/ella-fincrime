@@ -29,9 +29,12 @@ not help, because the output is a function of the text.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from sqlglot import exp
+
+from .errors import Refused
 
 HIDDEN_PREFIX = "__ella_"
 
@@ -112,6 +115,24 @@ def _split(select: exp.Expr) -> tuple[list[exp.Expr], list[exp.Expr]]:
         for v in n.args.values():
             stack.extend(x for x in (v if isinstance(v, list) else [v]) if isinstance(x, exp.Expr))
     return nodes, kids
+
+
+def orders_rows(node: exp.Expr) -> bool:
+    """True if the statement's ORDER BY puts rows in an order that depends on the rows. An ORDER BY
+    on a constant (`ORDER BY 'x'`, `ORDER BY (SELECT 1)`) orders nothing: the rows come out in the
+    engine's own order, which for GROUP BY and DISTINCT is the sort order of the key. Ordering by
+    a column, an aggregate, a window or an ordinal counts."""
+    order = node.args.get("order")
+    if order is None:
+        return False
+    for item in order.expressions:
+        inner = item.this if isinstance(item, exp.Ordered) else item
+        if isinstance(inner, exp.Literal) and inner.is_int:
+            return True
+        own = [inner, *_split(inner)[0]]
+        if any(isinstance(n, exp.Column | exp.AggFunc | exp.Window) for n in own):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -211,3 +232,95 @@ def skeleton(tree: exp.Expr) -> str:
         if items:
             in_.set("expressions", [items[0]])
     return str(t.sql(dialect="sqlite", comments=False))
+
+
+# ---- structural invariants ----------------------------------------------------------------------
+#
+# Every control above walks the tree by hand. A walker that forgets a node kind or a position
+# (a WITH on a set operation, a subquery in OFFSET) leaves part of the statement unchecked, and
+# whatever sits there is a bypass. Two rules close that class, whatever the walkers do:
+#
+#   * a node type that is not on the list below is refused, so nothing the walkers have never
+#     heard of can reach the source;
+#   * the lineage walk and the instrumentation walk each record the query-shaped nodes they
+#     visited, and a statement with a Select, set operation, Subquery, CTE or Table that either
+#     walk did not visit is refused.
+#
+# Function calls are covered by the SDK validator's allow-list of names, so any `exp.Func` passes
+# here. Everything else must be named.
+_SYNTAX_NAMES = (
+    # query structure
+    "Select", "Union", "Intersect", "Except", "Subquery", "CTE", "With", "Table", "TableAlias",
+    "From", "Join", "Where", "Group", "Having", "Order", "Ordered", "Limit", "Offset", "Values",
+    "Distinct", "Window", "WindowSpec", "Filter",
+    # names and constants
+    "Identifier", "Column", "Star", "Literal", "Null", "Boolean", "Alias", "Paren", "Tuple", "Var",
+    "DataType", "DataTypeParam", "Dot",
+    # predicates and operators
+    "EQ", "NEQ", "GT", "GTE", "LT", "LTE", "Is", "In", "Between", "Like", "ILike", "Glob", "Not",
+    "And", "Or", "Exists", "Escape", "Collate", "DPipe",
+    "Add", "Sub", "Mul", "Div", "IntDiv", "Mod", "Neg",
+)  # fmt: skip
+ALLOWED_SYNTAX: tuple[type[exp.Expr], ...] = tuple(
+    getattr(exp, n) for n in _SYNTAX_NAMES if hasattr(exp, n)
+)
+# Node kinds whose ids the walkers must record.
+STRUCTURAL: tuple[type[exp.Expr], ...] = (
+    exp.Select,
+    exp.SetOperation,
+    exp.Subquery,
+    exp.CTE,
+    exp.Table,
+)
+_ALLOWED_TYPES = frozenset(ALLOWED_SYNTAX)
+
+
+def unsupported_nodes(tree: exp.Expr) -> list[str]:
+    """Names of node types in the statement that are neither a function (the validator's list
+    covers those) nor on the explicit allow-list. A table that is a function call, a LATERAL, an
+    UNNEST or a pivot is among them."""
+    bad: dict[str, None] = {}
+    for n in tree.walk():
+        if isinstance(n, exp.Table) and not isinstance(n.this, exp.Identifier):
+            bad[type(n).__name__ + " (not a plain table)"] = None
+        elif isinstance(n, exp.In) and n.args.get("field") is not None:
+            # `x IN tablename` reads a table that is not in any FROM, so no walker binds it
+            bad["IN with a bare table name"] = None
+        elif type(n) in _ALLOWED_TYPES or (
+            isinstance(n, exp.Func) and not isinstance(n, exp.UDTF | exp.Query)
+        ):
+            continue
+        else:
+            bad[type(n).__name__] = None
+    return list(bad)
+
+
+def require_supported(tree: exp.Expr) -> None:
+    bad = unsupported_nodes(tree)
+    if bad:
+        raise Refused(
+            "unsupported_node",
+            f"{', '.join(bad)} is not supported in an exploration statement; use plain SELECTs, "
+            "joins, CTEs and subqueries",
+        )
+
+
+def unvisited_nodes(tree: exp.Expr, *walks: Iterable[int]) -> list[str]:
+    """Names of the Select, set operation, Subquery, CTE and Table nodes of the tree that at least
+    one of the walks did not record. Each walk is the set of node ids it visited."""
+    seen = [set(w) for w in walks]
+    missed: dict[str, None] = {}
+    for n in tree.walk():
+        if isinstance(n, STRUCTURAL) and any(id(n) not in s for s in seen):
+            missed[type(n).__name__] = None
+    return list(missed)
+
+
+def require_visited(tree: exp.Expr, *walks: Iterable[int]) -> None:
+    missed = unvisited_nodes(tree, *walks)
+    if missed:
+        raise Refused(
+            "unvisited_node",
+            f"part of the statement ({', '.join(missed)}) could not be checked, so it is not run; "
+            "simplify the nesting",
+        )

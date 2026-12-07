@@ -52,8 +52,11 @@ from .sqlrules import (
     child_selects,
     conditions_in,
     literals_resolvable,
+    orders_rows,
     own_nodes,
     plain_use,
+    require_supported,
+    require_visited,
     shape_of,
     skeleton,
     windows,
@@ -324,25 +327,39 @@ class SqliteExploreSource:
         allowed = frozenset(scope.objects & self._tables)
         safe = self._validator(pre, allowed_tables=allowed, max_rows=limit + 1)
         tree = sqlglot.parse_one(safe, dialect="sqlite")
+        require_supported(tree)
         _name_derived(tree)
         shape_text = skeleton(tree)
         lin = _Lineage(self, scope)
         lin.outputs(tree, {}, {})
         restricted, refs = list(dict.fromkeys(lin.restricted)), list(dict.fromkeys(lin.refs))
         weights: list[Weight] = []
+        walks = [lin.visited]
         if not replay:
-            weights = _Instrument(lin, quasi).run(tree)
-            if weights:
-                safe = self._validator(
-                    tree.sql(dialect="sqlite", comments=False),
-                    allowed_tables=allowed,
-                    max_rows=limit + 1,
-                )
-                tree = sqlglot.parse_one(safe, dialect="sqlite")
-        outputs = _Lineage(self, scope).outputs(tree, {}, {})
+            inst = _Instrument(lin, quasi)
+            weights = inst.run(tree)
+            walks.append(inst.visited)
+        # every query-shaped node must have been seen by every walk, or the statement is not run
+        require_visited(tree, *walks)
+        if weights:
+            safe = self._validator(
+                tree.sql(dialect="sqlite", comments=False),
+                allowed_tables=allowed,
+                max_rows=limit + 1,
+            )
+            tree = sqlglot.parse_one(safe, dialect="sqlite")
+        final = _Lineage(self, scope)
+        outputs = final.outputs(tree, {}, {})
+        require_supported(tree)
+        require_visited(tree, final.visited)
         shape = shape_of(tree) if isinstance(tree, exp.Select) else None
-        ordered = isinstance(tree, exp.Select) and tree.args.get("order") is not None
-        may_sort = shape is None or shape.grouped or shape.distinct
+        ordered = orders_rows(tree)
+        may_sort = shape is None or shape.grouped or shape.distinct or shape.windowed
+        if not may_sort and isinstance(tree, exp.Select):
+            # a join may be run through an automatic index whose entries are sorted by the
+            # columns it covers (names included), and a subquery or CTE is run by the engine in
+            # whatever order suits it; neither says its order is the table's
+            may_sort = len(_children(tree)) > 1 or len(list(tree.find_all(exp.Select))) > 1
         hidden = {o.name for o in outputs if o.name.startswith(HIDDEN_PREFIX)}
         objs = {t.name for t in tree.find_all(exp.Table) if t.name in self._tables}
         return Prepared(
@@ -451,7 +468,10 @@ def _children(select: exp.Select) -> list[tuple[str, exp.Expr]]:
 
 class _Lineage:
     """Walks a statement once, resolving every column reference to the base columns it comes from,
-    and records which of them are used in a form that could reveal their content."""
+    and records which of them are used in a form that could reveal their content.
+
+    `visited` holds the id of every Select, set operation, Subquery, CTE and Table the walk
+    reached. The caller refuses the statement if the tree has one that is not in it."""
 
     def __init__(self, src: SqliteExploreSource, scope: Scope) -> None:
         self.src = src
@@ -461,10 +481,46 @@ class _Lineage:
         self.denied_lc = {(o.lower(), c.lower()) for o, c in scope.denied}
         self.denied_names = {c.lower() for _, c in scope.denied}
         self.envs: dict[int, dict[str, dict[str, OutputCol]]] = {}
-        self._done: set[int] = set()
+        self.visited: set[int] = set()
 
     def _refuse(self, col: str) -> Refused:
         return Refused("denied_column", f"column {col!r} is not available to you")
+
+    def _mark(self, node: exp.Expr) -> None:
+        """Record a node and the parentheses (Subquery wrappers) around it."""
+        self.visited.add(id(node))
+        p = node.parent
+        while isinstance(p, exp.Subquery):
+            self.visited.add(id(p))
+            p = p.parent
+
+    def _bind(
+        self,
+        node: exp.Expr,
+        ctes: dict[str, dict[str, OutputCol]],
+        outer: dict[str, dict[str, OutputCol]],
+    ) -> dict[str, dict[str, OutputCol]]:
+        """The CTEs a node defines, walked in order and added to the scope. A WITH can hang on a
+        Select or on a set operation, and either way its bodies are walked here."""
+        ctes = dict(ctes)
+        with_ = node.args.get("with_") or node.args.get("with")
+        if with_ is None:
+            return ctes
+        recursive = bool(with_.args.get("recursive"))
+        for cte in with_.expressions:
+            self.visited.add(id(cte))
+            name = cte.alias.lower()
+            if recursive:
+                ctes[name] = {}  # its own name inside its body: columns it cannot follow
+            outs = self.outputs(cte.this, ctes, outer)
+            cols = [
+                str(getattr(c, "name", c)).lower()
+                for c in cte.args["alias"].args.get("columns") or []
+            ]
+            ctes[name] = {
+                (cols[i] if i < len(cols) else o.name.lower()): o for i, o in enumerate(outs)
+            }
+        return ctes
 
     def outputs(
         self,
@@ -472,28 +528,20 @@ class _Lineage:
         ctes: dict[str, dict[str, OutputCol]],
         outer: dict[str, dict[str, OutputCol]],
     ) -> list[OutputCol]:
+        if isinstance(node, exp.Subquery):
+            self.visited.add(id(node))
+            return self.outputs(node.this, ctes, outer)
         if isinstance(node, exp.SetOperation):
-            left = self.outputs(node.this, ctes, outer)
-            right = self.outputs(node.expression, ctes, outer)
-            out = []
-            for i, a in enumerate(left):
-                srcs = a.sources + (right[i].sources if i < len(right) else (("?", "?"),))
-                out.append(OutputCol(a.name, "expr", srcs))
-            return out
+            return self._set_operation(node, ctes, outer)
         if not isinstance(node, exp.Select):
             return []
         sel = node
-        self._done.add(id(sel))
-        ctes = dict(ctes)
-        with_ = sel.args.get("with_") or sel.args.get("with")
-        if with_ is not None:
-            for cte in with_.expressions:
-                ctes[cte.alias.lower()] = {
-                    o.name.lower(): o for o in self.outputs(cte.this, ctes, outer)
-                }
+        self._mark(sel)
+        ctes = self._bind(sel, ctes, outer)
         env: dict[str, dict[str, OutputCol]] = {}
         for alias, it in _children(sel):
             if isinstance(it, exp.Table):
+                self.visited.add(id(it))
                 if it.name.lower() in ctes:
                     env[alias] = ctes[it.name.lower()]
                 else:
@@ -505,6 +553,7 @@ class _Lineage:
                         for c, _ in self.src._cols.get(tn, [])
                     }
             elif isinstance(it, exp.Subquery):
+                self.visited.add(id(it))
                 env[alias] = {o.name.lower(): o for o in self.outputs(it.this, ctes, outer)}
             else:
                 env["?"] = {}
@@ -543,6 +592,26 @@ class _Lineage:
             if isinstance(proj, exp.Alias):
                 aliases[name.lower()] = oc
         self._uses(sel, scope_env, aliases, outs, ctes, outer)
+        return outs
+
+    def _set_operation(
+        self,
+        node: exp.SetOperation,
+        ctes: dict[str, dict[str, OutputCol]],
+        outer: dict[str, dict[str, OutputCol]],
+    ) -> list[OutputCol]:
+        """UNION, INTERSECT, EXCEPT. The set operation can carry its own WITH, ORDER BY, LIMIT and
+        OFFSET; the ORDER BY names the columns of the result, so it is read against them."""
+        self._mark(node)
+        ctes = self._bind(node, ctes, outer)
+        left = self.outputs(node.this, ctes, outer)
+        right = self.outputs(node.expression, ctes, outer)
+        outs = []
+        for i, a in enumerate(left):
+            srcs = a.sources + (right[i].sources if i < len(right) else (("?", "?"),))
+            outs.append(OutputCol(a.name, "expr", srcs))
+        env = {"_result": {o.name.lower(): o for o in outs}}
+        self._uses(node, {**outer, **env}, {}, outs, ctes, outer)
         return outs
 
     def _check_join(self, j: exp.Join, env: dict[str, dict[str, OutputCol]]) -> None:
@@ -612,7 +681,7 @@ class _Lineage:
 
     def _uses(
         self,
-        sel: exp.Select,
+        sel: exp.Select | exp.SetOperation,
         env: dict[str, dict[str, OutputCol]],
         aliases: dict[str, OutputCol],
         outs: list[OutputCol],
@@ -642,9 +711,29 @@ class _Lineage:
                     and 0 < int(inner.this) <= len(outs)
                 ):
                     self.restricted.extend(outs[int(inner.this) - 1].sources)
+        for n in own_nodes(sel):
+            if isinstance(n, exp.Subquery) and isinstance(n.this, exp.Values):
+                self.visited.add(id(n))
         for kid in child_selects(sel):
-            if id(kid) not in self._done:
+            if id(kid) not in self.visited:
                 self.outputs(kid, ctes, {**outer, **env})
+
+
+def _is_star(e: exp.Expr) -> bool:
+    return isinstance(e, exp.Star) or (isinstance(e, exp.Column) and isinstance(e.this, exp.Star))
+
+
+def _union_all_leaves(node: exp.Expr) -> list[exp.Select] | None:
+    """The SELECTs of a chain of UNION ALL, left to right, or None if anything else is in it."""
+    if isinstance(node, exp.Subquery):
+        return _union_all_leaves(node.this)
+    if isinstance(node, exp.Select):
+        return [node]
+    if type(node) is exp.Union and not node.args.get("distinct"):
+        left = _union_all_leaves(node.this)
+        right = _union_all_leaves(node.expression)
+        return None if left is None or right is None else left + right
+    return None
 
 
 def _flag(node: exp.Expr) -> bool:
@@ -671,16 +760,32 @@ class _Instrument:
     window count over the same partition, taken before DISTINCT and LIMIT. Nested selects pass
     their counts outward. A row-level root that returns quasi-identifier columns gets a window
     count over them.
+
+    The walk reaches every Select and set operation in the statement. Those in the FROM clause,
+    in CTEs and in set-operation branches pass their counts outward. Those in any other position
+    (a WHERE, a HAVING, a join condition, a select list, an ORDER BY, LIMIT or OFFSET) are walked
+    without changing them, because their rows do not become rows of the result. `visited` is what
+    the caller checks against the tree.
     """
 
     def __init__(self, lin: _Lineage, quasi: Sequence[str]) -> None:
         self.lin = lin
         self.quasi = list(quasi)
         self.n = 0
-        self.cte_w: dict[str, list[Weight]] = {}
+        self.visited: set[int] = set()
+        self.mult: dict[int, bool] = {}  # select id -> its rows can repeat one record
+        self.mult_cte: dict[str, bool] = {}
+
+    def _mult_of(self, node: exp.Expr) -> bool:
+        """True if the rows of this query can repeat a record (it joins). Unknown counts as yes."""
+        if isinstance(node, exp.Subquery):
+            return self._mult_of(node.this)
+        if isinstance(node, exp.SetOperation):
+            return self._mult_of(node.this) or self._mult_of(node.expression)
+        return self.mult.get(id(node), True)
 
     def run(self, tree: exp.Expr) -> list[Weight]:
-        return self._node(tree, top=True)
+        return self._node(tree, True, {}, False)
 
     def _name(self) -> str:
         self.n += 1
@@ -692,65 +797,190 @@ class _Instrument:
             f"{why}; write the statement so each result row is one group with its own count",
         )
 
-    def _node(self, node: exp.Expr, top: bool) -> list[Weight]:
+    def _mark(self, node: exp.Expr) -> None:
+        self.visited.add(id(node))
+        p = node.parent
+        while isinstance(p, exp.Subquery):
+            self.visited.add(id(p))
+            p = p.parent
+
+    def _bind(self, node: exp.Expr, ctew: dict[str, list[Weight]]) -> dict[str, list[Weight]]:
+        """The CTEs a node defines (on a Select or on a set operation), each with its weights."""
+        ctew = dict(ctew)
+        with_ = node.args.get("with_") or node.args.get("with")
+        if with_ is None:
+            return ctew
+        recursive = bool(with_.args.get("recursive"))
+        for cte in with_.expressions:
+            self.visited.add(id(cte))
+            name = cte.alias.lower()
+            if recursive:
+                ctew[name] = []
+                self.mult_cte[name] = False  # its own rows, inside its own body
+            ctew[name] = self._node(cte.this, False, ctew, False)
+            self.mult_cte[name] = self._mult_of(cte.this)
+        return ctew
+
+    def _node(
+        self, node: exp.Expr, top: bool, ctew: dict[str, list[Weight]], dry: bool
+    ) -> list[Weight]:
+        if isinstance(node, exp.Subquery):
+            self.visited.add(id(node))
+            return self._node(node.this, top, ctew, dry)
         if isinstance(node, exp.SetOperation):
+            self._mark(node)
+            ctew = self._bind(node, ctew)
             for br in (node.this, node.expression):
-                if self._node(br, False):
+                if self._node(br, False, ctew, dry):
                     raise self._refuse(
                         "a set operation over grouped, windowed or DISTINCT branches"
                     )
-            return []
+            out = self._union_all_window(node) if top and self.quasi else []
+            self._flow_subqueries(node)
+            self._sweep(node, ctew)
+            return out
         if not isinstance(node, exp.Select):
             return []
         sel = node
-        with_ = sel.args.get("with_") or sel.args.get("with")
-        if with_ is not None:
-            for cte in with_.expressions:
-                self.cte_w[cte.alias.lower()] = self._node(cte.this, False)
-        for proj in sel.expressions:
-            for sq in proj.find_all(exp.Subquery):
+        self._mark(sel)
+        ctew = self._bind(sel, ctew)
+        self._flow_subqueries(sel)
+        out = self._select(sel, top, ctew, dry)
+        self._sweep(sel, ctew)
+        return out
+
+    def _union_all_window(self, node: exp.SetOperation) -> list[Weight]:
+        """A UNION ALL at the root whose result has category columns. Each row is one record, so
+        every branch gets a count over the same columns, and the result carries the count of the
+        first branch's column. A count per branch is at most the count over the union, so a row is
+        held back at least as often as it should be. UNION, INTERSECT and EXCEPT remove duplicates
+        and have no such count; they are refused."""
+        leaves = _union_all_leaves(node)
+        if leaves is None:
+            raise self._refuse("UNION, INTERSECT or EXCEPT that returns category columns")
+        first = leaves[0]
+        names = [e.alias_or_name for e in first.expressions]
+        pos = [names.index(q) for q in self.quasi if q in names]
+        width = len(first.expressions)
+        keys: tuple[tuple[tuple[str, str], ...], ...] = ()
+        wname = ""
+        for i, leaf in enumerate(leaves):
+            if len(leaf.expressions) != width or any(_is_star(e) for e in leaf.expressions):
+                raise self._refuse("a UNION ALL with * or branches of different widths")
+            parts = [
+                e.this if isinstance(e, exp.Alias) else e
+                for e in (leaf.expressions[j] for j in pos)
+            ]
+            if not parts:
+                continue
+            name = self._name()
+            sql = ", ".join(p.sql(dialect="sqlite") for p in parts)
+            leaf.select(
+                exp.alias_(
+                    sqlglot.parse_one(f"COUNT(*) OVER (PARTITION BY {sql})", dialect="sqlite"),
+                    name,
+                ),
+                append=True,
+                copy=False,
+            )
+            if i == 0:
+                wname = name
+                env = self.lin.envs.get(id(leaf), {})
+                keys = tuple(self._key(p, env, leaf) for p in parts)
+        return [Weight(wname, keys)] if wname else []
+
+    def _flow_subqueries(self, node: exp.Expr) -> None:
+        """A subquery whose value flows into the result or into the order or window of the rows
+        (select list, ORDER BY, LIMIT, OFFSET) must be a plain one: a count for the outer row
+        cannot be stated otherwise."""
+        spots: list[exp.Expr] = list(node.expressions) if isinstance(node, exp.Select) else []
+        for key in ("order", "limit", "offset"):
+            if node.args.get(key) is not None:
+                spots.append(node.args[key])
+        for spot in spots:
+            for sq in spot.find_all(exp.Subquery):
                 inner = sq.this
+                if isinstance(inner, exp.SetOperation):
+                    raise self._refuse("a set operation in the select list or an ordering")
                 if isinstance(inner, exp.Select) and shape_of(inner).bearing:
                     raise self._refuse(
                         "a grouped, windowed or DISTINCT subquery in the select list"
                     )
+
+    def _sweep(self, node: exp.Expr, ctew: dict[str, list[Weight]]) -> None:
+        """Walk what the structured pass did not reach: subqueries in WHERE, HAVING, join
+        conditions, select lists, ORDER BY, window clauses, VALUES. Their weights stay behind."""
+        for n in own_nodes(node):
+            if isinstance(n, exp.Subquery) and isinstance(n.this, exp.Values):
+                self.visited.add(id(n))
+        for kid in child_selects(node):
+            if id(kid) not in self.visited:
+                self._node(kid, False, ctew, True)
+
+    def _select(
+        self, sel: exp.Select, top: bool, ctew: dict[str, list[Weight]], dry: bool
+    ) -> list[Weight]:
         child: list[tuple[str, Weight]] = []
         children = _children(sel)
+        child_mult = False
         for alias, it in children:
             ws: list[Weight] = []
             if isinstance(it, exp.Subquery):
-                ws = self._node(it.this, False)
-            elif isinstance(it, exp.Table) and it.name.lower() in self.cte_w:
-                ws = self.cte_w[it.name.lower()]
+                self.visited.add(id(it))
+                ws = self._node(it.this, False, ctew, dry)
+                child_mult = child_mult or self._mult_of(it.this)
+            elif isinstance(it, exp.Table):
+                self.visited.add(id(it))
+                if it.name.lower() in ctew:
+                    ws = ctew[it.name.lower()]
+                    child_mult = child_mult or self.mult_cte.get(it.name.lower(), True)
             child.extend((alias, w) for w in ws)
         env = self.lin.envs.get(id(sel), {})
         sh = shape_of(sel)
         if sh.distinct and (sh.aggregated or sh.windowed):
             raise self._refuse("DISTINCT combined with grouping, aggregates or windows")
+        multiplied = len(children) > 1 or child_mult
+        self.mult[id(sel)] = multiplied
+        if multiplied and not dry:
+            # a count of result rows over a join counts a record once per match. Only an aggregate
+            # whose first item is a base table can count the distinct driving rows instead.
+            first = children[0][1] if children else None
+            base_first = isinstance(first, exp.Table) and first.name.lower() not in ctew
+            if sh.aggregated and (child_mult or not base_first):
+                raise self._refuse("an aggregate over a join that includes a subquery or CTE")
+            if not sh.aggregated and (sh.distinct or sh.windowed or (top and self.quasi)):
+                raise self._refuse(
+                    "a join under DISTINCT, a window function or category columns, where a row "
+                    "can repeat one record"
+                )
         out: list[Weight] = []
 
         def add(expr: str, keys: tuple[tuple[tuple[str, str], ...], ...]) -> None:
             name = self._name()
-            sel.select(
-                exp.alias_(sqlglot.parse_one(expr, dialect="sqlite"), name),
-                append=True,
-                copy=False,
-            )
+            if not dry:
+                sel.select(
+                    exp.alias_(sqlglot.parse_one(expr, dialect="sqlite"), name),
+                    append=True,
+                    copy=False,
+                )
             out.append(Weight(name, keys))
 
         if sh.aggregated:
             gkeys = tuple(
-                self._key(g, env)
+                self._key(g, env, sel)
                 for g in (sel.args["group"].expressions if sel.args.get("group") else [])
             )
-            first = children[0] if children else None
-            if (
-                first is not None
-                and len(children) > 1
-                and isinstance(first[1], exp.Table)
-                and first[1].name.lower() not in self.cte_w
-            ):
-                add(f'COUNT(DISTINCT "{first[0]}".rowid)', gkeys)
+            if len(children) > 1:
+                # one count of distinct rows per base table in the join: the cell is only as big
+                # as the smallest of them, whichever table the grouped column comes from
+                has_w = {alias for alias, _ in child}
+                for alias, it in children:
+                    if isinstance(it, exp.Table) and it.name.lower() not in ctew:
+                        add(f'COUNT(DISTINCT "{alias}".rowid)', gkeys)
+                    elif alias not in has_w:
+                        raise self._refuse(
+                            "an aggregate over a join with a subquery or CTE that has no count of its own"
+                        )
             else:
                 add("COUNT(*)", gkeys)
             for alias, w in child:
@@ -768,11 +998,12 @@ class _Instrument:
             return out
         for alias, w in child:
             name = self._name()
-            sel.select(
-                exp.alias_(sqlglot.parse_one(f'"{alias}"."{w.name}"', dialect="sqlite"), name),
-                append=True,
-                copy=False,
-            )
+            if not dry:
+                sel.select(
+                    exp.alias_(sqlglot.parse_one(f'"{alias}"."{w.name}"', dialect="sqlite"), name),
+                    append=True,
+                    copy=False,
+                )
             out.append(Weight(name, w.keys))
         if sh.distinct:
             parts = [(p.this if isinstance(p, exp.Alias) else p) for p in sel.expressions]
@@ -785,7 +1016,10 @@ class _Instrument:
             if len(parts) != len(sel.expressions) - len(out) and not parts:
                 raise self._refuse("DISTINCT over *")
             sql = ", ".join(p.sql(dialect="sqlite") for p in parts)
-            add(f"COUNT(*) OVER (PARTITION BY {sql})", tuple(self._key(p, env) for p in parts))
+            add(
+                f"COUNT(*) OVER (PARTITION BY {sql})",
+                tuple(self._key(p, env, sel) for p in parts),
+            )
         elif sh.windowed:
             seen: set[str] = set()
             for w_ in windows(sel):
@@ -795,9 +1029,11 @@ class _Instrument:
                     continue
                 seen.add(key)
                 part = f"PARTITION BY {key}" if key else ""
-                add(f"COUNT(*) OVER ({part})", tuple(self._key(p, env) for p in pb))
+                add(f"COUNT(*) OVER ({part})", tuple(self._key(p, env, sel) for p in pb))
         elif top and self.quasi and not out:
-            idx = {o.name: i for i, o in enumerate(sel.expressions)}
+            # keyed by the name the result column has: an alias if there is one (`Alias.name` is the
+            # name of the thing aliased)
+            idx = {o.alias_or_name: i for i, o in enumerate(sel.expressions)}
             parts = [
                 (
                     sel.expressions[idx[q]].this
@@ -815,21 +1051,56 @@ class _Instrument:
                 parts += [exp.column(q, quoted=True) for q in self.quasi if q not in idx]
             if parts:
                 sql = ", ".join(p.sql(dialect="sqlite") for p in parts)
-                add(f"COUNT(*) OVER (PARTITION BY {sql})", tuple(self._key(p, env) for p in parts))
+                add(
+                    f"COUNT(*) OVER (PARTITION BY {sql})",
+                    tuple(self._key(p, env, sel) for p in parts),
+                )
         return out
 
     def _key(
-        self, expr: exp.Expr, env: dict[str, dict[str, OutputCol]]
+        self,
+        expr: exp.Expr,
+        env: dict[str, dict[str, OutputCol]],
+        sel: exp.Select | None = None,
     ) -> tuple[tuple[str, str], ...]:
+        """The base columns a grouping, partition or distinct key is made of.
+
+        GROUP BY may name a select-list alias or an ordinal, and the engine decides which wins
+        when an alias has the name of a column. So a bare name is read both ways and the sources
+        of both are kept; a name that matches nothing, an ordinal that points at a `*` or past the
+        list, and anything else that cannot be followed gives ("?", "?"). The caller treats that
+        as not identifying, so the count stays on."""
+        while isinstance(expr, exp.Paren):
+            expr = expr.this
+        items = list(sel.expressions) if sel is not None else []
+        if isinstance(expr, exp.Literal) and expr.is_int and sel is not None:
+            i = int(expr.this)
+            star = any(
+                isinstance(e, exp.Star)
+                or (isinstance(e, exp.Column) and isinstance(e.this, exp.Star))
+                for e in items
+            )
+            if star or not 0 < i <= len(items):
+                return (("?", "?"),)
+            item = items[i - 1]
+            return self._key(item.this if isinstance(item, exp.Alias) else item, env)
+        by_alias = {e.alias.lower(): e.this for e in items if isinstance(e, exp.Alias) and e.alias}
         srcs: list[tuple[str, str]] = []
         for c in expr.find_all(exp.Column):
-            hits = (
-                [env[c.table.lower()][c.name.lower()]]
-                if c.table and c.name.lower() in env.get(c.table.lower(), {})
-                else [m[c.name.lower()] for m in env.values() if c.name.lower() in m]
-            )
-            srcs.extend(hits[0].sources if hits else (("?", "?"),))
-        return tuple(srcs)
+            cname = c.name.lower()
+            found: list[tuple[str, str]] = []
+            if c.table:
+                if cname in env.get(c.table.lower(), {}):
+                    found.extend(env[c.table.lower()][cname].sources)
+            else:
+                for m in env.values():
+                    if cname in m:
+                        found.extend(m[cname].sources)
+                        break
+                if cname in by_alias:
+                    found.extend(self._key(by_alias[cname], env))
+            srcs.extend(found or [("?", "?")])
+        return tuple(dict.fromkeys(srcs))
 
 
 # ---- search index ------------------------------------------------------------------------
@@ -927,12 +1198,21 @@ class SearchExploreSource:
         if not isinstance(body, dict):
             raise Refused("bad_request", "the body must be a JSON object")
         denied = scope.denied_for(index)
-        fields = _fields_in(body)
+        read: set[tuple[Any, ...]] = set()
+        fields = _fields_in(body, read)
         for f, role in fields:
             if _denied_hit(f, denied, wild=role != "source"):
                 raise Refused("denied_column", f"field {f!r} is not available to you")
         # the request names the fields to return; the model's own `_source` can only narrow it
         known = [c for c, _ in self.columns(index)]
+        stray = _unread_names(body, read, known, denied)
+        for name in stray:
+            if _denied_hit(name, denied):
+                raise Refused(
+                    "denied_column",
+                    f"field {name!r} is not available to you, and it appears in a position of the "
+                    "request that is not a field reference",
+                )
         allowed = [c for c in known if not _denied_hit(c, denied)]
         asked = _source_patterns(body.get("_source"))
         if asked is not None:
@@ -940,7 +1220,9 @@ class SearchExploreSource:
         body["_source"] = _include_list(allowed, known, denied) if allowed else False
         size = body.get("size", limit)
         body["size"] = min(size, limit + 1) if isinstance(size, int) else limit + 1
-        restricted = _restricted_fields(body, index)
+        restricted = list(
+            dict.fromkeys(_restricted_fields(body, index) + [(index, n) for n in stray])
+        )
         aggs = body.get("aggs", body.get("aggregations"))
         outputs = _agg_outputs(aggs, index) if isinstance(aggs, dict) and aggs else []
         weights: list[Weight] = []
@@ -954,7 +1236,8 @@ class SearchExploreSource:
             objects={index},
             estimate=CostEstimate(None, "the engine gives no estimate; the timeout is the guard"),
             restricted=restricted,
-            refs=[(index, f) for f, role in fields if role != "source"],
+            refs=[(index, f) for f, role in fields if role != "source"]
+            + [(index, n) for n in stray],
             weights=weights,
             hidden={HIDDEN_COUNT} if weights and weights[0].name == HIDDEN_COUNT else set(),
             grouped=bool(outputs),
@@ -1129,50 +1412,97 @@ def _source_patterns(src: Any) -> list[str] | None:
     return None
 
 
-def _walk_fields(body: Any, out: list[tuple[str, str]]) -> None:
-    """Every field name the body refers to, as (field, role). Roles: query, range, agg, sort, other."""
+def _walk_fields(
+    body: Any, out: list[tuple[str, str]], seen: set[tuple[Any, ...]] | None = None
+) -> None:
+    """Every field name the body refers to, as (field, role). Roles: query, range, agg, sort,
+    other. `seen` gets the path of each string that was read as a field name (a dict key is
+    `path + (key, KEY)`), for `_unread_names`."""
+    seen = seen if seen is not None else set()
 
-    def add(f: Any, role: str) -> None:
+    def add(f: Any, role: str, at: tuple[Any, ...]) -> None:
         if isinstance(f, str) and f and not f.startswith("_"):
             out.append((f, role))
+            seen.add(at)
 
-    def walk(n: Any) -> None:
+    def walk(n: Any, path: tuple[Any, ...]) -> None:
         if isinstance(n, dict):
             for k, v in n.items():
+                here = (*path, k)
+                if k in {"aggs", "aggregations", "filters"} and isinstance(v, dict):
+                    # the names the author gives to aggregations and to filter buckets
+                    seen.update((*here, name, KEY) for name in v)
                 if k in _FIELD_QUERIES and isinstance(v, dict):
                     for f in v:
                         if f not in _NOT_FIELDS:
-                            add(f, "range" if k in _RANGE_QUERIES else "query")
+                            add(f, "range" if k in _RANGE_QUERIES else "query", (*here, f, KEY))
                 elif k == "multi_match" and isinstance(v, dict):
-                    for f in v.get("fields", []) or []:
-                        add(str(f), "range")
+                    for i, f in enumerate(v.get("fields", []) or []):
+                        add(str(f), "range", (*here, "fields", i))
                 elif k in {"field", "path"} and isinstance(v, str):
-                    add(v, "agg")
+                    add(v, "agg", here)
                 elif k == "fields" and isinstance(v, list):
-                    for f in v:
-                        add(f.get("field") if isinstance(f, dict) else str(f), "other")
+                    for i, f in enumerate(v):
+                        add(f.get("field") if isinstance(f, dict) else str(f), "other", (*here, i))
+                        if isinstance(f, dict):
+                            seen.add((*here, i, "field"))
                 elif k == "sort":
-                    for item in v if isinstance(v, list) else [v]:
+                    for i, item in enumerate(v if isinstance(v, list) else [v]):
+                        at = (*here, i) if isinstance(v, list) else here
                         if isinstance(item, dict):
                             for f in item:
-                                add(f, "sort")
+                                add(f, "sort", (*at, f, KEY))
                         else:
-                            add(item, "sort")
+                            add(item, "sort", at)
                 elif k == "_source":
                     pats = _source_patterns(v)
-                    for f in pats or []:
-                        add(f, "source")
-                walk(v)
+                    for i, f in enumerate(pats or []):
+                        add(f, "source", here if isinstance(v, str) else (*here, i))
+                walk(v, here)
         elif isinstance(n, list):
-            for x in n:
-                walk(x)
+            for i, x in enumerate(n):
+                walk(x, (*path, i))
 
-    walk(body)
+    walk(body, ())
 
 
-def _fields_in(body: Any) -> list[tuple[str, str]]:
+KEY = "<key>"
+
+
+def _unread_names(
+    body: Any, seen: set[tuple[Any, ...]], known: Sequence[str], denied: frozenset[str] | set[str]
+) -> list[str]:
+    """Field names that appear anywhere in the body as a string, a key or a value, and were not
+    read as a field by `_walk_fields`. A name in a position the walker does not understand is the
+    search form of a CTE nobody walked: the request still reaches the engine. A denied name there
+    is refused by the caller; any other known field is treated as used in a form that could
+    reveal content."""
+    names = {k.split("^")[0] for k in known} | {d for d in denied}
+    found: list[str] = []
+
+    def hit(s: str, at: tuple[Any, ...]) -> None:
+        base = s.split("^")[0].removesuffix(".keyword").removesuffix(".raw")
+        if at not in seen and (base in names or _denied_hit(s, denied)):
+            found.append(base)
+
+    def scan(n: Any, path: tuple[Any, ...]) -> None:
+        if isinstance(n, dict):
+            for k, v in n.items():
+                hit(str(k), (*path, k, KEY))
+                scan(v, (*path, k))
+        elif isinstance(n, list):
+            for i, x in enumerate(n):
+                scan(x, (*path, i))
+        elif isinstance(n, str):
+            hit(n, path)
+
+    scan(body, ())
+    return found
+
+
+def _fields_in(body: Any, seen: set[tuple[Any, ...]] | None = None) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
-    _walk_fields(body, found)
+    _walk_fields(body, found, seen)
     return found
 
 

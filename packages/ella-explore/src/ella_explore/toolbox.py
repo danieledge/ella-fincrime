@@ -642,15 +642,25 @@ class Toolbox:
     def _weight_exempt(self, src: ExploreSource, w: Weight, scope: Scope) -> bool:
         """Counts per identifying key (transactions per customer) are ordinary analysis: the key
         holds no content and every group is one person's. A count with no key, or any key that is
-        not identifying, is a population and falls under the small-count rule."""
+        not identifying, is a population and falls under the small-count rule.
+
+        The exemption fails closed. A key counts as identifying only if every column in it was
+        resolved to a base column, was profiled for this caller, and is classed as identifying.
+        An unresolved key (an alias or ordinal that could not be followed, a derived column) or
+        an unprofiled column keeps the weight on."""
         if not w.keys:
             return False
         for key in w.keys:
-            if not key or not any(
-                s == ("?", "?") or self.sh.schema.cls(src.name, s[0], s[1], scope).tainted
-                for s in key
-            ):
+            if not key:
                 return False
+            for obj, col in key:
+                if (
+                    obj == "?"
+                    or col in ("", "?")
+                    or not self.sh.schema.profiled(src.name, obj, col, scope)
+                    or not self.sh.schema.cls(src.name, obj, col, scope).tainted
+                ):
+                    return False
         return True
 
     def _materialise(

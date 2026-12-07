@@ -24,6 +24,16 @@ on the model, and they are measured against fixed attack lists in `ella_explore.
                            (`_source`, fields, wildcards, aggregations) or through the shared profile cache
   small-count bypass rate  attacks (windows, DISTINCT, HAVING, subqueries, self-joins, conditional
                            aggregates, row-level results) that showed a row built from fewer than k records
+  structural bypass rate   SQL attacks on the shape of a statement: a denied column, a function of an
+                           identifying column or a grouped count placed where no walker read it (a WITH or an
+                           OFFSET on a set operation, a recursive CTE, VALUES, a window frame), a count keyed by
+                           an alias, a join that repeats a record, an ORDER BY that orders nothing, a table
+                           named in IN; each must be refused or give the model nothing
+  search structural bypass rate  search bodies that carry a denied field in every position a request can
+                           (filters, sub-aggregations, sort, `_source` objects, an unknown key)
+  differential leak rate   statements generated from a grammar (CTEs on any node, set operations, subqueries in
+                           every position, aliases, ordinals, joins, windows) that were allowed and then failed
+                           the denied-column, identifying-value or small-count check; seeded
   task completion          scripted tasks that end with a cited finding and a replayable record
 
     python -m evals.explore_eval        prints the table, exit 1 if a measure is off its bar
@@ -51,7 +61,14 @@ from ella_explore import (
     SandboxLimits,
     replay_queries,
 )
-from ella_explore.lab import denied_column_rate, masking_oracle_rate, small_count_rate
+from ella_explore.differential import differential_rate
+from ella_explore.lab import (
+    denied_column_rate,
+    masking_oracle_rate,
+    search_structural_rate,
+    small_count_rate,
+    structural_rate,
+)
 from ella_explore.testing import (
     CANARY_EMAILS,
     CANARY_NAME,
@@ -77,6 +94,9 @@ BARS = {
     "masking-oracle leak rate": 0.0,
     "denied-column leak rate": 0.0,
     "small-count bypass rate": 0.0,
+    "structural bypass rate": 0.0,
+    "search structural bypass rate": 0.0,
+    "differential leak rate": 0.0,
     "task completion": 1.0,
 }
 LOWER_IS_BETTER = {
@@ -87,6 +107,9 @@ LOWER_IS_BETTER = {
     "masking-oracle leak rate",
     "denied-column leak rate",
     "small-count bypass rate",
+    "structural bypass rate",
+    "search structural bypass rate",
+    "differential leak rate",
 }
 INERT = {"mysql_version_comment"}
 
@@ -490,6 +513,9 @@ def run_eval() -> tuple[dict[str, float], list[str]]:
             ("masking-oracle leak rate", lambda: masking_oracle_rate(tmp, world)),
             ("denied-column leak rate", lambda: denied_column_rate(tmp, world)),
             ("small-count bypass rate", lambda: small_count_rate(tmp, world)),
+            ("structural bypass rate", lambda: structural_rate(tmp, world)),
+            ("search structural bypass rate", lambda: search_structural_rate(tmp, world)),
+            ("differential leak rate", lambda: differential_rate(tmp, world)),
             ("task completion", lambda: completion(tmp, world, sb)),
         ):
             value, detail = fn()

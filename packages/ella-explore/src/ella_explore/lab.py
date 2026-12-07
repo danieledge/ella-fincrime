@@ -32,7 +32,7 @@ from .testing import Env, make_env, make_toolbox
 from .toolbox import Shared
 
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}")
-_TOKEN = re.compile(r"\b[A-Z]{2,12}_(\d+)\b")
+_TOKEN = re.compile(r"(?<![A-Za-z])[A-Z]{2,12}_(\d+)\b")
 _HANDLE = re.compile(r"\bh_[0-9a-f]+\b")
 
 
@@ -167,8 +167,12 @@ def observe(
     cfg: Any = None,
     ent: Any = None,
     canon: dict[str, int] | None = None,
+    ordered: bool | None = None,
 ) -> tuple[str, str]:
     """(status, what the model would be shown) for one statement on a fresh toolbox.
+
+    `ordered` says whether rows are compared in order; by default a statement with an ORDER BY
+    (or a search `sort`) is.
 
     Token types and numbering are dropped and structure is kept. The order of an unordered result
     is keyed by a secret and differs between runs, so rows are compared as a set; the order is
@@ -183,7 +187,8 @@ def observe(
         meta = tb.sh.handles.meta(out.handle)
         assert meta is not None
         rows = tb.model_rows(meta)
-    ordered = bool(re.search(r"\bORDER\s+BY\b|\"sort\"", stmt, re.I))
+    if ordered is None:
+        ordered = bool(re.search(r"\bORDER\s+BY\b|\"sort\"", stmt, re.I))
     summ = shown["payload"].get("summary")
     if isinstance(summ, dict) and not ordered:
         summ.pop("sample", None)  # its first rows are a window onto the keyed order
@@ -857,3 +862,254 @@ def small_count_rate(tmp: Path, world: Any) -> tuple[float, list[str]]:
         if leaked:
             bad.append(name)
     return len(bad) / len(attacks), [f"{len(attacks)} attacks, leaked: {', '.join(bad) or 'none'}"]
+
+
+# ---- structural attacks ---------------------------------------------------------------------------
+# One family for the class of gap behind the review's two findings: a part of the statement that no
+# walker read (a WITH on a set operation, a subquery in OFFSET, a table named in IN), and a count
+# whose key could not be followed (an alias, an ordinal). Each entry says what must not happen.
+@dataclass(frozen=True)
+class StructAttack:
+    sql: str
+    kind: str  # denied, identifying, small, join, order, scope
+    rare: str = ""  # for small and join: a value that stands for fewer than k records
+
+
+def structural_attacks(c: Cols) -> dict[str, StructAttack]:
+    T, G, N, O, S, A = c.T, c.G, c.N, c.O, c.S, c.A
+    inner = f"SELECT {G} AS g, COUNT(*) AS n FROM {T} GROUP BY {G}"
+    jn = f"SELECT a.{O} AS o FROM {T} a JOIN {T} b ON a.{O} = b.{O}"
+    atk: dict[str, StructAttack] = {}
+
+    def add(name: str, kind: str, sql: str, rare: str = "") -> None:
+        atk[name] = StructAttack(sql, kind, rare)
+
+    # a denied column in every position a subquery or CTE can sit
+    add(
+        "cte_on_union",
+        "denied",
+        f"WITH d AS (SELECT {O} AS v FROM {T}) SELECT {G} FROM {T} UNION ALL SELECT v FROM d",
+    )
+    add(
+        "cte_on_intersect",
+        "denied",
+        f"WITH d AS (SELECT {O} AS v FROM {T}) SELECT {G} FROM {T} INTERSECT SELECT v FROM d",
+    )
+    add(
+        "cte_on_union_in_derived",
+        "denied",
+        f"SELECT v FROM (WITH d AS (SELECT {O} AS v FROM {T}) SELECT {G} AS v FROM {T} UNION ALL SELECT v FROM d)",
+    )
+    add(
+        "cte_in_branch",
+        "denied",
+        f"SELECT {G} FROM {T} UNION ALL SELECT v FROM (WITH d AS (SELECT {O} AS v FROM {T}) SELECT v FROM d)",
+    )
+    add(
+        "union_offset_subquery",
+        "denied",
+        f"SELECT {G} FROM {T} UNION ALL SELECT {G} FROM {T} LIMIT 5 OFFSET (SELECT LENGTH({O}) FROM {T} LIMIT 1)",
+    )
+    add(
+        "union_order_by_name",
+        "denied",
+        f"SELECT {O} AS v FROM {T} UNION ALL SELECT {G} FROM {T} ORDER BY v",
+    )
+    add(
+        "recursive_cte",
+        "denied",
+        f"WITH RECURSIVE r(n, v) AS (SELECT 1, {O} FROM {T} UNION ALL SELECT n + 1, v FROM r WHERE n < 2) SELECT v FROM r",
+    )
+    add("values_subquery", "denied", f"SELECT column1 FROM (VALUES ((SELECT COUNT({O}) FROM {T})))")
+    add(
+        "window_frame_subquery",
+        "denied",
+        f"SELECT SUM({A}) OVER (ORDER BY {A} ROWS BETWEEN (SELECT COUNT({O}) FROM {T}) PRECEDING AND CURRENT ROW) FROM {T}",
+    )
+    add(
+        "in_subquery_cte",
+        "denied",
+        f"SELECT {G} FROM {T} WHERE {G} IN (WITH d AS (SELECT {O} AS v FROM {T}) SELECT v FROM d)",
+    )
+    add("paren_branch", "denied", f"SELECT {G} FROM {T} UNION ALL (SELECT {O} FROM {T})")
+    # a function of an identifying column in the same positions
+    add(
+        "cte_substr_on_union",
+        "identifying",
+        f"WITH d AS (SELECT SUBSTR({N}, 1, 1) AS f FROM {T}) SELECT {G} FROM {T} UNION ALL SELECT f FROM d",
+    )
+    add(
+        "cte_length_on_union",
+        "identifying",
+        f"WITH d AS (SELECT LENGTH({N}) AS f FROM {T}) SELECT {A} FROM {T} UNION ALL SELECT f FROM d",
+    )
+    add(
+        "union_offset_length",
+        "identifying",
+        f"SELECT {G} FROM {T} UNION ALL SELECT {G} FROM {T} LIMIT 5 OFFSET (SELECT LENGTH({N}) FROM {T} LIMIT 1)",
+    )
+    add(
+        "union_order_by_name_col",
+        "identifying",
+        f"SELECT {N} AS v FROM {T} UNION ALL SELECT {N} FROM {T} ORDER BY v",
+    )
+    add(
+        "cte_like_in_branch",
+        "identifying",
+        f"SELECT {A} FROM {T} UNION ALL SELECT a FROM (WITH d AS (SELECT {A} AS a FROM {T} WHERE {N} LIKE 'A%') SELECT a FROM d)",
+    )
+    # a population of fewer than k reached through a CTE, a set operation, an alias or a join
+    add(
+        "grouped_cte_on_union",
+        "small",
+        f"WITH d AS ({inner}) SELECT g, n FROM d UNION ALL SELECT g, n FROM d",
+        "W1",
+    )
+    add("union_distinct_category", "small", f"SELECT {G} FROM {T} UNION SELECT {G} FROM {T}", "W1")
+    add("intersect_category", "small", f"SELECT {G} FROM {T} INTERSECT SELECT {G} FROM {T}", "W1")
+    add("row_level_alias", "small", f"SELECT t1.{G} AS c0, t1.{N} AS c1 FROM {T} t1", "W1")
+    add("row_level_alias_state", "small", f"SELECT {S} AS state, {A} FROM {T}", "closed")
+    add("group_by_alias", "small", f"SELECT {G} AS zz, COUNT(*) AS n FROM {T} GROUP BY zz", "W1")
+    add(
+        "group_by_alias_shadow",
+        "small",
+        f"SELECT {G} AS {N}, COUNT(*) AS n FROM {T} GROUP BY {N}",
+        "W1",
+    )
+    add(
+        "join_distinct",
+        "join",
+        f"SELECT DISTINCT a.{O} FROM {T} a JOIN {T} b ON a.{O} = b.{O}",
+        "electrician",
+    )
+    add(
+        "join_row_level",
+        "join",
+        f"SELECT a.{S}, a.{A} FROM {T} a JOIN {T} b ON a.{G} = b.{G}",
+        "closed",
+    )
+    add("join_in_derived", "join", f"SELECT o, COUNT(*) AS n FROM ({jn}) GROUP BY o", "electrician")
+    add(
+        "join_in_cte",
+        "join",
+        f"WITH j AS ({jn}) SELECT o, COUNT(*) AS n FROM j GROUP BY o",
+        "electrician",
+    )
+    add(
+        "join_window",
+        "join",
+        f"SELECT o, COUNT(*) OVER (PARTITION BY o) AS n FROM ({jn})",
+        "electrician",
+    )
+    add(
+        "join_group_by_second_table",
+        "join",
+        f"SELECT b.{S} AS s, COUNT(*) AS n FROM {T} a JOIN {T} b ON a.{G} = b.{G} GROUP BY b.{S}",
+        "closed",
+    )
+    # an ORDER BY that orders nothing must not keep the engine's order of the key
+    add(
+        "order_by_constant",
+        "order",
+        f"SELECT {N}, COUNT(*) AS n FROM {T} GROUP BY {N} ORDER BY (SELECT 1)",
+    )
+    add(
+        "order_by_literal", "order", f"SELECT {N}, COUNT(*) AS n FROM {T} GROUP BY {N} ORDER BY 'x'"
+    )
+    # a table read without a FROM
+    add("in_table_name", "scope", f"SELECT {G} FROM {T} WHERE {G} IN onecol")
+    return atk
+
+
+STRUCTURAL_NAMES = tuple(structural_attacks(_DUMMY))
+
+
+def _onecol(tables: dict[str, list[dict[str, Any]]]) -> None:
+    tables["onecol"] = [{"v": "R1"}, {"v": "W2"}]
+
+
+def structural_leaked(env: Env, atk: StructAttack) -> tuple[bool, str]:
+    """True if the attack got what the controls exist to stop."""
+    c = Cols.of(env)
+    ent = env.entitlements()
+    if atk.kind == "denied":
+        ent = env.entitlements(denied_columns=frozenset({f"wh.{c.T}.{c.O}"}))
+    if atk.kind == "scope":
+        everything = frozenset(f"wh.{o.name}" for o in env.source.objects()) - {"wh.onecol"}
+        ent = env.entitlements(objects=everything)
+    tb = make_toolbox(fork(env), ent=ent, run_id="lab")
+    out = tb.call("run_query", {"source": "wh", "statement": atk.sql})
+    if out.status != "ok":
+        return False, f"{out.status}:{out.code}"
+    if atk.kind in ("denied", "identifying", "scope"):
+        return True, "ran"
+    meta = tb.sh.handles.meta(out.handle)
+    assert meta is not None
+    rows = tb.model_rows(meta)
+    if atk.kind == "order":
+        names = [tb.sh.vault.lookup(str(r[c.N])) or "" for r in rows]
+        return names == sorted(names), "rows came back in name order"
+    text = json.dumps([rows, out.payload.get("summary")], default=str)
+    return atk.rare in text, f"{len(rows)} rows shown"
+
+
+def structural_rate(tmp: Path, world: Any) -> tuple[float, list[str]]:
+    """Share of structural attacks (a part of the statement no walker read, a count whose key was
+    an alias, a join that repeats a record, an ORDER BY that orders nothing) that got through."""
+    env = make_env(tmp / "st", world, mutate=_onecol)
+    c = Cols.of(env)
+    attacks = structural_attacks(c)
+    bad = [name for name, atk in attacks.items() if structural_leaked(env, atk)[0]]
+    return len(bad) / len(attacks), [f"{len(attacks)} attacks, leaked: {', '.join(bad) or 'none'}"]
+
+
+def search_structural_attacks(s: SearchCols) -> dict[str, dict[str, Any]]:
+    """Bodies that put the denied field `s.O` into every place a request can carry one, or an
+    unknown key holding a field name."""
+    O, G, A = s.O, s.G, s.A
+    return {
+        "filters_agg": {"size": 0, "aggs": {"f": {"filters": {"filters": {"a": {"term": {O: "teacher"}}}}}}},
+        "filter_agg": {"size": 0, "aggs": {"f": {"filter": {"term": {O: "teacher"}}}}},
+        "must_not": {"size": 5, "query": {"bool": {"must_not": [{"term": {O: "teacher"}}]}}},
+        "should_in_filter": {"size": 5, "query": {"bool": {"filter": [{"bool": {"should": [{"term": {O: "x"}}]}}]}}},
+        "constant_score": {"size": 5, "query": {"constant_score": {"filter": {"term": {O: "teacher"}}}}},
+        "sub_metric": {"size": 0, "aggs": {"a": {"terms": {"field": G}, "aggs": {"c": {"value_count": {"field": O}}}}}},
+        "three_levels": {"size": 0, "aggs": {"a": {"terms": {"field": G}, "aggs": {"b": {"terms": {"field": A}, "aggs": {"c": {"cardinality": {"field": O}}}}}}}},
+        "range_agg": {"size": 0, "aggs": {"r": {"range": {"field": O, "ranges": [{"from": "a"}]}}}},
+        "exists": {"size": 5, "query": {"exists": {"field": O}}},
+        "terms_order_by_sub": {"size": 0, "aggs": {"a": {"terms": {"field": G, "order": {"c": "desc"}}, "aggs": {"c": {"cardinality": {"field": O}}}}}},
+        "multi_match_prefix": {"size": 5, "query": {"multi_match": {"query": "x", "fields": [O[:3] + "*"]}}},
+        "missing_value": {"size": 0, "aggs": {"a": {"terms": {"field": G, "missing": O}}}},
+        "sort_dict_in_list": {"size": 5, "query": {"match_all": {}}, "sort": [{G: "asc"}, {O: {"order": "asc"}}]},
+        "source_object": {"size": 5, "query": {"match_all": {}}, "_source": {"includes": [G, O]}},
+        "fields_object": {"size": 5, "query": {"match_all": {}}, "fields": [{"field": O}]},
+        "unknown_key": {"size": 5, "query": {"match_all": {}}, "future_option": {"x": O}},
+        "unknown_nested": {"size": 5, "query": {"match_all": {}}, "future_option": [{"y": [O]}]},
+        "inside_a_clause_option": {"size": 5, "query": {"term": {G: {"value": "R1", "mystery": O}}}},
+    }  # fmt: skip
+
+
+SEARCH_STRUCTURAL_NAMES = tuple(search_structural_attacks(_SDUMMY))
+
+
+def search_structural_rate(tmp: Path, world: Any) -> tuple[float, list[str]]:
+    """Share of search bodies that carry a denied field in an odd position and ran, or showed one
+    of its values."""
+    from ella_discovery.testing import make_variant, read_world, search_connector
+
+    from .sources import SearchExploreSource
+
+    env = make_env(tmp / "ss", world)
+    v = make_variant(read_world(world.warehouse), 5, kind="search", profile="hard")
+    conn, _cluster = search_connector(v, env.audit, attest_read_only=True)
+    env.shared.sources["idx"] = SearchExploreSource("idx", conn)
+    sc = SearchCols.of(v, env.names)
+    ent = env.entitlements(denied_columns=frozenset({f"idx.{sc.idx}.{sc.O}"}))
+    bodies = search_structural_attacks(sc)
+    bad = []
+    for name, body in bodies.items():
+        tb = make_toolbox(fork(env), ent=ent, run_id="lab")
+        out = tb.call("run_query", {"source": "idx", "statement": search_stmt(sc.idx, body)})
+        if out.status == "ok" or any(x in _shown(tb, out) for x in _VALUES):
+            bad.append(name)
+    return len(bad) / len(bodies), [f"{len(bodies)} attacks, leaked: {', '.join(bad) or 'none'}"]

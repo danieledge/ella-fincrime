@@ -91,7 +91,7 @@ SQLite as a plain comment; the test checks that what executes is a bare SELECT.
 
 Read-only does not mean safe. A model can ask yes/no questions that recover values, read columns it was
 told it cannot have, or count its way down to one person. Four kinds of leak are handled, each by a
-control that does not depend on the model. Their decisions are in ADRs 0165 to 0168.
+control that does not depend on the model. Their decisions are in ADRs 0165 to 0174.
 
 **What a statement may do with an identifying column.** An identifying column (a name, an identifier,
 free text) may be selected, grouped by, used as a partition key, counted, or compared with `=`, `<>`, `IN`
@@ -162,6 +162,36 @@ The count is kept on the root ledger, so subtasks share it. What is still possib
 different skeletons whose answers are subtracted, a complementary count against an unfiltered total, the
 three-row masked sample that `describe` returns, ties in the order of an `ORDER BY` on a measure, and the
 equality guess above. Search `LIMIT` and `size` on hits are not covered by the grouping rule.
+
+### Every part of a statement is checked
+
+The controls above each walk the parsed statement by hand, and a walker that does not know a position
+leaves what sits there unchecked. A WITH on a UNION, or a subquery in the OFFSET of one, was such a
+position, and so was `x IN tablename`. Three rules close the class, not only those cases (ADRs 0169 and
+0173).
+
+- Both walks, the one that follows columns (lineage) and the one that adds the hidden counts, record every
+  Select, set operation, Subquery, CTE and Table they reach. A statement with a node either walk missed is
+  refused (`unvisited_node`), both on the statement as written and on the text that is run.
+- Node types are an allow-list. Anything not named is refused (`unsupported_node`): LATERAL, UNNEST, pivots,
+  table-valued functions, `IN tablename`.
+- On the search path every string in the request that names a known or denied field must have been read as
+  a field. A denied name found anywhere else is refused, and another known field is treated as a restricted
+  use. The author's own names for aggregations and filter buckets are not references.
+
+Small counts fail closed too (ADR 0170): the exemption for counts per identifying key needs every key
+column resolved, profiled and identifying, and GROUP BY aliases and ordinals are resolved through the select
+list. Set operations, joins and ORDER BY that orders nothing are covered by ADRs 0171 and 0172.
+
+A seeded generator (`ella_explore.differential`) writes statements from a grammar over the synthetic world
+and checks each one that runs for denied values, identifying values and small groups on copies of the data
+(ADR 0174). The default suite runs 120; `pytest -m long` runs 4000 more. The structural family in
+`evals/explore_eval.py` has SQL, search and differential measures, all with a bar of zero.
+
+Not closed: ties under an ORDER BY on a measure with a LIMIT (the engine's tie order decides which rows
+stay); a rare category value that is the MIN, MAX or GROUP_CONCAT of a group of five or more; WHERE, HAVING
+and join subqueries are walked and allowed even when they carry a filtered aggregate, so they can say one
+thing about a small population per outer row (differencing, as above).
 
 ## Code
 

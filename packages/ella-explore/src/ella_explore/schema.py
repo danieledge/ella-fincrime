@@ -80,6 +80,13 @@ class SchemaCache:
             return STRICT_DEFAULT
         return p.classes.get(column, STRICT_DEFAULT)
 
+    def profiled(self, source: str, obj: str, column: str, scope: Scope) -> bool:
+        """True if this column has a class from a profile made under this caller's restrictions.
+        `cls` answers with the strictest class otherwise, and a caller that reads that as "this is
+        an identifying column" would be trusting a guess."""
+        p = self._objs.get(self._key(source, obj, scope))
+        return p is not None and column in p.classes
+
     def known(self, source: str, obj: str, scope: Scope) -> bool:
         return self._key(source, obj, scope) in self._objs
 

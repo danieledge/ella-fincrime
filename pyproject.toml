@@ -48,9 +48,10 @@ ella-explore = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "connectors", "services", "synth", "tools", "tests"]
-addopts = "--import-mode=importlib -q -m 'not integration'"
+addopts = "--import-mode=importlib -q -m 'not integration and not long'"
 markers = [
   "integration: needs docker and a real server; not run by default (pytest -m integration)",
+  "long: thousands of generated statements (differential test); not run by default (pytest -m long)",
   "ner: needs the ella-vault `ner` extra (spaCy, Presidio) and a spaCy model; skipped when absent",
 ]
 pythonpath = ["tools", "."]

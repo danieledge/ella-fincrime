@@ -659,6 +659,208 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/explore/concepts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Concepts */
+        get: operations["concepts_explore_concepts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/concepts/{cid}/versions/{version}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_explore_concepts__cid__versions__version__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/concepts/{cid}/versions/{version}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Back */
+        post: operations["send_back_explore_concepts__cid__versions__version__request_changes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/concepts/{cid}/versions/{version}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit */
+        post: operations["submit_explore_concepts__cid__versions__version__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/hunts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hunt
+         * @description Run an approved concept over the whole table and rank the subjects it matches.
+         */
+        post: operations["hunt_explore_hunts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["runs_explore_runs_get"];
+        put?: never;
+        /**
+         * Start
+         * @description Start a run. With `Accept: text/event-stream` the reply is the run's event stream,
+         *     and `X-Run-Id` names it. The run carries on if the connection is lost.
+         */
+        post: operations["start_explore_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Replay
+         * @description The run and every event it emitted, from the store. No model or source is called.
+         */
+        get: operations["replay_explore_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/runs/{run_id}/findings/{finding_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote
+         * @description Make a draft concept from a finding. A draft is used by nothing until another person
+         *     has approved it.
+         */
+        post: operations["promote_explore_runs__run_id__findings__finding_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/runs/{run_id}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Follow */
+        get: operations["follow_explore_runs__run_id__stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sources */
+        get: operations["sources_explore_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/explore/use-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cases */
+        get: operations["cases_explore_use_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/governance": {
         parameters: {
             query?: never;
@@ -2415,6 +2617,125 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** ExploreConceptView */
+        ExploreConceptView: {
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved By */
+            approved_by: string | null;
+            /** Author */
+            author: string;
+            /** Basis */
+            basis: string;
+            /** Description */
+            description: string;
+            /** Entity */
+            entity: string;
+            /** Expr */
+            expr: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Min Count */
+            min_count: number;
+            /**
+             * Notes
+             * @default []
+             */
+            notes: string[];
+            /** Origin */
+            origin: string | null;
+            /** Preview Rows */
+            preview_rows: number;
+            /** Promoted From */
+            promoted_from: string | null;
+            /** Scope */
+            scope: string;
+            /** Status */
+            status: string;
+            /** Subject Candidates */
+            subject_candidates: string[];
+            /** Subject Field */
+            subject_field: string;
+            /** Text */
+            text: string;
+            /** Version */
+            version: number;
+        };
+        /** ExploreReplay */
+        ExploreReplay: {
+            /** Events */
+            events: {
+                [key: string]: unknown;
+            }[];
+            run: components["schemas"]["ExploreRunView"];
+        };
+        /** ExploreRunView */
+        ExploreRunView: {
+            /** Basis */
+            basis: string;
+            /** Created At */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Label */
+            label: string;
+            /** Model Id */
+            model_id: string;
+            /** Owner */
+            owner: string;
+            /** Question */
+            question: string;
+            /** Run Id */
+            run_id: string;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Use Case */
+            use_case: string;
+        };
+        /** ExploreSourceView */
+        ExploreSourceView: {
+            /** Detail */
+            detail: string;
+            /** Kind */
+            kind: string;
+            /** Modelled */
+            modelled: boolean;
+            /** Name */
+            name: string;
+            /** Objects */
+            objects: number | null;
+            /** State */
+            state: string;
+        };
+        /** ExploreStartBody */
+        ExploreStartBody: {
+            /** Question */
+            question?: string | null;
+            /** Source */
+            source: string;
+            /**
+             * Use Case
+             * @default explore
+             */
+            use_case: string;
+        };
+        /** ExploreUseCaseView */
+        ExploreUseCaseView: {
+            /** Id */
+            id: string;
+            /** Question */
+            question: string;
+            /** Title */
+            title: string;
+            /** Tools */
+            tools: string[];
+        };
         /** FeedbackBody */
         FeedbackBody: {
             /** Differs Because */
@@ -2709,6 +3030,64 @@ export interface components {
             view: "masked" | "raw";
         } & {
             [key: string]: unknown;
+        };
+        /** HuntBody */
+        HuntBody: {
+            /** Concept Id */
+            concept_id: string;
+            /** Min Count */
+            min_count?: number | null;
+            /**
+             * Scope
+             * @default shared
+             */
+            scope: string;
+            /** Subject Field */
+            subject_field?: string | null;
+            /** Version */
+            version?: number | null;
+        };
+        /** HuntPopulation */
+        HuntPopulation: {
+            /** Rows */
+            rows: number;
+            /** Subjects */
+            subjects: number;
+            /** Subjects Capped */
+            subjects_capped: boolean;
+            /** Table */
+            table: string;
+        };
+        /** HuntResult */
+        HuntResult: {
+            /** Basis */
+            basis: string;
+            concept: components["schemas"]["ExploreConceptView"];
+            /** Evidence Id */
+            evidence_id: string;
+            /** Handle */
+            handle: string;
+            /** Hunt Id */
+            hunt_id: string;
+            /** Lead Count */
+            lead_count: number;
+            /** Leads */
+            leads: {
+                [key: string]: unknown;
+            }[];
+            /** Leads Capped */
+            leads_capped: boolean;
+            /** Min Count */
+            min_count: number;
+            /** Note */
+            note: string;
+            population: components["schemas"]["HuntPopulation"];
+            /** Query */
+            query: string;
+            /** Ranking */
+            ranking: string;
+            /** Subject Field */
+            subject_field: string;
         };
         /** IndicatorStatus */
         IndicatorStatus: {
@@ -3043,6 +3422,18 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /** PromoteFindingBody */
+        PromoteFindingBody: {
+            /** Definition */
+            definition?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Scope
+             * @default shared
+             */
+            scope: string;
         };
         /** PromoteResult */
         PromoteResult: {
@@ -4924,6 +5315,348 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    concepts_explore_concepts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreConceptView"][];
+                };
+            };
+        };
+    };
+    approve_explore_concepts__cid__versions__version__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreConceptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_back_explore_concepts__cid__versions__version__request_changes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreConceptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_explore_concepts__cid__versions__version__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cid: string;
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreConceptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hunt_explore_hunts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HuntBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runs_explore_runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreRunView"][];
+                };
+            };
+        };
+    };
+    start_explore_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExploreStartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreRunView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replay_explore_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreReplay"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    promote_explore_runs__run_id__findings__finding_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoteFindingBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreConceptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_explore_runs__run_id__stream_get: {
+        parameters: {
+            query?: {
+                after?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sources_explore_sources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreSourceView"][];
+                };
+            };
+        };
+    };
+    cases_explore_use_cases_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExploreUseCaseView"][];
                 };
             };
         };

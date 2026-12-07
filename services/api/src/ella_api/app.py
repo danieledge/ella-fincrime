@@ -51,6 +51,8 @@ from .auth import (
 from .csvsafe import to_csv
 from .deps import Services, build_services
 from .discovery_routes import install_discovery
+from .explore_routes import install_exploration
+from .exploresvc import ExploreService, ModelFactory
 from .freetext import FREE_TEXT_CHANGED, notice_view, policy_changed
 from .governance import install_governance
 from .grants import masked_grants
@@ -156,6 +158,7 @@ def create_app(
     model: ChatModelPort | None = None,
     authenticator: Authenticator | None = None,
     ask_model: ChatModelPort | None = None,
+    explore_model_factory: ModelFactory | None = None,
 ) -> FastAPI:
     cfg = settings or Settings.from_env()
     # Fail closed before anything else is built.
@@ -203,6 +206,8 @@ def create_app(
     app.state.services = svc
     scrubber = VaultScrubber(svc.vault)
     app.state.scrubber = scrubber
+    explore = ExploreService(svc, explore_model_factory) if cfg.explore_enabled else None
+    app.state.explore = explore
 
     def audit_raw(kind: str, who: Principal, **detail: Any) -> None:
         svc.audit.record(kind, {"subject": who.subject, "roles": sorted(who.roles), **detail})
@@ -461,13 +466,22 @@ def create_app(
         except AskUnavailable as e:
             raise HTTPException(503, str(e)) from e
 
-    def own_handle(handle_id: str, who: Principal) -> Any:
-        if svc.handles is None:
+    def find_handle(handle_id: str, who: Principal) -> tuple[Any, Any]:
+        """The caller's own handle and the store holding it. Exploration keeps its own."""
+        stores = [s for s in (svc.handles, explore.handles if explore else None) if s is not None]
+        if not stores:
             raise HTTPException(503, "the ask path is not available")
-        meta = svc.handles.meta(handle_id)
-        if meta is None or not (who.is_admin or meta.owner == who.subject):
-            raise HTTPException(404, "handle not found or expired")
-        return meta
+        for store in stores:
+            meta = store.meta(handle_id)
+            if meta is not None and (who.is_admin or meta.owner == who.subject):
+                return store, meta
+        raise HTTPException(404, "handle not found or expired")
+
+    def own_handle(handle_id: str, who: Principal) -> Any:
+        return find_handle(handle_id, who)[1]
+
+    def handle_scrubber(store: Any) -> Any:
+        return explore.vault if explore and store is explore.handles else scrubber
 
     def wants_stream(request: Request, flag: bool) -> bool:
         return flag or "text/event-stream" in request.headers.get("accept", "")
@@ -578,7 +592,7 @@ def create_app(
     ) -> dict[str, Any]:
         """Handle summary and provenance. Compiled SQL and the query spec can hold raw values, so
         they are masked unless an investigator asks for `view=raw`, which is audited."""
-        meta = own_handle(handle_id, who)
+        store, meta = find_handle(handle_id, who)
         raw = raw_or_masked(view, who, "handles.raw_denied", handle=handle_id)
         d: dict[str, Any] = meta.to_dict()
         d["view"] = "raw" if raw else "masked"
@@ -588,8 +602,8 @@ def create_app(
                 part="provenance",
             )  # fmt: skip
             return d
-        d["provenance"] = scrubber.scrub(d["provenance"])
-        d["summary"] = scrubber.scrub(d["summary"])
+        d["provenance"] = handle_scrubber(store).scrub(d["provenance"])
+        d["summary"] = handle_scrubber(store).scrub(d["summary"])
         return d
 
     @app.get("/handles/{handle_id}/rows", response_model=HandleRowsPage, tags=["handles"])
@@ -601,14 +615,13 @@ def create_app(
         view: str = Query("masked", pattern="^(masked|raw)$"),
         who: Principal = AS_VIEWER,
     ) -> dict[str, Any]:
-        meta = own_handle(handle_id, who)
-        assert svc.handles is not None  # noqa: S101
+        store, meta = find_handle(handle_id, who)
         raw = view == "raw"
         if raw and not who.at_least("investigator"):
             svc.audit.record("handles.raw_denied", {"subject": who.subject, "handle": handle_id})
             raise HTTPException(403, "raw values need the investigator role")
         try:
-            page = svc.handles.page(meta, offset=offset, limit=limit, sort=sort, raw=raw)
+            page: dict[str, Any] = store.page(meta, offset=offset, limit=limit, sort=sort, raw=raw)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         if raw:
@@ -625,8 +638,7 @@ def create_app(
         format: str = Query("json", pattern="^(json|csv)$"),
         who: Principal = AS_INVESTIGATOR,
     ) -> Response:
-        meta = own_handle(handle_id, who)
-        assert svc.handles is not None  # noqa: S101
+        store, meta = find_handle(handle_id, who)
         try:
             refuse_assumptions([meta], use="an export")
         except AssumptionRefused as e:
@@ -634,7 +646,7 @@ def create_app(
                 "export.refused_assumption", {"subject": who.subject, "handle": handle_id}
             )
             raise HTTPException(409, str(e)) from e
-        rows = svc.handles.raw_rows(handle_id)
+        rows = store.raw_rows(handle_id)
         svc.audit.record(
             "handles.export",
             {"subject": who.subject, "handle": handle_id, "rows": len(rows), "format": format},
@@ -791,6 +803,8 @@ def create_app(
     install_discovery(
         app, svc, as_investigator=AS_INVESTIGATOR, as_admin=AS_ADMIN, as_viewer=AS_VIEWER
     )
+
+    install_exploration(app, explore, as_viewer=AS_VIEWER, as_investigator=AS_INVESTIGATOR)
 
     def openapi() -> dict[str, Any]:
         """The generated schema, plus the stream events, which no route returns as JSON."""

@@ -112,8 +112,9 @@ class PersistentTokenVault(FreeTextMixin):
         return self._rev.get(tok)
 
     def scrub(self, obj: Any) -> Any:
-        self.register_typed(obj)
-        return self._scrub(obj)
+        with self._lock:  # one thread may be registering values while another scrubs a reply
+            self.register_typed(obj)
+            return self._scrub(obj)
 
     def _scrub(self, obj: Any) -> Any:
         if isinstance(obj, str):
@@ -143,6 +144,10 @@ class PersistentTokenVault(FreeTextMixin):
         return self._scrub(value)
 
     def assert_clean(self, text: str) -> None:
+        with self._lock:
+            self._assert_clean(text)
+
+    def _assert_clean(self, text: str) -> None:
         for _, raw in self._fwd:
             if len(raw) < _MIN_SCANNED or raw not in text:
                 continue

@@ -41,6 +41,13 @@ def test_route_table_is_get_plus_one_post(client: TestClient) -> None:
         "/shadow/releases/{release_id}/rate",
         "/shadow/releases/{release_id}/promote",
         "/shadow/releases/{release_id}/retire",
+        # exploration reads its source; runs, drafts and approvals go to the assistant's own stores
+        "/explore/runs",
+        "/explore/runs/{run_id}/findings/{finding_id}/promote",
+        "/explore/concepts/{cid}/versions/{version}/submit",
+        "/explore/concepts/{cid}/versions/{version}/approve",
+        "/explore/concepts/{cid}/versions/{version}/request-changes",
+        "/explore/hunts",
         # the ask path and concept governance write only to the assistant's own stores
         "/ask",
         "/ask/{run_id}/respond",

@@ -1545,6 +1545,349 @@
         "title": "EvidenceSnapshot",
         "type": "object"
       },
+      "ExploreConceptView": {
+        "properties": {
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "entity": {
+            "title": "Entity",
+            "type": "string"
+          },
+          "expr": {
+            "additionalProperties": true,
+            "title": "Expr",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "min_count": {
+            "title": "Min Count",
+            "type": "integer"
+          },
+          "notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "preview_rows": {
+            "title": "Preview Rows",
+            "type": "integer"
+          },
+          "promoted_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoted From"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject_candidates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subject Candidates",
+            "type": "array"
+          },
+          "subject_field": {
+            "title": "Subject Field",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "scope",
+          "status",
+          "basis",
+          "label",
+          "description",
+          "entity",
+          "expr",
+          "text",
+          "preview_rows",
+          "author",
+          "approved_by",
+          "approved_at",
+          "promoted_from",
+          "origin",
+          "subject_field",
+          "min_count",
+          "subject_candidates"
+        ],
+        "title": "ExploreConceptView",
+        "type": "object"
+      },
+      "ExploreReplay": {
+        "properties": {
+          "events": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ExploreRunView"
+          }
+        },
+        "required": [
+          "run",
+          "events"
+        ],
+        "title": "ExploreReplay",
+        "type": "object"
+      },
+      "ExploreRunView": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "use_case": {
+            "title": "Use Case",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "owner",
+          "source",
+          "use_case",
+          "question",
+          "model_id",
+          "status",
+          "created_at",
+          "finished_at",
+          "basis",
+          "label"
+        ],
+        "title": "ExploreRunView",
+        "type": "object"
+      },
+      "ExploreSourceView": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "modelled": {
+            "title": "Modelled",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "objects": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objects"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "modelled",
+          "state",
+          "detail",
+          "objects"
+        ],
+        "title": "ExploreSourceView",
+        "type": "object"
+      },
+      "ExploreStartBody": {
+        "additionalProperties": false,
+        "properties": {
+          "question": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "source": {
+            "maxLength": 64,
+            "title": "Source",
+            "type": "string"
+          },
+          "use_case": {
+            "default": "explore",
+            "maxLength": 64,
+            "title": "Use Case",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ExploreStartBody",
+        "type": "object"
+      },
+      "ExploreUseCaseView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question",
+          "tools"
+        ],
+        "title": "ExploreUseCaseView",
+        "type": "object"
+      },
       "FeedbackBody": {
         "additionalProperties": false,
         "properties": {
@@ -2279,6 +2622,172 @@
           "rows"
         ],
         "title": "HandleRowsPage",
+        "type": "object"
+      },
+      "HuntBody": {
+        "additionalProperties": false,
+        "properties": {
+          "concept_id": {
+            "maxLength": 64,
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "min_count": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Count"
+          },
+          "scope": {
+            "default": "shared",
+            "pattern": "^(personal|shared)$",
+            "title": "Scope",
+            "type": "string"
+          },
+          "subject_field": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Field"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "concept_id"
+        ],
+        "title": "HuntBody",
+        "type": "object"
+      },
+      "HuntPopulation": {
+        "properties": {
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          },
+          "subjects": {
+            "title": "Subjects",
+            "type": "integer"
+          },
+          "subjects_capped": {
+            "title": "Subjects Capped",
+            "type": "boolean"
+          },
+          "table": {
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "rows",
+          "subjects",
+          "subjects_capped"
+        ],
+        "title": "HuntPopulation",
+        "type": "object"
+      },
+      "HuntResult": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "concept": {
+            "$ref": "#/components/schemas/ExploreConceptView"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "handle": {
+            "title": "Handle",
+            "type": "string"
+          },
+          "hunt_id": {
+            "title": "Hunt Id",
+            "type": "string"
+          },
+          "lead_count": {
+            "title": "Lead Count",
+            "type": "integer"
+          },
+          "leads": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Leads",
+            "type": "array"
+          },
+          "leads_capped": {
+            "title": "Leads Capped",
+            "type": "boolean"
+          },
+          "min_count": {
+            "title": "Min Count",
+            "type": "integer"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "population": {
+            "$ref": "#/components/schemas/HuntPopulation"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          },
+          "ranking": {
+            "title": "Ranking",
+            "type": "string"
+          },
+          "subject_field": {
+            "title": "Subject Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hunt_id",
+          "basis",
+          "concept",
+          "handle",
+          "evidence_id",
+          "subject_field",
+          "min_count",
+          "population",
+          "lead_count",
+          "leads_capped",
+          "leads",
+          "query",
+          "ranking",
+          "note"
+        ],
+        "title": "HuntResult",
         "type": "object"
       },
       "IndicatorStatus": {
@@ -3136,6 +3645,31 @@
           }
         },
         "title": "PromoteBody",
+        "type": "object"
+      },
+      "PromoteFindingBody": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Definition"
+          },
+          "scope": {
+            "default": "shared",
+            "pattern": "^(personal|shared)$",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "title": "PromoteFindingBody",
         "type": "object"
       },
       "PromoteResult": {
@@ -6522,6 +7056,499 @@
         "summary": "Get Evidence",
         "tags": [
           "evidence"
+        ]
+      }
+    },
+    "/explore/concepts": {
+      "get": {
+        "operationId": "concepts_explore_concepts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExploreConceptView"
+                  },
+                  "title": "Response Concepts Explore Concepts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Concepts",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/concepts/{cid}/versions/{version}/approve": {
+      "post": {
+        "operationId": "approve_explore_concepts__cid__versions__version__approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreConceptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Approve",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/concepts/{cid}/versions/{version}/request-changes": {
+      "post": {
+        "operationId": "send_back_explore_concepts__cid__versions__version__request_changes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreConceptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Back",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/concepts/{cid}/versions/{version}/submit": {
+      "post": {
+        "operationId": "submit_explore_concepts__cid__versions__version__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cid",
+            "required": true,
+            "schema": {
+              "title": "Cid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreConceptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/hunts": {
+      "post": {
+        "description": "Run an approved concept over the whole table and rank the subjects it matches.",
+        "operationId": "hunt_explore_hunts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HuntBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HuntResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hunt",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/runs": {
+      "get": {
+        "operationId": "runs_explore_runs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExploreRunView"
+                  },
+                  "title": "Response Runs Explore Runs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runs",
+        "tags": [
+          "exploration"
+        ]
+      },
+      "post": {
+        "description": "Start a run. With `Accept: text/event-stream` the reply is the run's event stream,\nand `X-Run-Id` names it. The run carries on if the connection is lost.",
+        "operationId": "start_explore_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExploreStartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreRunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/runs/{run_id}": {
+      "get": {
+        "description": "The run and every event it emitted, from the store. No model or source is called.",
+        "operationId": "replay_explore_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreReplay"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Replay",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/runs/{run_id}/findings/{finding_id}/promote": {
+      "post": {
+        "description": "Make a draft concept from a finding. A draft is used by nothing until another person\nhas approved it.",
+        "operationId": "promote_explore_runs__run_id__findings__finding_id__promote_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "finding_id",
+            "required": true,
+            "schema": {
+              "title": "Finding Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromoteFindingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExploreConceptView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Promote",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/runs/{run_id}/stream": {
+      "get": {
+        "operationId": "follow_explore_runs__run_id__stream_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "default": -1,
+              "minimum": -1,
+              "title": "After",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Follow Explore Runs  Run Id  Stream Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Follow",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/sources": {
+      "get": {
+        "operationId": "sources_explore_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExploreSourceView"
+                  },
+                  "title": "Response Sources Explore Sources Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sources",
+        "tags": [
+          "exploration"
+        ]
+      }
+    },
+    "/explore/use-cases": {
+      "get": {
+        "operationId": "cases_explore_use_cases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExploreUseCaseView"
+                  },
+                  "title": "Response Cases Explore Use Cases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Cases",
+        "tags": [
+          "exploration"
         ]
       }
     },

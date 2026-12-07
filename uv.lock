@@ -614,12 +614,14 @@ version = "0.0.1"
 source = { editable = "services/api" }
 dependencies = [
     { name = "ella-audit" },
+    { name = "ella-concepts" },
     { name = "ella-connector-file-drop" },
     { name = "ella-connector-sdk" },
     { name = "ella-connector-search-index" },
     { name = "ella-connector-sql-warehouse" },
     { name = "ella-discovery" },
     { name = "ella-domain" },
+    { name = "ella-explore" },
     { name = "ella-knowledge" },
     { name = "ella-llm" },
     { name = "ella-orchestration" },
@@ -633,12 +635,14 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "ella-audit", editable = "packages/ella-audit" },
+    { name = "ella-concepts", editable = "packages/ella-concepts" },
     { name = "ella-connector-file-drop", editable = "connectors/file-drop" },
     { name = "ella-connector-sdk", editable = "packages/ella-connector-sdk" },
     { name = "ella-connector-search-index", editable = "connectors/search-index" },
     { name = "ella-connector-sql-warehouse", editable = "connectors/sql-warehouse" },
     { name = "ella-discovery", editable = "packages/ella-discovery" },
     { name = "ella-domain", editable = "packages/ella-domain" },
+    { name = "ella-explore", editable = "packages/ella-explore" },
     { name = "ella-knowledge", editable = "packages/ella-knowledge" },
     { name = "ella-llm", editable = "packages/ella-llm" },
     { name = "ella-orchestration", editable = "packages/ella-orchestration" },

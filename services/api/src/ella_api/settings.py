@@ -45,6 +45,20 @@ class Settings:
     free_text_bound: str = "wilson_lower"  # or "point"
     free_text_instruction: str = "scrub"  # or "gate": withhold the typed question as well
 
+    # Exploration of a source nobody has modelled (docs/poc-demo.md). Off unless one of the first
+    # two is set. The model is "scripted" (offline, demo data only) or "claude-cli" (development
+    # only, and ELLA_DEV_CLAUDE_CLI=1 as well).
+    explore_demo: bool = False
+    explore_db: Path | None = None
+    explore_source: str = "bank"
+    explore_model: str = "scripted"
+    explore_cli_model: str = ""
+    explore_scripted_delay_s: float = 0.0
+
+    @property
+    def explore_enabled(self) -> bool:
+        return self.explore_demo or self.explore_db is not None
+
     @property
     def synth_dir(self) -> Path:
         return self.data_dir / "synth"
@@ -58,7 +72,14 @@ class Settings:
         env = os.environ.get
         cfg = env("ELLA_SEARCH_INDEX_CONFIG")
         qual = env("ELLA_FREE_TEXT_QUALIFICATION")
+        explore_db = env("ELLA_EXPLORE_DB")
         return cls(
+            explore_demo=env("ELLA_EXPLORE_DEMO") == "1",
+            explore_db=Path(explore_db) if explore_db else None,
+            explore_source=env("ELLA_EXPLORE_SOURCE", "bank"),
+            explore_model=env("ELLA_EXPLORE_MODEL", "scripted"),
+            explore_cli_model=env("ELLA_EXPLORE_CLI_MODEL", ""),
+            explore_scripted_delay_s=float(env("ELLA_EXPLORE_SCRIPTED_DELAY_S", "0")),
             data_dir=Path(env("ELLA_DATA_DIR", "data")),
             synth_seed=int(env("ELLA_SYNTH_SEED", "7")),
             max_repair_rounds=int(env("ELLA_MAX_REPAIR_ROUNDS", "2")),

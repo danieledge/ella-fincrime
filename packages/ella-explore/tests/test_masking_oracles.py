@@ -208,11 +208,11 @@ def test_a_search_oracle_shows_the_model_the_same_thing_on_both_copies(
     [
         "SELECT {N}, COUNT(*) AS n FROM {T} GROUP BY {N}",
         "SELECT DISTINCT {N} FROM {T}",
-        "SELECT {G} AS g FROM {T} UNION SELECT {N} FROM {T}",
+        "SELECT {G} AS g FROM {T} UNION ALL SELECT {N} FROM {T}",
     ],
 )
 def test_the_order_of_an_unordered_result_does_not_follow_the_text(pair: Pair, shape: str) -> None:
-    """GROUP BY, DISTINCT and UNION often return rows sorted by the grouped value. The order the
+    """GROUP BY and DISTINCT often return rows sorted by the grouped value. The order the
     model sees must not follow how the names sort, and must not be the same on two runs."""
     a, _b, c, _t = pair
     sql = shape.format(N=c.N, T=c.T, G=c.G)

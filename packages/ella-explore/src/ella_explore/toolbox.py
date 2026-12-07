@@ -605,7 +605,7 @@ class Toolbox:
                 "a LIMIT on groups of an identifying column needs an ORDER BY on a measure "
                 "(for example ORDER BY the count DESC); otherwise the groups kept depend on the text",
             )
-        if len(prep.outputs) and prep.row_level and src.kind == "sql":
+        if len(prep.outputs) and src.kind == "sql":  # aggregated selects ignore the quasi list
             classes = [self._class_of(o, src.name, scope) for o in prep.outputs]
             quasi = [
                 o.name

@@ -54,14 +54,22 @@ PLAIN: dict[str, str] = {
     "where_scalar": "SELECT {A} FROM {T} WHERE {A} > (SELECT 5)",
     "derived": "SELECT a FROM (SELECT {A} AS a FROM {T})",
     "cte": "WITH d AS (SELECT {A} AS a FROM {T}) SELECT a FROM d",
+    "nested_setop": "SELECT {A} FROM {T} UNION ALL SELECT {A} FROM {T} UNION ALL SELECT {A} FROM {T}",
+    "scalar_select_list": "SELECT {A}, (SELECT 1) AS one FROM {T}",
+    "window": "SELECT SUM({A}) OVER (PARTITION BY {G} ORDER BY {A}) FROM {T}",
+}
+
+
+# Shapes the accepted language (ADR 0175) no longer takes, with ordinary columns.
+OUTSIDE: dict[str, str] = {
     "cte_in_setop": "WITH d AS (SELECT {A} AS a FROM {T}) SELECT a FROM d UNION ALL SELECT a FROM d",
     "cte_in_setop_branch": "SELECT {A} FROM {T} UNION ALL SELECT a FROM (WITH d AS (SELECT {A} AS a FROM {T}) SELECT a FROM d)",
     "recursive": "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 5) SELECT n FROM r",
-    "nested_setop": "SELECT {A} FROM {T} UNION ALL SELECT {A} FROM {T} UNION ALL SELECT {A} FROM {T}",
     "setop_order_limit": "SELECT {A} AS a FROM {T} UNION ALL SELECT {A} FROM {T} ORDER BY a LIMIT 5 OFFSET 2",
     "values": "SELECT column1 FROM (VALUES (1), (2))",
-    "scalar_select_list": "SELECT {A}, (SELECT 1) AS one FROM {T}",
-    "window": "SELECT SUM({A}) OVER (PARTITION BY {G} ORDER BY {A}) FROM {T}",
+    "union_distinct": "SELECT {A} FROM {T} UNION SELECT {A} FROM {T}",
+    "union_in_derived": "SELECT a FROM (SELECT {A} AS a FROM {T} UNION ALL SELECT {A} FROM {T})",
+    "join_in_cte": "WITH j AS (SELECT a.{A} AS x FROM {T} a JOIN {T} b ON a.{G} = b.{G}) SELECT x FROM j",
 }
 
 
@@ -84,3 +92,13 @@ def test_the_same_shapes_over_ordinary_columns_still_run(env: Env, name: str) ->
     c = Cols.of(env)
     status, code, model, _raw = run(env, fill(PLAIN[name], c))
     assert status == "ok", (name, code, model[:200])
+
+
+@pytest.mark.parametrize("name", OUTSIDE)
+def test_shapes_outside_the_accepted_language_are_refused_with_a_reason(
+    env: Env, name: str
+) -> None:
+    c = Cols.of(env)
+    status, code, model, _raw = run(env, fill(OUTSIDE[name], c))
+    assert (status, code) == ("refused", "outside_subset"), (name, model[:200])
+    assert "not accepted" in model  # the message says what to write instead

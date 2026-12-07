@@ -42,7 +42,7 @@ def test_denied_column_through_a_cte_on_a_set_operation(env: Env) -> None:
         f"SELECT {c.G} FROM {c.T} UNION ALL SELECT v FROM d"
     )
     status, code, _model, raw = run(env, sql, denied=f"wh.{c.T}.{c.O}")
-    assert (status, code) == ("refused", "denied_column"), raw[:200]
+    assert (status, code) == ("refused", "outside_subset"), raw[:200]
 
 
 def test_function_of_an_identifying_column_through_a_cte_on_a_set_operation(env: Env) -> None:
@@ -52,7 +52,7 @@ def test_function_of_an_identifying_column_through_a_cte_on_a_set_operation(env:
         f"SELECT {c.G} FROM {c.T} UNION ALL SELECT f FROM d"
     )
     status, code, _model, raw = run(env, sql)
-    assert (status, code) == ("refused", "pattern_on_identifier"), raw[:200]
+    assert (status, code) == ("refused", "outside_subset"), raw[:200]
 
 
 def test_offset_subquery_on_a_set_operation_is_walked(env: Env) -> None:
@@ -63,12 +63,12 @@ def test_offset_subquery_on_a_set_operation_is_walked(env: Env) -> None:
         f"SELECT {c.G} FROM {c.T} UNION ALL SELECT {c.G} FROM {c.T} "
         f"LIMIT 5 OFFSET (SELECT LENGTH({c.N}) FROM {c.T} LIMIT 1)"
     )
-    assert run(env, sql)[:2] == ("refused", "pattern_on_identifier")
+    assert run(env, sql)[:2] == ("refused", "outside_subset")
     den = (
         f"SELECT {c.G} FROM {c.T} UNION ALL SELECT {c.G} FROM {c.T} "
         f"LIMIT 5 OFFSET (SELECT LENGTH({c.O}) FROM {c.T} LIMIT 1)"
     )
-    assert run(env, den, denied=f"wh.{c.T}.{c.O}")[:2] == ("refused", "denied_column")
+    assert run(env, den, denied=f"wh.{c.T}.{c.O}")[:2] == ("refused", "outside_subset")
 
 
 def test_grouped_cte_under_a_set_operation_does_not_slip_past_the_count(env: Env) -> None:

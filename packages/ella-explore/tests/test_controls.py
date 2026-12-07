@@ -328,11 +328,13 @@ def test_row_budget_truncates_and_says_so(env: Env) -> None:
 
 def test_runaway_cost_is_refused_before_the_query_runs(env: Env) -> None:
     txn = env.obj["transactions"]
+    col = next(iter(env.tables[txn][0]))
     tb = make_toolbox(env, cfg=ExploreConfig(budgets=Budgets(max_scan_rows=1000)))
-    out = tb.call(
-        "run_query",
-        {"source": "wh", "statement": f"SELECT COUNT(*) FROM {txn} a, {txn} b, {txn} c"},
+    sql = (
+        f"SELECT COUNT(*) FROM {txn} a JOIN {txn} b ON a.{col} = b.{col} "
+        f"JOIN {txn} c ON a.{col} = c.{col}"
     )
+    out = tb.call("run_query", {"source": "wh", "statement": sql})
     assert out.code == "too_expensive"
     assert not tb.record.queries  # nothing ran
 
@@ -341,7 +343,14 @@ def test_a_query_that_runs_too_long_is_stopped(env: Env) -> None:
     tb = make_toolbox(
         env, cfg=ExploreConfig(budgets=Budgets(query_timeout_s=0.2, max_scan_rows=10**12))
     )
-    sql = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x < 500000000) SELECT COUNT(*) AS n FROM c"
+    # a join on a column with few values: every row matches thousands of others
+    txn = env.obj["transactions"]
+    rows = env.tables[txn]
+    col = min(rows[0], key=lambda k: len({r[k] for r in rows}))
+    sql = (
+        f"SELECT COUNT(*) AS n FROM {txn} a JOIN {txn} b ON a.{col} = b.{col} "
+        f"JOIN {txn} c ON a.{col} = c.{col} JOIN {txn} d ON a.{col} = d.{col}"
+    )
     out = tb.call("run_query", {"source": "wh", "statement": sql})
     assert out.status in ("error", "refused")
     assert out.code in ("timeout", "too_expensive", "read_only", "source_error")

@@ -42,7 +42,7 @@ _PASS_THROUGH = (exp.Paren, exp.Alias, exp.Coalesce, exp.Nullif, exp.Distinct)
 _PASS_VALUE = (exp.Lag, exp.Lead, exp.FirstValue, exp.LastValue)
 _PASS = _PASS_THROUGH + _PASS_VALUE
 _EQUALITY = (exp.EQ, exp.NEQ, exp.In, exp.Is, exp.Count, exp.Group)
-_NOT_DERIVED = (exp.From, exp.Join, exp.CTE, exp.Exists, exp.In, exp.SetOperation, exp.Lateral)
+_NOT_DERIVED = (exp.From, exp.Join, exp.CTE, exp.Exists, exp.In, exp.SetOperation)
 _CONDITIONS = (
     exp.EQ, exp.NEQ, exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Between, exp.In, exp.Like, exp.ILike,
     exp.Glob, exp.Is, exp.Not, exp.And, exp.Or,
@@ -117,20 +117,51 @@ def _split(select: exp.Expr) -> tuple[list[exp.Expr], list[exp.Expr]]:
     return nodes, kids
 
 
+def is_star(e: exp.Expr) -> bool:
+    return isinstance(e, exp.Star) or (isinstance(e, exp.Column) and isinstance(e.this, exp.Star))
+
+
+def _order_term(term: exp.Expr, items: list[exp.Expr]) -> exp.Expr | None:
+    """What an ORDER BY term stands for. An ordinal is the select-list expression it points at,
+    and a bare name that is an alias in the select list is the aliased expression (SQLite reads
+    an alias before a column of the same name). None when the term cannot be resolved: an
+    ordinal past the list, or after a `*` that hides the positions."""
+    while isinstance(term, exp.Paren):
+        term = term.this
+    if isinstance(term, exp.Literal) and term.is_int:
+        i = int(term.this)
+        if all(is_star(e) for e in items) and items:
+            return exp.column("c")  # every column of a table varies
+        if not 0 < i <= len(items) or any(is_star(e) for e in items[:i]):
+            return None
+        e = items[i - 1]
+        return e.this if isinstance(e, exp.Alias) else e
+    if isinstance(term, exp.Column) and not term.table:
+        for e in items:
+            if isinstance(e, exp.Alias) and e.alias.lower() == term.name.lower():
+                aliased: exp.Expr = e.this
+                return aliased
+    return term
+
+
 def orders_rows(node: exp.Expr) -> bool:
-    """True if the statement's ORDER BY puts rows in an order that depends on the rows. An ORDER BY
-    on a constant (`ORDER BY 'x'`, `ORDER BY (SELECT 1)`) orders nothing: the rows come out in the
-    engine's own order, which for GROUP BY and DISTINCT is the sort order of the key. Ordering by
-    a column, an aggregate, a window or an ordinal counts."""
+    """True if the statement's ORDER BY puts rows in an order that depends on the rows. Each term
+    is resolved through the select list first (an ordinal, an alias), and counts only if what it
+    stands for varies with the rows: a column, an aggregate or a window. A constant (`ORDER BY
+    'x'`, `ORDER BY (SELECT 1)`, an alias of one, an ordinal that points at one) orders nothing,
+    and the rows come out in the engine's own order, which for GROUP BY and DISTINCT is the sort
+    order of the key. A term that cannot be resolved does not count."""
     order = node.args.get("order")
     if order is None:
         return False
+    items = list(node.expressions) if isinstance(node, exp.Select) else []
     for item in order.expressions:
-        inner = item.this if isinstance(item, exp.Ordered) else item
-        if isinstance(inner, exp.Literal) and inner.is_int:
-            return True
-        own = [inner, *_split(inner)[0]]
-        if any(isinstance(n, exp.Column | exp.AggFunc | exp.Window) for n in own):
+        term = _order_term(item.this if isinstance(item, exp.Ordered) else item, items)
+        if term is None:
+            continue
+        if any(
+            isinstance(n, exp.Column | exp.AggFunc | exp.Window) for n in [term, *_split(term)[0]]
+        ):
             return True
     return False
 
@@ -234,36 +265,12 @@ def skeleton(tree: exp.Expr) -> str:
     return str(t.sql(dialect="sqlite", comments=False))
 
 
-# ---- structural invariants ----------------------------------------------------------------------
+# ---- structural invariant ----------------------------------------------------------------------
 #
-# Every control above walks the tree by hand. A walker that forgets a node kind or a position
-# (a WITH on a set operation, a subquery in OFFSET) leaves part of the statement unchecked, and
-# whatever sits there is a bypass. Two rules close that class, whatever the walkers do:
-#
-#   * a node type that is not on the list below is refused, so nothing the walkers have never
-#     heard of can reach the source;
-#   * the lineage walk and the instrumentation walk each record the query-shaped nodes they
-#     visited, and a statement with a Select, set operation, Subquery, CTE or Table that either
-#     walk did not visit is refused.
-#
-# Function calls are covered by the SDK validator's allow-list of names, so any `exp.Func` passes
-# here. Everything else must be named.
-_SYNTAX_NAMES = (
-    # query structure
-    "Select", "Union", "Intersect", "Except", "Subquery", "CTE", "With", "Table", "TableAlias",
-    "From", "Join", "Where", "Group", "Having", "Order", "Ordered", "Limit", "Offset", "Values",
-    "Distinct", "Window", "WindowSpec", "Filter",
-    # names and constants
-    "Identifier", "Column", "Star", "Literal", "Null", "Boolean", "Alias", "Paren", "Tuple", "Var",
-    "DataType", "DataTypeParam", "Dot",
-    # predicates and operators
-    "EQ", "NEQ", "GT", "GTE", "LT", "LTE", "Is", "In", "Between", "Like", "ILike", "Glob", "Not",
-    "And", "Or", "Exists", "Escape", "Collate", "DPipe",
-    "Add", "Sub", "Mul", "Div", "IntDiv", "Mod", "Neg",
-)  # fmt: skip
-ALLOWED_SYNTAX: tuple[type[exp.Expr], ...] = tuple(
-    getattr(exp, n) for n in _SYNTAX_NAMES if hasattr(exp, n)
-)
+# The accepted language is defined in subset.py and enforced before any walk. This check is the
+# backstop for a walk that forgets a position anyway: the lineage walk and the instrumentation
+# walk each record the query-shaped nodes they visited, and a statement with a Select, set
+# operation, Subquery, CTE or Table that either walk did not visit is refused.
 # Node kinds whose ids the walkers must record.
 STRUCTURAL: tuple[type[exp.Expr], ...] = (
     exp.Select,
@@ -272,37 +279,6 @@ STRUCTURAL: tuple[type[exp.Expr], ...] = (
     exp.CTE,
     exp.Table,
 )
-_ALLOWED_TYPES = frozenset(ALLOWED_SYNTAX)
-
-
-def unsupported_nodes(tree: exp.Expr) -> list[str]:
-    """Names of node types in the statement that are neither a function (the validator's list
-    covers those) nor on the explicit allow-list. A table that is a function call, a LATERAL, an
-    UNNEST or a pivot is among them."""
-    bad: dict[str, None] = {}
-    for n in tree.walk():
-        if isinstance(n, exp.Table) and not isinstance(n.this, exp.Identifier):
-            bad[type(n).__name__ + " (not a plain table)"] = None
-        elif isinstance(n, exp.In) and n.args.get("field") is not None:
-            # `x IN tablename` reads a table that is not in any FROM, so no walker binds it
-            bad["IN with a bare table name"] = None
-        elif type(n) in _ALLOWED_TYPES or (
-            isinstance(n, exp.Func) and not isinstance(n, exp.UDTF | exp.Query)
-        ):
-            continue
-        else:
-            bad[type(n).__name__] = None
-    return list(bad)
-
-
-def require_supported(tree: exp.Expr) -> None:
-    bad = unsupported_nodes(tree)
-    if bad:
-        raise Refused(
-            "unsupported_node",
-            f"{', '.join(bad)} is not supported in an exploration statement; use plain SELECTs, "
-            "joins, CTEs and subqueries",
-        )
 
 
 def unvisited_nodes(tree: exp.Expr, *walks: Iterable[int]) -> list[str]:

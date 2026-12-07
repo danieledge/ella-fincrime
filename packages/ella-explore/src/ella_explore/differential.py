@@ -403,7 +403,66 @@ class Grammar:
             f"ORDER BY {self.pick(['3', 'k', '2 * 0', 'k, id'])} LIMIT {self.rng.randrange(3, 12)}"
         )
 
+    def read_through(self) -> str:
+        """A category of one record read through a grouping whose groups are single records, or
+        picked out with a window (ADR 0185). The rare tier and the rare state must not show."""
+        c = self.w.c
+        cat = str(self.pick([c.G, c.S]))
+        ident = str(self.pick([c.I, c.N]))
+        key = str(
+            self.pick(
+                [ident, f"COALESCE({ident}, 'z')", f"NULLIF({ident}, 'z')", f"{c.I}, {c.N}", "1"]
+            )
+        )
+        agg = str(self.pick([f"MIN({cat})", f"MAX({cat})", f"GROUP_CONCAT({cat})", cat]))
+        tail = str(
+            self.pick(
+                [
+                    "",
+                    " HAVING COUNT(*) = 1",
+                    " HAVING COUNT(*) < 5",
+                    " ORDER BY COUNT(*) DESC",
+                    f" ORDER BY COUNT(*) LIMIT {self.rng.randrange(3, 30)}",
+                ]
+            )
+        )
+        sel = ident if key != "1" else c.I
+        grouped = f"SELECT {sel} AS k, {agg} AS v FROM {c.T} GROUP BY {key}{tail}"
+        shape = self.rng.randrange(10)
+        if shape == 0:
+            return grouped
+        if shape == 1:
+            return f"SELECT v FROM ({grouped})"
+        if shape == 2:
+            return f"WITH p AS ({grouped}) SELECT * FROM p"
+        if shape == 3:
+            return f"SELECT DISTINCT v FROM ({grouped})"
+        if shape == 4:
+            return f"SELECT k, MIN(v) AS w FROM ({grouped}) GROUP BY k"
+        if shape == 5:
+            return (
+                f"SELECT a.{c.I}, MIN(a.{cat}) AS v FROM {c.T} a JOIN {c.T} b "
+                f"ON a.{self.pick([c.I, c.G])} = b.{self.pick([c.I, c.G])} GROUP BY a.{c.I}"
+            )
+        if shape == 6:
+            fn = self.pick([f"MIN({cat})", f"FIRST_VALUE({cat})", f"LAG({cat}, 0)"])
+            over = self.pick([f"PARTITION BY {ident}", f"ORDER BY {c.A}", ""])
+            return f"SELECT {ident}, {fn} OVER ({over}) AS v FROM {c.T}"
+        if shape == 9:  # a bare column taken from the record that MAX chooses
+            by = str(self.pick(["", f" GROUP BY {c.G}", f" GROUP BY {c.O}"]))
+            col = "*" if self.chance(0.3) else f"{cat} AS v"
+            return f"SELECT {col}, MAX({cat} = {self.lit_cat()}) AS m FROM {c.T}{by}"
+        if shape == 7:
+            return (
+                f"SELECT {ident}, MIN(v) AS w FROM (SELECT DISTINCT {ident}, {cat} AS v "
+                f"FROM {c.T}) GROUP BY {ident}"
+            )
+        enc = self.pick([f"LOWER({cat})", f"{cat} || '!'", f"COALESCE({cat}, 'n')"])
+        return f"SELECT {ident}, MIN({enc}) AS v FROM {c.T} GROUP BY {ident}"
+
     def statement(self) -> str:
+        if self.chance(0.12):
+            return self.read_through()
         if self.chance(0.2):
             return self.family()
         k = self.rng.randrange(1, 4)

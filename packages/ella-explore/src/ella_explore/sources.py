@@ -51,6 +51,7 @@ from .sqlrules import (
     aggregates,
     child_selects,
     conditions_in,
+    flowing,
     is_star,
     literals_resolvable,
     orders_rows,
@@ -65,6 +66,7 @@ from .subset import require_subset, require_syntax, union_leaves
 
 TOKEN_LITERAL = re.compile(r"^[A-Z]{2,12}_\d+$")
 HIDDEN_COUNT = HIDDEN_PREFIX + "n"
+_AGREED = 1_000_000_000  # a listing weight that holds nothing back
 
 # The SDK's list plus what ordinary analysis needs. Still an allow-list: a function that is not
 # here is refused, and nothing that reads files, loads extensions or has side effects is.
@@ -91,6 +93,8 @@ class OutputCol:
     sources: tuple[tuple[str, str], ...] = ()  # (object, column); ("?", "?") when unresolved
     agg: str = ""  # SUM, AVG, MIN, MAX for kind aggregate
     group_key: bool = False
+    values: tuple[tuple[str, str], ...] = ()  # base columns whose values flow into this one
+    picked: bool = False  # a condition decides which record's value this is
 
 
 @dataclass(frozen=True)
@@ -101,10 +105,15 @@ class Weight:
     is made of. A weight whose keys are all identifying columns is exempt from the small-count
     rule: counts per token (transactions per customer) are ordinary analysis and the token holds
     no content. A weight with no keys (a scalar aggregate, a window over everything) is not.
+
+    A `listing` weight is never exempt. It sits on a result that carries record values through a
+    grouping, and says how many records the row may be judged to stand for under the rule for a
+    row listing (ADR 0185).
     """
 
     name: str
     keys: tuple[tuple[tuple[str, str], ...], ...] = ()
+    listing: bool = False
 
 
 @dataclass(frozen=True)
@@ -137,6 +146,9 @@ class Prepared:
     denied_fields: frozenset[str] = frozenset()
     tokens_resolved: int = 0
     limit: int = 0
+    # (what, object, column): places that hand a record's value on in a way no count describes.
+    # The caller refuses the statement if the column is a category.
+    reads: list[tuple[str, str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -184,6 +196,8 @@ class ExploreSource(Protocol):
         limit: int,
         resolve: Callable[[str], str | None],
         quasi: Sequence[str] = (),
+        carried: Sequence[str] = (),
+        categories: frozenset[tuple[str, str]] = frozenset(),
         replay: bool = False,
     ) -> Prepared: ...
     def execute(self, prepared: Prepared, *, timeout_s: float) -> RawResult: ...
@@ -298,6 +312,8 @@ class SqliteExploreSource:
         limit: int,
         resolve: Callable[[str], str | None],
         quasi: Sequence[str] = (),
+        carried: Sequence[str] = (),
+        categories: frozenset[tuple[str, str]] = frozenset(),
         replay: bool = False,
     ) -> Prepared:
         try:
@@ -345,7 +361,7 @@ class SqliteExploreSource:
         weights: list[Weight] = []
         walks = [lin.visited]
         if not replay:
-            inst = _Instrument(lin, quasi)
+            inst = _Instrument(lin, quasi, carried, categories)
             weights = inst.run(tree)
             walks.append(inst.visited)
         # every query-shaped node must have been seen by every walk, or the statement is not run
@@ -389,6 +405,7 @@ class SqliteExploreSource:
             shape=shape_text,
             tokens_resolved=resolved,
             limit=limit,
+            reads=list(dict.fromkeys(lin.reads)),
         )
 
     @staticmethod
@@ -497,6 +514,7 @@ class _Lineage:
         self.denied_names = {c.lower() for _, c in scope.denied}
         self.envs: dict[int, dict[str, dict[str, OutputCol]]] = {}
         self.visited: set[int] = set()
+        self.reads: list[tuple[str, str, str]] = []
 
     def _refuse(self, col: str) -> Refused:
         return Refused("denied_column", f"column {col!r} is not available to you")
@@ -560,7 +578,7 @@ class _Lineage:
                         (t for t in self.src._tables if t.lower() == it.name.lower()), it.name
                     )
                     env[alias] = {
-                        c.lower(): OutputCol(c, "column", ((tn, c),))
+                        c.lower(): OutputCol(c, "column", ((tn, c),), values=((tn, c),))
                         for c, _ in self.src._cols.get(tn, [])
                     }
             elif isinstance(it, exp.Subquery):
@@ -617,7 +635,12 @@ class _Lineage:
         left = self.outputs(node.this, ctes, outer)
         right = self.outputs(node.expression, ctes, outer)
         return [
-            OutputCol(a.name, "expr", a.sources + (right[i].sources if i < len(right) else ()))
+            OutputCol(
+                a.name,
+                "expr",
+                a.sources + (right[i].sources if i < len(right) else ()),
+                values=a.values + (right[i].values if i < len(right) else ()),
+            )
             for i, a in enumerate(left)
         ]
 
@@ -663,7 +686,8 @@ class _Lineage:
             o = self._lookup(inner, env, aliases)
             if o is None:
                 return OutputCol(name, "expr", (("?", "?"),), group_key=is_key)
-            return OutputCol(name, o.kind, o.sources, o.agg, is_key)
+            return OutputCol(name, o.kind, o.sources, o.agg, is_key, o.values, o.picked)
+        values, picked = self._values(inner, env, aliases)
         srcs: list[tuple[str, str]] = []
         for c in inner.find_all(exp.Column):
             o = self._lookup(c, env, aliases)
@@ -683,8 +707,52 @@ class _Lineage:
             # shows is the answer to a yes/no question the model chose, not the text.
             return OutputCol(name, "literal", (), group_key=is_key)
         if isinstance(inner, exp.Sum | exp.Avg | exp.Min | exp.Max):
-            return OutputCol(name, "aggregate", tuple(srcs), type(inner).__name__.upper(), is_key)
-        return OutputCol(name, "expr", tuple(srcs), group_key=is_key)
+            agg = type(inner).__name__.upper()
+            return OutputCol(name, "aggregate", tuple(srcs), agg, is_key, values, picked)
+        return OutputCol(name, "expr", tuple(srcs), "", is_key, values, picked)
+
+    def _values(
+        self,
+        node: exp.Expr,
+        env: dict[str, dict[str, OutputCol]],
+        aliases: dict[str, OutputCol],
+    ) -> tuple[tuple[tuple[str, str], ...], bool]:
+        """The base columns whose values flow into an expression, and whether a condition picks
+        which record's value it is. A column that cannot be followed is ("?", "?")."""
+        found: list[tuple[str, str]] = []
+        picked = False
+        for c in flowing(node):
+            o = self._lookup(c, env, aliases)
+            if o is None:
+                if c.name.lower() not in ("rowid", "_rowid_", "oid"):
+                    found.append(("?", "?"))
+                continue
+            found.extend(o.values)
+            picked = picked or o.picked
+        if not found:
+            return (), False
+        return tuple(dict.fromkeys(found)), picked or bool(conditions_in(node))
+
+    def _record_reads(
+        self,
+        sel: exp.Select,
+        env: dict[str, dict[str, OutputCol]],
+        aliases: dict[str, OutputCol],
+    ) -> None:
+        """Window functions and condition-picked aggregates choose single records out of a
+        population, so the number of rows behind their value says nothing (ADR 0185)."""
+        for n in own_nodes(sel):
+            if isinstance(n, exp.Window):
+                what = "a window function"
+                values, picked = self._values(n.this, env, aliases)
+            elif isinstance(n, exp.AggFunc) and n.find_ancestor(exp.Window) is None:
+                what = "an aggregate picked by a condition"
+                values, picked = self._values(n, env, aliases)
+                if not (picked or conditions_in(n)):
+                    continue
+            else:
+                continue
+            self.reads.extend((what, o, c) for o, c in values)
 
     def _uses(
         self,
@@ -718,9 +786,24 @@ class _Lineage:
                     and 0 < int(inner.this) <= len(outs)
                 ):
                     self.restricted.extend(outs[int(inner.this) - 1].sources)
+        self._record_reads(sel, env, aliases)
         for kid in child_selects(sel):
             if id(kid) not in self.visited:
-                self.outputs(kid, ctes, {**outer, **env})
+                kid_outs = self.outputs(kid, ctes, {**outer, **env})
+                if _returns_into_rows(kid, sel):
+                    what = "a subquery in the select list or the ordering"
+                    self.reads.extend((what, o, c) for k in kid_outs for o, c in k.values)
+
+
+def _returns_into_rows(kid: exp.Expr, sel: exp.Select) -> bool:
+    """True if what this subquery returns becomes part of a result row or of the row order, as
+    against being tested in a predicate."""
+    node = kid
+    while node.parent is not None and node.parent is not sel:
+        node = node.parent
+        if isinstance(node, exp.Predicate | exp.Exists):
+            return False
+    return node.arg_key in ("expressions", "order")
 
 
 def _flag(node: exp.Expr) -> bool:
@@ -758,13 +841,27 @@ class _Instrument:
     CTEs, derived tables or set operations, and the join is handled in `_select`.
     """
 
-    def __init__(self, lin: _Lineage, quasi: Sequence[str]) -> None:
+    def __init__(
+        self,
+        lin: _Lineage,
+        quasi: Sequence[str],
+        carried: Sequence[str] = (),
+        categories: frozenset[tuple[str, str]] = frozenset(),
+    ) -> None:
         self.lin = lin
         self.quasi = list(quasi)
+        self.carried = list(carried)  # result columns that hold a category's value
+        self.categories = categories  # base columns of the category class
         self.n = 0
         self.visited: set[int] = set()
+        self.listing = False  # a grouping lies between those values and the records
+        # per select below the root: the columns that say how many records a row was made from,
+        # and which one it was when there was only one
+        self.records: dict[int, tuple[str, str]] = {}
+        self.cte_select: dict[str, int] = {}
 
     def run(self, tree: exp.Expr) -> list[Weight]:
+        self.listing = bool(self.carried) and isinstance(tree, exp.Select) and _grouped(tree, {})
         return self._node(tree, True, {}, False)
 
     def _name(self) -> str:
@@ -792,7 +889,16 @@ class _Instrument:
             return ctew
         for cte in with_.expressions:
             self.visited.add(id(cte))
+            select = cte.this
+            while isinstance(select, exp.Subquery):
+                select = select.this
+            width = len(select.expressions) if isinstance(select, exp.Select) else 0
             ctew[cte.alias.lower()] = self._node(cte.this, False, ctew, False)
+            self.cte_select[cte.alias.lower()] = id(select)
+            # a CTE that names its columns has to name the hidden ones too
+            named = cte.args["alias"].args.get("columns")
+            if named and isinstance(select, exp.Select):
+                named.extend(exp.to_identifier(e.alias_or_name) for e in select.expressions[width:])
         return ctew
 
     def _node(
@@ -813,6 +919,11 @@ class _Instrument:
         ctew = self._bind(sel, ctew)
         self._flow_subqueries(sel)
         out = self._select(sel, top, ctew, dry)
+        if self.listing and not dry:
+            if top:
+                out = out + self._listing_weights(sel)
+            else:
+                self._carry_records(sel)
         self._sweep(sel, ctew)
         return out
 
@@ -901,7 +1012,11 @@ class _Instrument:
             )
         out: list[Weight] = []
 
-        def add(expr: str, keys: tuple[tuple[tuple[str, str], ...], ...]) -> None:
+        def add(
+            expr: str,
+            keys: tuple[tuple[tuple[str, str], ...], ...],
+            listing: bool = False,
+        ) -> None:
             name = self._name()
             if not dry:
                 sel.select(
@@ -909,7 +1024,7 @@ class _Instrument:
                     append=True,
                     copy=False,
                 )
-            out.append(Weight(name, keys))
+            out.append(Weight(name, keys, listing))
 
         if sh.aggregated:
             gkeys = tuple(
@@ -924,7 +1039,12 @@ class _Instrument:
             else:
                 add("COUNT(*)", gkeys)
             for alias, w in child:
-                add(f'MIN("{alias}"."{w.name}")', w.keys + gkeys)
+                add(f'MIN("{alias}"."{w.name}")', w.keys + gkeys, w.listing)
+            for bare in self._bare_categories(sel, env):
+                # a column that is neither grouped nor aggregated comes from one record of the
+                # group, which MIN or MAX can choose; it is shown only if the group agrees on it
+                differ = f"COUNT(DISTINCT {bare}) + (COUNT({bare}) < COUNT(*))"
+                add(f"CASE WHEN {differ} > 1 THEN 0 ELSE {_AGREED} END", (), True)
             for w_ in windows(sel):
                 if conditions_in(w_.this):
                     raise self._refuse("a conditional aggregate inside a window")
@@ -944,7 +1064,7 @@ class _Instrument:
                     append=True,
                     copy=False,
                 )
-            out.append(Weight(name, w.keys))
+            out.append(Weight(name, w.keys, w.listing))
         if sh.distinct:
             parts = [(p.this if isinstance(p, exp.Alias) else p) for p in sel.expressions]
             parts = [p for p in parts if not is_star(p)]
@@ -992,6 +1112,133 @@ class _Instrument:
                 )
         return out
 
+    def _bare_categories(self, sel: exp.Select, env: dict[str, dict[str, OutputCol]]) -> list[str]:
+        """Category columns an aggregated select hands on outside any aggregate, a star included."""
+
+        def category(col: OutputCol) -> bool:
+            return any(v in self.categories or v == ("?", "?") for v in col.values)
+
+        found: dict[str, None] = {}
+        for e in sel.expressions:
+            if _hidden(e):
+                continue
+            if is_star(e):
+                only = e.table.lower() if isinstance(e, exp.Column) else ""
+                for alias, cols in env.items():
+                    if only and alias != only:
+                        continue
+                    for name, col in cols.items():
+                        if category(col):
+                            found[exp.column(name, table=alias, quoted=True).sql("sqlite")] = None
+                continue
+            for c in flowing(e):
+                if c.find_ancestor(exp.AggFunc) is not None:
+                    continue
+                key = c.name.lower()
+                maps = [env.get(c.table.lower(), {})] if c.table else list(env.values())
+                match = next((m[key] for m in maps if key in m), None)
+                if match is not None and category(match):
+                    found[c.sql(dialect="sqlite")] = None
+        return list(found)
+
+    def _records_of(self, sel: exp.Select) -> dict[str, tuple[str, str]]:
+        """For each FROM item, SQL for (records behind one of its rows, which record)."""
+        out: dict[str, tuple[str, str]] = {}
+        for alias, it in _children(sel):
+            if isinstance(it, exp.Table) and it.name.lower() not in self.cte_select:
+                out[alias] = ("1", f'"{alias}".rowid')
+                continue
+            if isinstance(it, exp.Table):
+                child = self.cte_select[it.name.lower()]
+            else:
+                inner = it.this
+                while isinstance(inner, exp.Subquery):
+                    inner = inner.this
+                child = id(inner)
+            if child not in self.records:
+                raise self._refuse("a source whose records cannot be counted")
+            n, r = self.records[child]
+            out[alias] = (f'"{alias}"."{n}"', f'"{alias}"."{r}"')
+        return out
+
+    def _records(self, sel: exp.Select) -> dict[str, tuple[str, str]]:
+        """The same for one row of this select's own result. The record is identified with AVG,
+        not MIN: it is only read where there is one record, and an extra MIN in a statement would
+        change which row SQLite takes a bare column from."""
+        items = self._records_of(sel)
+        sh = shape_of(sel)
+        if sh.aggregated:
+            if len(items) > 1:  # joins count distinct rows, so a repeated record counts once
+                return {a: (f"COUNT(DISTINCT {r})", f"AVG({r})") for a, (_, r) in items.items()}
+            return {a: (f"COALESCE(SUM({n}), 0)", f"AVG({r})") for a, (n, r) in items.items()}
+        if sh.distinct:
+            parts = [e for e in sel.expressions if not _hidden(e) and not is_star(e)]
+            parts = [e.this if isinstance(e, exp.Alias) else e for e in parts]
+            over = ", ".join(p.sql(dialect="sqlite") for p in parts)
+            over = f"PARTITION BY {over}"
+            return {
+                a: (f"SUM({n}) OVER ({over})", f"AVG({r}) OVER ({over})")
+                for a, (n, r) in items.items()
+            }
+        return items
+
+    def _add(self, sel: exp.Select, expr: str) -> str:
+        name = self._name()
+        sel.select(
+            exp.alias_(sqlglot.parse_one(expr, dialect="sqlite"), name), append=True, copy=False
+        )
+        return name
+
+    def _carry_records(self, sel: exp.Select) -> None:
+        records = self._records(sel)
+        if len(records) != 1:
+            return  # nothing to read from, or a join, which the language keeps to the root
+        ((n, r),) = records.values()
+        self.records[id(sel)] = (self._add(sel, n), self._add(sel, r))
+
+    def _listing_weights(self, sel: exp.Select) -> list[Weight]:
+        """Hold a grouped result to the rule for a row listing (ADR 0185).
+
+        A row made from k records or more is a group. A row made from one record is that record,
+        listed, and is shown only if k distinct records in the result carry the same combination
+        of category values. A row made from two to k - 1 records is held back. In a join this is
+        asked of every table a carried value comes from."""
+        env = self.lin.envs.get(id(sel), {})
+        own = [e for e in sel.expressions if not _hidden(e)]
+        values: list[exp.Expr] = []
+        for name in self.carried:
+            found = [
+                e.this if isinstance(e, exp.Alias) else e
+                for e in own
+                if not is_star(e) and (e.alias_or_name or e.sql(dialect="sqlite")[:40]) == name
+            ]
+            values.extend(found or [exp.column(name, quoted=True)])
+        if any(v.find(exp.Window) is not None for v in values):
+            raise self._refuse("a window result combined with a category value")
+        records = self._records(sel)
+        used: set[str] = set()
+        for v in values:
+            for c in v.find_all(exp.Column):
+                if c.table and c.table.lower() in records:
+                    used.add(c.table.lower())
+                    continue
+                hits = [a for a, cols in env.items() if c.name.lower() in cols and a in records]
+                used.update(hits or records)
+        partition = ", ".join(dict.fromkeys(v.sql(dialect="sqlite") for v in values))
+        out: list[Weight] = []
+        for alias in [a for a in records if a in used or not used]:
+            n, r = records[alias]
+            if shape_of(sel).distinct:
+                expr = n  # already the records behind the distinct row
+            else:
+                same = f"PARTITION BY {partition}, ({n}) = 1 ORDER BY {r}"
+                expr = (
+                    f"CASE WHEN ({n}) = 1 THEN DENSE_RANK() OVER ({same}) "
+                    f"+ DENSE_RANK() OVER ({same} DESC) - 1 ELSE ({n}) END"
+                )
+            out.append(Weight(self._add(sel, expr), listing=True))
+        return out
+
     def _key(
         self,
         expr: exp.Expr,
@@ -1032,6 +1279,31 @@ class _Instrument:
                     found.extend(self._key(by_alias[cname], env))
             srcs.extend(found or [("?", "?")])
         return tuple(dict.fromkeys(srcs))
+
+
+def _hidden(e: exp.Expr) -> bool:
+    return str(e.alias_or_name).startswith(HIDDEN_PREFIX)
+
+
+def _grouped(node: exp.Expr, ctes: dict[str, bool]) -> bool:
+    """True if a grouping or an aggregate lies somewhere between this node's rows and the records
+    of the tables it reads: in the node itself, or in a derived table or CTE it reads from."""
+    while isinstance(node, exp.Subquery):
+        node = node.this
+    if not isinstance(node, exp.Select):
+        return False
+    with_ = node.args.get("with_") or node.args.get("with")
+    ctes = dict(ctes)
+    for cte in with_.expressions if with_ is not None else []:
+        ctes[cte.alias.lower()] = _grouped(cte.this, ctes)
+    if shape_of(node).aggregated:
+        return True
+    for _, it in _children(node):
+        if isinstance(it, exp.Table) and ctes.get(it.name.lower()):
+            return True
+        if isinstance(it, exp.Subquery) and _grouped(it.this, ctes):
+            return True
+    return False
 
 
 # ---- search index ------------------------------------------------------------------------
@@ -1096,6 +1368,8 @@ class SearchExploreSource:
         limit: int,
         resolve: Callable[[str], str | None],
         quasi: Sequence[str] = (),
+        carried: Sequence[str] = (),
+        categories: frozenset[tuple[str, str]] = frozenset(),
         replay: bool = False,
     ) -> Prepared:
         try:
@@ -1155,11 +1429,24 @@ class SearchExploreSource:
             dict.fromkeys(_restricted_fields(body, index) + [(index, n) for n in stray])
         )
         aggs = body.get("aggs", body.get("aggregations"))
+        _reserved_agg_names(aggs)
         outputs = _agg_outputs(aggs, index) if isinstance(aggs, dict) and aggs else []
         weights: list[Weight] = []
         if outputs:
             keyed = [o.sources for o in outputs if o.group_key]
-            weights = [Weight("doc_count" if keyed else HIDDEN_COUNT, tuple(keyed))]
+            # A hit is returned as tokens, so a bucket of fewer than k documents may carry no
+            # value taken from them: only its key and its counts (ADR 0185).
+            reads = any(
+                o.kind == "aggregate" and o.agg not in ("VALUE_COUNT", "CARDINALITY")
+                for o in outputs
+            )
+            weights = [
+                Weight(
+                    "doc_count" if keyed else HIDDEN_COUNT,
+                    tuple(keyed),
+                    listing=reads and bool(keyed),
+                )
+            ]
         return Prepared(
             original=text,
             text=json.dumps({"index": index, "body": body}, sort_keys=True),
@@ -1463,13 +1750,25 @@ def _restricted_fields(body: Any, index: str) -> list[tuple[str, str]]:
     return list(dict.fromkeys(out))
 
 
+def _reserved_agg_names(aggs: Any) -> None:
+    """An aggregation's name becomes a result column. One called `doc_count` or `key` would stand
+    in for the bucket's own, and the count is what small buckets are judged by."""
+    if not isinstance(aggs, dict):
+        return
+    for name, spec in aggs.items():
+        if name in ("key", "doc_count") or str(name).startswith(HIDDEN_PREFIX):
+            raise Refused("reserved_name", f"an aggregation cannot be called {name!r}")
+        if isinstance(spec, dict):
+            _reserved_agg_names(spec.get("aggs", spec.get("aggregations")))
+
+
 def _agg_outputs(aggs: dict[str, Any], index: str) -> list[OutputCol]:
     outs = [OutputCol("doc_count", "count")]
     for name, spec in aggs.items():
         kinds = {k: v for k, v in spec.items() if k not in {"aggs", "aggregations"}}
         (kind, body), *_ = kinds.items()
         field_ = (body or {}).get("field", "")
-        if kind in {"terms", "date_histogram", "histogram"}:
+        if kind in {"terms", "date_histogram", "histogram", "range", "filters"}:
             outs.insert(0, OutputCol("key", "column", ((index, field_),), group_key=True))
             for sub_name, sub in (spec.get("aggs") or spec.get("aggregations") or {}).items():
                 (sk, sb), *_ = {

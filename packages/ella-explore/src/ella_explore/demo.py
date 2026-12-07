@@ -385,17 +385,25 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
     cash, wire = k["channel"]["cash"], k["channel"]["bank_transfer"]
     risky = ", ".join(f"'{x}'" for x in HIGH_RISK)
 
+    # What the customer declared is one record's value, so it is listed as it is and never pulled
+    # through an aggregate over a group of one.
+    declared = _query(
+        source,
+        f"SELECT a.al_ref AS alert, c.{c['customers.expected_monthly_turnover']} AS declared_monthly "
+        f"FROM {ADJ_TABLE} a "
+        f"JOIN {accts} d ON d.{c['accounts.account_id']} = a.subj_ref "
+        f"JOIN {cust} c ON c.{c['customers.customer_id']} = d.{c['accounts.customer_id']}",
+        "declared monthly turnover behind each alert",
+    )
+
     # One query per rule and recorded decision, grouped by the alert reference alone: the decision
     # is a filter, so no category is read out record by record.
     def evidence(rule: str, decision: str, where: str) -> Call:
         return _query(
             source,
-            f"SELECT a.al_ref AS alert, SUM(t.{amt}) AS window_total, "
-            f"MIN(c.{c['customers.expected_monthly_turnover']}) AS declared_monthly "
+            f"SELECT a.al_ref AS alert, SUM(t.{amt}) AS window_total "
             f"FROM {ADJ_TABLE} a "
             f"JOIN {txn} t ON t.{acct} = a.subj_ref AND t.{ts} >= a.win_from AND t.{ts} <= a.win_to "
-            f"JOIN {accts} d ON d.{c['accounts.account_id']} = a.subj_ref "
-            f"JOIN {cust} c ON c.{c['customers.customer_id']} = d.{c['accounts.customer_id']} "
             f"WHERE a.rule_cd = '{rule}' AND a.outcome_cd = '{decision}' AND {where} "
             f"GROUP BY a.al_ref ORDER BY window_total DESC",
             f"evidence for {rule} alerts recorded as {decision}",
@@ -424,6 +432,7 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
     ]
     recorded = [d for _ in range(len(rules) + 1) for d in decisions]
 
+    # the queries in order: the sample, the declared turnover, then the evidence checks
     def read(part: slice) -> Callable[[list[ChatMessage]], Reply]:
         def step(m: list[ChatMessage]) -> Reply:
             return [
@@ -433,8 +442,17 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
 
         return step
 
-    def disagreements(m: list[ChatMessage]) -> list[tuple[str, str, str, dict[str, Any]]]:
-        by_handle = {q["handle"]: (q, d) for q, d in zip(_queries(m)[1:], recorded, strict=True)}
+    def disagreements(
+        m: list[ChatMessage],
+    ) -> list[tuple[str, str, str, list[dict[str, Any]]]]:
+        profile = _queries(m)[1]
+        by_handle = {q["handle"]: (q, d) for q, d in zip(_queries(m)[2:], recorded, strict=True)}
+        monthly = {
+            row["alert"]: row["declared_monthly"]
+            for r in _results(m)
+            if "rows" in r and r.get("handle") == profile["handle"]
+            for row in r["rows"]
+        }
         out, seen = [], set()
         for r in _results(m):
             if "rows" not in r or r.get("handle") not in by_handle or r["handle"] in seen:
@@ -447,11 +465,14 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
                     why = "there is a payment to a party on the screening list in the alert window"
                     against = "there is no payment to a listed party in the alert window"
                 else:
-                    escalate = row["window_total"] > _RATIO * row["declared_monthly"]
+                    escalate = row["window_total"] > _RATIO * monthly[row["alert"]]
                     why = "the flow in the alert window is well above the declared monthly turnover"
                     against = "the flow in the alert window is within the declared monthly turnover"
                 if escalate != (decision == "ESCALATED"):
-                    out.append((str(row["alert"]), decision, why if escalate else against, q))
+                    # both results support a turnover comparison
+                    cited = [q] if "listed_payments" in row else [q, profile]
+                    reason = why if escalate else against
+                    out.append((str(row["alert"]), decision, reason, cited))
         return out
 
     def record(m: list[ChatMessage]) -> Reply:
@@ -461,13 +482,13 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
                 {
                     "title": f"Disagreement with the decision on {alert}",
                     "statement": f"Alert {alert} was recorded as {decision.lower()}, but {why}.",
-                    "handles": [q["handle"]],
-                    "queries": [q["query_id"]],
+                    "handles": [q["handle"] for q in cited],
+                    "queries": [q["query_id"] for q in cited],
                     "confidence": "medium",
                     "caveats": ["The written rationale was withheld from the assistant."],
                 },
             )
-            for alert, decision, why, q in disagreements(m)
+            for alert, decision, why, cited in disagreements(m)
         ]
 
     def summary(m: list[ChatMessage]) -> Reply:
@@ -506,10 +527,10 @@ def qa_script(source: str, key: dict[str, Any]) -> list[Step]:
                 "sample of decided alerts",
             )
         ],
-        checks[:4],
-        checks[4:],
-        read(slice(0, 4)),
-        read(slice(4, 8)),
+        [declared, *checks[:3]],
+        checks[3:],
+        read(slice(0, 5)),
+        read(slice(5, 9)),
         record,
         summary,
     ]

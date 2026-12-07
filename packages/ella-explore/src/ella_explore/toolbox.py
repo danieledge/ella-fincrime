@@ -640,6 +640,14 @@ class Toolbox:
                     "compared with = or IN; ranges, patterns, functions, ordering and aggregates over "
                     "it are not allowed, because their results depend on the text itself",
                 )
+        for what, o, c in prep.reads:
+            if self._categorical(src, scope, o, c):
+                raise Refused(
+                    "reads_a_record",
+                    f"{what} that carries a category value picks it out of single records, where no "
+                    "count says how many people hold it. Select the column itself (rows with rare "
+                    "values are held back), group by it and count, or filter in WHERE",
+                )
         tainted = any(self._tainted_ref(src, prep, scope, o, c) for o, c in set(prep.refs))
         hash_order = tainted and prep.may_sort and not prep.ordered
         if hash_order and prep.unordered_limit:
@@ -655,8 +663,23 @@ class Toolbox:
                 for o, c in zip(prep.outputs, classes, strict=True)
                 if c.kind == "category" and o.kind in ("column", "expr")
             ]
-            if quasi:
-                prep = src.prepare(stmt, scope, limit=limit, resolve=resolve, quasi=quasi)
+            carried = [
+                o.name
+                for o in prep.outputs
+                if not o.name.startswith(HIDDEN_PREFIX)
+                and any(self._categorical(src, scope, obj, col) for obj, col in o.values)
+            ]
+            if quasi or carried:
+                categories = frozenset(
+                    (obj, col)
+                    for obj in prep.objects
+                    for col, _type in src.columns(obj)
+                    if self._categorical(src, scope, obj, col)
+                )
+                prep = src.prepare(
+                    stmt, scope, limit=limit, resolve=resolve, quasi=quasi, carried=carried,
+                    categories=categories,
+                )  # fmt: skip
         raw = src.execute(prep, timeout_s=b.query_timeout_s)
         if hash_order and raw.truncated and src.kind == "sql":
             raise Refused(
@@ -674,6 +697,11 @@ class Toolbox:
             )
         return self._materialise(src, stmt, prep, raw, scope)
 
+    def _categorical(self, src: ExploreSource, scope: Scope, obj: str, col: str) -> bool:
+        """A column whose values the model reads as they are, and so is held to the rule for rare
+        ones. A column that could not be followed is taken to be one."""
+        return obj == "?" or self.sh.schema.cls(src.name, obj, col, scope).kind == "category"
+
     def _row_rank(self, row: tuple[Any, ...]) -> str:
         """A position for a row in a result nobody ordered. The engine's own order can follow the
         text of an identifying column (GROUP BY and DISTINCT often sort), so rows are put in an
@@ -685,13 +713,14 @@ class Toolbox:
     def _weight_exempt(self, src: ExploreSource, w: Weight, scope: Scope) -> bool:
         """Counts per identifying key (transactions per customer) are ordinary analysis: the key
         holds no content and every group is one person's. A count with no key, or any key that is
-        not identifying, is a population and falls under the small-count rule.
+        not identifying, is a population and falls under the small-count rule. So does a listing
+        weight: the row carries a record's own values (ADR 0185).
 
         The exemption fails closed. A key counts as identifying only if every column in it was
         resolved to a base column, was profiled for this caller, and is classed as identifying.
         An unresolved key (an alias or ordinal that could not be followed, a derived column) or
         an unprofiled column keeps the weight on."""
-        if not w.keys:
+        if w.listing or not w.keys:
             return False
         for key in w.keys:
             if not key:
@@ -746,6 +775,13 @@ class Toolbox:
             i for i, r in enumerate(rows) if any(_small(r.get(n), b.small_count_k) for n in active)
         ]
         dropped_groups = len(suppressed_idx)
+        listed = {_name_for(w.name, cols, names) for w in prep.weights if w.listing}
+        counted = [n for n in active if n not in listed]
+        # held only because of what the row carries, not because its own count is small
+        held_as_listing = any(
+            not any(_small(rows[i].get(n), b.small_count_k) for n in counted)
+            for i in suppressed_idx
+        )
         drop = {n for n, c in cls_by_name.items() if c.kind == "drop"}
         hidden = {n for n in names if n.startswith(HIDDEN_PREFIX)}
         store_rows = []
@@ -785,6 +821,12 @@ class Toolbox:
                 "groups": dropped_groups,
                 "rule": f"rows that stand for fewer than {b.small_count_k} records are not shown to you",
             }
+            if held_as_listing:
+                summary["suppressed"]["hint"] = (
+                    "some rows carry a category that comes from too few records, such as one "
+                    "customer's occupation or rating beside that customer's totals. Ask for the "
+                    "totals without those columns, and for the categories in a separate query."
+                )
         self.run_handles[meta.handle_id] = summary
         self.record.handles.append(meta.handle_id)
         self.record.queries.append(

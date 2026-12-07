@@ -34,4 +34,5 @@ The national-ID pattern has an alternative, `tin`, with no word boundary, so a m
 findings. The scan is not changed here. A tool whose text it stops is now refused with advice to
 reword, and where that pattern is the only reason, the model's blocked text is dropped from the history
 so the next request can be sent. Any other reason ends the run as before, and so does a fifth case of
-this one. Whether to give the pattern a word boundary is a decision for the owner of the vault.
+this one. Whether to give the pattern a word boundary is a decision for the owner of the vault. It was given one in
+ADR 0185.

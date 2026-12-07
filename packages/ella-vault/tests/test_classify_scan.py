@@ -205,6 +205,46 @@ def test_detector_checksums_cut_false_positives() -> None:
     assert {d.kind for d in detect("GB00 WEST 1234 5698 7654 32")} <= {"IBAN"}  # shape only, 0.7
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "distinct 1524 rows",
+        "a routine 9000 payment",
+        "listing 152400 entries",
+        "starting 20260101 onwards",
+        "Destination 4452100 and counting 8812345",
+        "tinned 1234567 goods",
+        "martin 99887766",
+    ],
+)
+def test_tin_inside_a_word_is_not_a_tax_number(text: str) -> None:
+    assert "NATIONAL_ID" not in {d.kind for d in detect(text)}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "TIN 912345678",
+        "tin: 12-3456789",
+        "Tin#98765432",
+        "TIN123456789",
+        "tin no. 123456789",
+        "TINNo 123456789",
+        "tin number 55512345",
+        "(TIN) tax_tin 912345678",
+        "holder's TIN is on file, tin:AB1234567",
+        "SSN 078-05-1120",
+        "NINO AB 12 34 56 C",
+        "tax id 912345678",
+        "passport number 533401372",
+    ],
+)
+def test_real_identity_numbers_are_still_found_and_blocked(text: str) -> None:
+    assert "NATIONAL_ID" in {d.kind for d in detect(text)}
+    with pytest.raises(LeakBlocked):
+        OutboundScanner(None).check([("outbound", text)])
+
+
 # ---- free text ------------------------------------------------------------------------------
 def test_free_text_is_tokenised_and_the_new_tokens_can_be_rehydrated(vault: Vault) -> None:
     from ella_vault.testing import INVESTIGATOR

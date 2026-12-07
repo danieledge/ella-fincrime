@@ -56,7 +56,7 @@ Without a browser, `curl` shows the same stream:
 4. Read a finding. It is marked **Exploratory**, cites its queries and carries caveats. Where code
    could not match a figure to the cited results, it says so.
 5. **Promote to a concept** on the cash finding. Read the definition aloud: it is a rule a person can
-   check, not a paragraph.
+   check, not a paragraph. If it says no filter can be held, try the next cash finding.
 6. Press **Run hunt** before anyone has approved it. It is refused.
 7. **Send for approval**, then press **Approve** yourself. Refused: the author cannot approve.
 8. In a private window, sign in with the second token, open **New source** and approve.
@@ -82,6 +82,16 @@ single runs, not an evaluation. A model will not do the same thing twice.
 | Explore, after the change in ADR 0179 | 173 s | 48 s | 24 | Finished. 8 findings, including the planted cash, pass-through and high-risk country patterns |
 | Review, first attempt | 83 s | none | 9 | Could check nothing: every result was held back by the small-count rule |
 | Review, after the instructions said how to shape queries | 121 s | 78 s | 14 | Finished. Questioned 4 decisions, which were the 4 planted ones, and no others |
+| Explore, after ADR 0185 | 137 s | 42 s | 14 | Finished. 7 findings, including the planted cash, pass-through and high-risk country patterns |
+| Review, after ADR 0185 | 142 s | 106 s | 12 | Finished. Questioned the 4 planted decisions and no others |
+
+ADR 0185 holds groupings of single records to the listing rule. The 26 queries that ran in the last two runs
+return the same rows with and without it, so those runs show that the demonstration still works and not how a
+model copes when the rule bites. In earlier recorded runs it would have: the habit of one row per account with
+occupation and rating beside the totals now returns nothing on this population.
+
+In the last exploration run the first two cash findings could not become a concept and the third could. The
+hunt that followed returned 8 of 30 accounts.
 
 Promotion, approval and the hunt are code and took under 0.1 s each.
 

@@ -1,6 +1,6 @@
 # Open exploration
 
-Status: built, 2026-12-07. Package `packages/ella-explore`. Decisions in ADRs 0160 to 0177.
+Status: built, 2026-12-07. Package `packages/ella-explore`. Decisions in ADRs 0160 to 0185.
 
 ## What it is for
 
@@ -126,7 +126,7 @@ more likely to need a second try; the message names the rewrite.
 
 Read-only does not mean safe. A model can ask yes/no questions that recover values, read columns it was
 told it cannot have, or count its way down to one person. Four kinds of leak are handled, each by a
-control that does not depend on the model. Their decisions are in ADRs 0165 to 0174.
+control that does not depend on the model. Their decisions are in ADRs 0165 to 0174 and 0185.
 
 **What a statement may do with an identifying column.** An identifying column (a name, an identifier,
 free text) may be selected, grouped by, used as a partition key, counted, or compared with `=`, `<>`, `IN`
@@ -187,6 +187,14 @@ held back, with the count of held-back rows reported and their size not.
   `hits.total` play the part of the weights.
 - A count per identifying key (transactions per customer) is exempt: every group is one person's and the
   key holds no content. A count with no key, or with any key that is not identifying, is not exempt.
+- The exemption covers figures, not values. A grouped result that carries a category is held to the listing
+  rule by the records behind each row (ADR 0185): five or more is a group; one is that record listed, shown
+  only if five records in the result share its categories; two to four is held back. A join asks this of the
+  table each value comes from, counting distinct records. A category carried by a window function, by an
+  aggregate with a condition or by a subquery in the select list is refused (`reads_a_record`). A category
+  left outside any aggregate is shown only if its whole group agrees on it. The rule does not look at which
+  columns were grouped by, so composite keys, expressions of a key and columns that are unique without saying
+  so are covered by the same count.
 - A grouped, windowed or `DISTINCT` subquery in a select list, `DISTINCT` combined with grouping,
   aggregates or windows, a join under `DISTINCT`, a window or category columns, and a conditional
   aggregate inside a window are refused, because the count for the outer row cannot be stated. A union of
@@ -227,11 +235,11 @@ and ordinals in GROUP BY and ORDER BY, and a family of shapes written out from t
 repeated by a UNION ALL row source, a recursive CTE or a join; an ORDER BY on a constant reached through an
 alias or an ordinal). Most of what it generates is now outside the accepted language and is refused, which
 is the intended result; the statements that are allowed are the ones the other checks apply to. The default
-suite runs 300 statements; `pytest -m long` runs 4 x 1000 more (seeds 1 to 4: 145, 146, 152 and 167 allowed, 0 leaked). The structural family in
+suite runs 300 statements; `pytest -m long` runs 4 x 1000 more (seeds 1 to 4: 215, 241, 222 and 220 allowed, 0 leaked). The structural family in
 `evals/explore_eval.py` has SQL, search and differential measures, all with a bar of zero, and a measure
 for the share of ordinary analytic queries that still run, with a bar of one.
 
-Numbers, before and after ADR 0175 to 0176 (same grammar, seed 2026, 300 statements):
+Numbers, before and after ADR 0175 to 0176 (the grammar as it then was, seed 2026, 300 statements):
 
 | | Allowed | Refused | Leaked |
 |---|---|---|---|
@@ -240,13 +248,19 @@ Numbers, before and after ADR 0175 to 0176 (same grammar, seed 2026, 300 stateme
 
 The structural attack family went from 8 leaks in 40 attacks to 0 in 40.
 
-Only about 15 percent of the generated statements run (for example 145 of 1000: 675 refused by the accepted
-language, 109 by the identifying-column rules, 52 by the validator, 18 by the count shapes). That is the
+Only about a fifth of the generated statements run (for example 215 of 1000: 625 refused by the accepted
+language, 84 by the identifying-column rules, 47 by the validator, 29 by the count shapes and the rule for
+groupings of single records). That is the
 grammar, not the language being too narrow: it picks CTEs, set operations (three of five are UNION,
 INTERSECT or EXCEPT), recursion, joins and subqueries at random and at any depth, and puts string
 functions on identifying columns on purpose. Measured on what investigators write, the cost is small: 126 of
 the 132 recorded real-model statements that ran before still run, and all 20 ordinary analytic queries in
 the eval do.
+
+The rule for groupings of single records (ADR 0185) refuses none of the recorded statements that ran before
+it, and none of the 20 analytic queries returns different rows. It does change what is shown: 13 of 133
+recorded statements show fewer rows, 7 of them none. Its attack family in the eval (52 attacks, SQL and
+search) leaks 37 of 52 against the code before it, and none now.
 
 ## Code
 
@@ -351,7 +365,9 @@ What is accepted, not prevented (ADR 0177). These are stated as accepted. None i
   unfiltered total, a population with and without one member. Suppression is per result. The near-duplicate
   budget (six per skeleton) limits the cheap form only.
 - Ties under an ORDER BY on a measure with a LIMIT: which tied rows stay is the engine's choice.
-- A rare category value that is the MIN, MAX or GROUP_CONCAT of a group of five or more.
+- A rare category value that is the MIN, MAX or GROUP_CONCAT of a group of five or more records.
+- A flag per key (`SUM(CASE WHEN state = 'x' THEN 1 ELSE 0 END)` per customer), which is the equality guess
+  in another place, and the numbers and dates of one record, which a listing shows too.
 - The three-row masked sample from `describe`, and values the vault has not seen, which only the outbound
   pattern scan covers.
 - A filtered aggregate used as a predicate in a WHERE, HAVING or subquery.
@@ -386,9 +402,6 @@ and hunt (ADR 0183). Events add the schema, each refusal, the budget and the tex
 
 ### Open points
 
-- The small-count rule is uneven. Listing a table holds back rows with rare values, but grouping the same
-  table by its identifying key and reading those values through `MIN()` or `MAX()` shows them, because
-  counts per identifying key are exempt. The model still sees tokens, not people. Nothing in the demo
-  relies on it. Whether to hold such outputs to the row rule needs a decision.
-- The national-ID pattern matches "tin" inside ordinary words (ADR 0179).
+- The rule for groupings of single records (ADR 0185) costs the one-row-per-account profile with
+  categories beside the totals. On a small population such a result is mostly held back.
 - The check on figures in a finding compares with result summaries, so it flags many correct figures.

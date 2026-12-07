@@ -218,6 +218,38 @@ def windows(select: exp.Select) -> list[exp.Window]:
     return [n for n in own_nodes(select) if isinstance(n, exp.Window)]
 
 
+def flowing(node: exp.Expr) -> list[exp.Column]:
+    """The column references whose values end up in the value of an expression, as against those
+    that are only tested or counted. `MIN(x)`, `x || y`, `LENGTH(x)` and the result branches of a
+    CASE carry x; `x = 'a'`, `COUNT(x)`, a CASE condition, a FILTER and a window's partition and
+    order do not. A subquery is not entered: what it returns is judged where it is walked."""
+    found: list[exp.Column] = []
+
+    def walk(n: exp.Expr) -> None:
+        if isinstance(n, exp.Column):
+            if not is_star(n):
+                found.append(n)
+            return
+        if isinstance(n, (exp.Count, exp.Select, exp.SetOperation, exp.Subquery, exp.Exists)):
+            return
+        if isinstance(n, (exp.Predicate, *_CONDITIONS)):
+            return
+        if isinstance(n, exp.Case):
+            parts = [i.args.get("true") for i in n.args.get("ifs", [])] + [n.args.get("default")]
+        elif isinstance(n, exp.If):
+            parts = [n.args.get("true"), n.args.get("false")]
+        elif isinstance(n, exp.Nullif | exp.Filter | exp.Window):
+            parts = [n.this]
+        else:
+            parts = [x for v in n.args.values() for x in (v if isinstance(v, list) else [v])]
+        for p in parts:
+            if isinstance(p, exp.Expr):
+                walk(p)
+
+    walk(node)
+    return found
+
+
 def conditions_in(agg: exp.Expr) -> list[exp.Expr]:
     """The tests that decide which rows an aggregate counts: CASE and IF conditions, NULLIF,
     comparisons used as values, and a FILTER clause. Each is returned once."""

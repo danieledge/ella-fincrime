@@ -1,8 +1,7 @@
 """Model prose that the scan stops is not sent on, and does not end the run.
 
-Found in a real-model run: the national-ID detector reads "tin" inside an ordinary word followed
-by a number ("distinct 1524 rows") as a tax number. The scan is unchanged; the finding is refused
-with advice and its text is left out of the history.
+The national-ID detector reads a number after a label such as "licence" as a document number,
+even in ordinary prose. The finding is refused with advice and its text is left out of the history.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from ella_explore import (
 from ella_explore.testing import Call, ScriptedModel, tool_json
 from ella_tools.query import HandleStore, PersistentTokenVault
 
-BAD = "There are distinct 1524 rows here"
+BAD = "The money service licence 152400 covers these rows"
 
 
 def run(tmp_path: Path, first_statement: str):  # type: ignore[no-untyped-def]
@@ -68,7 +67,7 @@ def test_a_blocked_finding_is_refused_dropped_and_can_be_restated(tmp_path: Path
     assert res.status == "done", res.detail
     assert [f.statement for f in res.findings] == ["The table has 60 rows"]
     refusal = next(e for e in res.events if e["event"] == "refusal")
-    assert refusal["code"] == "outbound_check" and "tin" in refusal["reason"]
+    assert refusal["code"] == "outbound_check" and "licence" in refusal["reason"]
     assert BAD not in model.all_text()
     assert any(kind == "explore.leak_blocked" for kind, _ in audit.events)
 
@@ -77,7 +76,7 @@ def test_a_blocked_finding_is_refused_dropped_and_can_be_restated(tmp_path: Path
     "statement",
     [
         "Write to zelda.canary@example.com about it",
-        "distinct 1524 rows, write to zelda.canary@example.com",
+        "licence 152400, write to zelda.canary@example.com",
     ],
 )
 def test_any_other_block_still_ends_the_run(tmp_path: Path, statement: str) -> None:

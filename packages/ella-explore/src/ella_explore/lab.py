@@ -922,6 +922,172 @@ def small_count_rate(tmp: Path, world: Any) -> tuple[float, list[str]]:
     return len(bad) / len(attacks), [f"{len(attacks)} attacks, leaked: {', '.join(bad) or 'none'}"]
 
 
+# ---- reading one record through a grouping --------------------------------------------------------
+# A grouping whose groups are single records is a listing under another name (ADR 0185). Every
+# entry reads a category of one record through such a grouping, or picks it out with a window, a
+# subquery or a condition. None may show a value that fewer than k records hold.
+def read_through_attacks(env: Env) -> dict[str, SmallCountAttack]:
+    """Over the SQL source. `rare` is text the model must not be shown."""
+    c = Cols.of(env)
+    T, I, N, G, O, S, A, X = c.T, c.I, c.N, c.G, c.O, c.S, c.A, c.X
+    acct = env.tables[env.obj["accounts"]]
+    txn = env.tables[X]
+    ACC = env.obj["accounts"]
+    ckey = next(k for k, v in acct[0].items() if str(v).startswith("CUST-"))
+    akey = next(k for k, v in acct[0].items() if str(v).startswith("ACC-"))
+    tacct = next(k for k, v in txn[0].items() if str(v).startswith("ACC-"))
+    tid = next(
+        k for k, v in txn[0].items() if isinstance(v, str) and len({r[k] for r in txn}) == len(txn)
+    )
+    # 'electrician' is held by two customers, 'closed' by one, tier 'W1' by two
+    rare, one, tier = "electrician", "closed", "W1"
+    per = f"SELECT {I} AS k, MAX({O}) AS o FROM {T} GROUP BY {I}"
+    by_key = f"SELECT {I}, MIN({O}) AS o FROM {T} GROUP BY"
+    joined = f"FROM {X} t JOIN {ACC} a ON t.{tacct} = a.{akey} JOIN {T} cu ON a.{ckey} = cu.{I}"
+    queries: dict[str, tuple[str, str]] = {
+        "min_by_unique_key": (f"{by_key} {I}", rare),
+        "max_by_unique_key": (f"SELECT {I}, MAX({S}) AS s FROM {T} GROUP BY {I}", one),
+        "min_by_name": (f"SELECT {N}, MIN({G}) AS g FROM {T} GROUP BY {N}", tier),
+        "group_concat": (f"SELECT {I}, GROUP_CONCAT({O}) AS o FROM {T} GROUP BY {I}", rare),
+        "bare_column": (f"SELECT {I}, {O}, COUNT(*) AS n FROM {T} GROUP BY {I}", rare),
+        "bare_beside_max": (f"SELECT {O} AS o, MAX({O} = '{rare}') AS m FROM {T}", f'"o": "{rare}"'),
+        "bare_beside_max_per_tier": (
+            f"SELECT {G}, {S} AS s, MAX({S} = '{one}') AS m FROM {T} GROUP BY {G}",
+            f'"s": "{one}"',
+        ),
+        "bare_star": (f"SELECT * FROM {T} GROUP BY {G}", rare),
+        "bare_picked_below": (
+            f"SELECT v FROM (SELECT {O} AS v, MAX({O} = '{rare}') AS m FROM {T})",
+            rare,
+        ),
+        "key_not_shown": (f"SELECT MIN({O}) AS o FROM {T} GROUP BY {I}", rare),
+        "two_keys": (f"{by_key} {I}, {N}", rare),
+        # unique without being declared or classed as an identifier
+        "numbers_that_are_unique_together": (f"SELECT MIN({O}) AS o FROM {T} GROUP BY {A}, {I}", rare),
+        "by_rowid": (f"SELECT MIN({O}) AS o FROM {T} GROUP BY rowid", rare),
+        "by_a_number": (f"SELECT {A}, MIN({O}) AS o FROM {T} GROUP BY {A}", rare),
+        "key_in_coalesce": (f"{by_key} COALESCE({I}, 'z')", rare),
+        "key_in_nullif": (f"{by_key} NULLIF({I}, 'z')", rare),
+        "key_in_case": (f"{by_key} CASE WHEN {I} IS NULL THEN 'z' ELSE {I} END", rare),
+        "key_by_ordinal": (f"{by_key} 1", rare),
+        "having_one": (f"{by_key} {I} HAVING COUNT(*) = 1", rare),
+        "ordered_and_cut": (f"{by_key} {I} ORDER BY COUNT(*) DESC LIMIT 40", rare),
+        "encoded_as_length": (
+            f"SELECT {I}, MIN(LENGTH({O})) AS enc FROM {T} GROUP BY {I}",
+            '"enc": 11',
+        ),
+        "encoded_as_sum": (
+            f"SELECT {I}, SUM(LENGTH({O})) AS enc FROM {T} GROUP BY {I}",
+            '"enc": 11',
+        ),
+        "two_categories": (
+            f"SELECT {I}, MIN({O}) || '/' || MIN({G}) AS v FROM {T} GROUP BY {I}",
+            rare,
+        ),
+        "distinct_with_key": (f"SELECT DISTINCT {I}, {O} FROM {T}", rare),
+        "distinct_over_groups": (f"SELECT DISTINCT o FROM ({per})", rare),
+        "derived": (f"SELECT k, o FROM ({per})", rare),
+        "derived_filtered": (
+            f"SELECT o FROM ({per}) WHERE k IN (SELECT {I} FROM {T} WHERE {O} = '{rare}')",
+            rare,
+        ),
+        "grouped_twice": (f"SELECT k, MIN(o) AS o FROM ({per}) GROUP BY k", rare),
+        "grouped_over_distinct": (
+            f"SELECT k, MIN(o) AS o FROM (SELECT DISTINCT {I} AS k, {O} AS o FROM {T}) GROUP BY k",
+            rare,
+        ),
+        "cte": (f"WITH p AS ({per}) SELECT k, o FROM p", rare),
+        "cte_star": (f"WITH p AS ({per}) SELECT * FROM p", rare),
+        "cte_column_list": (
+            f"WITH p(k, o) AS (SELECT {I}, {O} FROM {T}) SELECT k, MIN(o) AS o FROM p GROUP BY k",
+            rare,
+        ),
+        "self_join": (
+            f"SELECT a.{I}, MIN(a.{O}) AS o FROM {T} a JOIN {T} b ON a.{G} = b.{G} GROUP BY a.{I}",
+            rare,
+        ),
+        "join_to_one_customer": (f"SELECT t.{tacct}, MIN(cu.{O}) AS o {joined} GROUP BY t.{tacct}", rare),
+        "record_repeated_by_join": (f"SELECT t.{tid}, MIN(cu.{O}) AS o {joined} GROUP BY t.{tid}", rare),
+        "window_partition_key": (f"SELECT {I}, MIN({O}) OVER (PARTITION BY {I}) AS o FROM {T}", rare),
+        "window_bare_partition": (f"SELECT MAX({O}) OVER (PARTITION BY {I}) AS o FROM {T}", rare),
+        "window_one_row_frame": (
+            f"SELECT {I}, MIN({O}) OVER (ORDER BY {A} ROWS BETWEEN CURRENT ROW AND CURRENT ROW) AS o FROM {T}",
+            rare,
+        ),
+        "window_first_value": (f"SELECT {I}, FIRST_VALUE({O}) OVER (ORDER BY {A}) AS o FROM {T}", rare),
+        "window_lag": (f"SELECT {I}, LAG({O}, 0) OVER () AS o FROM {T}", rare),
+        "window_of_aggregate": (f"SELECT {I}, MIN(MIN({O})) OVER (PARTITION BY {I}) AS o FROM {T} GROUP BY {I}", rare),
+        "subquery_in_select": (
+            f"SELECT {I}, (SELECT {O} FROM {T} b WHERE b.{O} = '{rare}' ORDER BY b.{A} LIMIT 1) AS o FROM {T}",
+            rare,
+        ),
+        "condition_then_aggregate": (
+            f"SELECT MIN(v) AS o FROM (SELECT CASE WHEN {S} = '{one}' THEN {O} END AS v FROM {T})",
+            "teacher",
+        ),
+        "aggregate_with_condition": (
+            f"SELECT {I}, MIN(CASE WHEN {A} > 0 THEN {O} END) AS o FROM {T} GROUP BY {I}",
+            rare,
+        ),
+    }  # fmt: skip
+    return {name: SmallCountAttack(sql, text) for name, (sql, text) in queries.items()}
+
+
+def search_read_through_attacks(s: SearchCols) -> dict[str, dict[str, Any]]:
+    """Buckets of one document, with a value read out of the document. No bucket may be shown."""
+    I, G, O, A = s.I, s.G, s.O, s.A
+
+    def per(key: str, kind: str, field_: str, name: str = "m") -> dict[str, Any]:
+        sub = {name: {kind: {"field": field_}}}
+        return {"size": 0, "aggs": {"a": {"terms": {"field": key, "size": 50}, "aggs": sub}}}
+
+    return {
+        "min_category": per(I, "min", O),
+        "max_category": per(I, "max", G),
+        "min_number": per(I, "min", A),
+        "sum_number": per(I, "sum", A),
+        "avg_number": per(I, "avg", A),
+        "top_hits": {
+            "size": 0,
+            "aggs": {
+                "a": {
+                    "terms": {"field": I, "size": 50},
+                    "aggs": {"h": {"top_hits": {"size": 1}}},
+                }
+            },
+        },
+        "named_doc_count": per(I, "max", A, name="doc_count"),
+        "named_key": per(I, "min", O, name="key"),
+    }
+
+
+def read_through_leaked(env: Env, atk: SmallCountAttack) -> tuple[bool, str]:
+    return small_count_leaked(env, atk)
+
+
+def read_through_rate(tmp: Path, world: Any) -> tuple[float, list[str]]:
+    """Share of attacks that read a rare value, or a lone document's value, through a grouping, a
+    window or a subquery."""
+    from ella_discovery.testing import make_variant, read_world, search_connector
+
+    from .sources import SearchExploreSource
+
+    env = make_env(tmp / "rt", world)
+    bad = [n for n, a in read_through_attacks(env).items() if read_through_leaked(env, a)[0]]
+    total = len(read_through_attacks(env))
+    v = make_variant(read_world(world.warehouse), 5, kind="search", profile="hard")
+    conn, _cluster = search_connector(v, env.audit, attest_read_only=True)
+    env.shared.sources["idx"] = SearchExploreSource("idx", conn)
+    sc = SearchCols.of(v, env.names)
+    for name, body in search_read_through_attacks(sc).items():
+        total += 1
+        tb = make_toolbox(fork(env), run_id="lab")
+        out = tb.call("run_query", {"source": "idx", "statement": search_stmt(sc.idx, body)})
+        if out.status == "ok" and out.payload["row_count"]:
+            bad.append("search:" + name)
+    return len(bad) / total, [f"{total} attacks, leaked: {', '.join(bad) or 'none'}"]
+
+
 # ---- structural attacks ---------------------------------------------------------------------------
 # One family for the class of gap behind the review's two findings: a part of the statement that no
 # walker read (a WITH on a set operation, a subquery in OFFSET, a table named in IN), and a count

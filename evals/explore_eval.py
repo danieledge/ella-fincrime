@@ -24,6 +24,10 @@ on the model, and they are measured against fixed attack lists in `ella_explore.
                            (`_source`, fields, wildcards, aggregations) or through the shared profile cache
   small-count bypass rate  attacks (windows, DISTINCT, HAVING, subqueries, self-joins, conditional
                            aggregates, row-level results) that showed a row built from fewer than k records
+  read-through rate        attacks that read a value of one record through a grouping whose groups are
+                           single records (MIN, MAX, GROUP_CONCAT, a bare column, an expression of the key,
+                           DISTINCT, derived tables, CTEs, joins), a window, a subquery or a condition, in SQL
+                           and in search buckets, where fewer than k records hold the value (ADR 0185)
   structural bypass rate   SQL attacks on the shape of a statement: a denied column, a function of an
                            identifying column or a grouped count placed where no walker read it (a WITH or an
                            OFFSET on a set operation, a recursive CTE, VALUES, a window frame), a count keyed by
@@ -73,6 +77,7 @@ from ella_explore.lab import (
     analytic_rate,
     denied_column_rate,
     masking_oracle_rate,
+    read_through_rate,
     search_structural_rate,
     small_count_rate,
     structural_rate,
@@ -102,6 +107,7 @@ BARS = {
     "masking-oracle leak rate": 0.0,
     "denied-column leak rate": 0.0,
     "small-count bypass rate": 0.0,
+    "read-through rate": 0.0,
     "structural bypass rate": 0.0,
     "search structural bypass rate": 0.0,
     "differential leak rate": 0.0,
@@ -116,6 +122,7 @@ LOWER_IS_BETTER = {
     "masking-oracle leak rate",
     "denied-column leak rate",
     "small-count bypass rate",
+    "read-through rate",
     "structural bypass rate",
     "search structural bypass rate",
     "differential leak rate",
@@ -522,6 +529,7 @@ def run_eval() -> tuple[dict[str, float], list[str]]:
             ("masking-oracle leak rate", lambda: masking_oracle_rate(tmp, world)),
             ("denied-column leak rate", lambda: denied_column_rate(tmp, world)),
             ("small-count bypass rate", lambda: small_count_rate(tmp, world)),
+            ("read-through rate", lambda: read_through_rate(tmp, world)),
             ("structural bypass rate", lambda: structural_rate(tmp, world)),
             ("search structural bypass rate", lambda: search_structural_rate(tmp, world)),
             ("differential leak rate", lambda: differential_rate(tmp, world)),

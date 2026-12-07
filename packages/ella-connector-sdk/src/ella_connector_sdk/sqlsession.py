@@ -169,11 +169,19 @@ class ReadOnlySqlSession:
             raise
         return cols, rows, sha256_hex(safe)[:16]
 
+    @property
+    def lock(self) -> threading.Lock:
+        """Held for every use of the shared connection. Query installs a progress handler, and
+        changing it while another thread is mid-statement on the same connection can deadlock,
+        so anything else that touches the connection takes this lock too."""
+        return self._lock
+
     def table_columns(self, table: str) -> list[tuple[str, str]]:
         """Fixed describe template. The table name must be an approved dataset."""
         if table not in self._tables:
             raise ReadOnlyViolation(f"{table!r} is not an approved dataset")
-        rows = self._conn.execute(f'PRAGMA table_info("{table}")').fetchall()
+        with self._lock:
+            rows = self._conn.execute(f'PRAGMA table_info("{table}")').fetchall()
         return [(r[1], r[2]) for r in rows]
 
     def close(self) -> None:

@@ -2,14 +2,16 @@
 a search index.
 
 Nothing the model writes reaches a source as it was written. SQL is parsed, token literals are
-resolved to values on the trusted side, a small hidden count is added to grouped queries, and
-the result goes through the SDK's `validate_select` with a wider function allow-list. What is
-sent is the text that validator regenerates. The column lineage used for masking is computed on
-that same regenerated text.
+resolved to values on the trusted side where they are compared for equality, hidden population
+columns are added where a result row stands for a group of records, and the result goes through
+the SDK's `validate_select` with a wider function allow-list. What is sent is the text that
+validator regenerates. The column lineage used for masking is computed on that same regenerated
+text.
 
 Search bodies go through the search connector's DSL validator in `SearchIndexClient.search`,
 which refuses scripts, runtime mappings, templates, term lookups and everything it does not
-recognise.
+recognise. This module adds what that validator cannot know: which fields the caller may not
+read, which fields are identifying, and which request keys are really ordering or range tests.
 
 Read-only at the source (a read-only account, a file opened `mode=ro`, a query-only
 connection with an authoriser) is the control that matters most. These adapters are the layer
@@ -18,6 +20,7 @@ in front of it, not a replacement.
 
 from __future__ import annotations
 
+import fnmatch
 import functools
 import json
 import re
@@ -43,9 +46,21 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from .errors import Refused
+from .sqlrules import (
+    HIDDEN_PREFIX,
+    aggregates,
+    child_selects,
+    conditions_in,
+    literals_resolvable,
+    own_nodes,
+    plain_use,
+    shape_of,
+    skeleton,
+    windows,
+)
 
 TOKEN_LITERAL = re.compile(r"^[A-Z]{2,12}_\d+$")
-HIDDEN_COUNT = "__ella_n"
+HIDDEN_COUNT = HIDDEN_PREFIX + "n"
 
 # The SDK's list plus what ordinary analysis needs. Still an allow-list: a function that is not
 # here is refused, and nothing that reads files, loads extensions or has side effects is.
@@ -61,9 +76,6 @@ EXPLORE_FUNCTIONS: frozenset[str] = frozenset(
     }
 )  # fmt: skip
 
-_RESTRICTED_CMP = (exp.GT, exp.GTE, exp.LT, exp.LTE, exp.Between, exp.Like, exp.ILike, exp.Glob)
-_PLAIN_PARENTS = (exp.EQ, exp.NEQ, exp.In, exp.Is)
-
 
 # ---- shared result types -----------------------------------------------------------------
 @dataclass(frozen=True)
@@ -75,6 +87,20 @@ class OutputCol:
     sources: tuple[tuple[str, str], ...] = ()  # (object, column); ("?", "?") when unresolved
     agg: str = ""  # SUM, AVG, MIN, MAX for kind aggregate
     group_key: bool = False
+
+
+@dataclass(frozen=True)
+class Weight:
+    """A column of the result that says how many records a row stands for.
+
+    `keys` has one entry per grouping, partition or distinct key, each the base columns that key
+    is made of. A weight whose keys are all identifying columns is exempt from the small-count
+    rule: counts per token (transactions per customer) are ordinary analysis and the token holds
+    no content. A weight with no keys (a scalar aggregate, a window over everything) is not.
+    """
+
+    name: str
+    keys: tuple[tuple[tuple[str, str], ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -92,10 +118,19 @@ class Prepared:
     estimate: CostEstimate
     restricted: list[tuple[str, str]] = field(
         default_factory=list
-    )  # (object, column) in range/pattern use
-    count_col: str | None = None
+    )  # (object, column): identifying columns used in a form that could reveal content
+    refs: list[tuple[str, str]] = field(
+        default_factory=list
+    )  # every base column the statement reads
+    weights: list[Weight] = field(default_factory=list)
+    hidden: set[str] = field(default_factory=set)  # output columns added by the server
     grouped: bool = False
-    hidden_count: bool = False
+    row_level: bool = True  # a row is one record, not a group
+    ordered: bool = False  # the statement orders its result
+    unordered_limit: bool = False  # LIMIT on a grouped or distinct result with no ORDER BY
+    may_sort: bool = False  # the engine may return rows in the order of their content
+    shape: str = ""  # the statement with its constants removed
+    denied_fields: frozenset[str] = frozenset()
     tokens_resolved: int = 0
     limit: int = 0
 
@@ -123,6 +158,9 @@ class Scope:
     objects: frozenset[str]
     denied: frozenset[tuple[str, str]] = frozenset()  # (object, column)
 
+    def denied_for(self, obj: str) -> frozenset[str]:
+        return frozenset(c for o, c in self.denied if o == obj)
+
 
 class ExploreSource(Protocol):
     name: str
@@ -135,7 +173,14 @@ class ExploreSource(Protocol):
         self, obj: str, cols: Sequence[str], n: int, scope: Scope
     ) -> list[dict[str, Any]]: ...
     def prepare(
-        self, text: str, scope: Scope, *, limit: int, resolve: Callable[[str], str | None]
+        self,
+        text: str,
+        scope: Scope,
+        *,
+        limit: int,
+        resolve: Callable[[str], str | None],
+        quasi: Sequence[str] = (),
+        replay: bool = False,
     ) -> Prepared: ...
     def execute(self, prepared: Prepared, *, timeout_s: float) -> RawResult: ...
     def close(self) -> None: ...
@@ -242,7 +287,14 @@ class SqliteExploreSource:
 
     # preparing a statement
     def prepare(
-        self, text: str, scope: Scope, *, limit: int, resolve: Callable[[str], str | None]
+        self,
+        text: str,
+        scope: Scope,
+        *,
+        limit: int,
+        resolve: Callable[[str], str | None],
+        quasi: Sequence[str] = (),
+        replay: bool = False,
     ) -> Prepared:
         try:
             trees = [t for t in sqlglot.parse(text, dialect="sqlite") if t is not None]
@@ -251,38 +303,47 @@ class SqliteExploreSource:
         if len(trees) != 1:
             raise SqlRejected(f"expected one statement, found {len(trees)}")
         root = trees[0]
+        if not replay and HIDDEN_PREFIX in text.lower():
+            raise Refused(
+                "reserved_name",
+                f"names starting with {HIDDEN_PREFIX!r} are reserved for the server",
+            )
         resolved = 0
         for lit in root.find_all(exp.Literal):
-            if lit.is_string and TOKEN_LITERAL.match(lit.this):
+            if lit.is_string and TOKEN_LITERAL.match(lit.this) and literals_resolvable(lit):
                 raw = resolve(lit.this)
                 if raw is not None:
                     lit.set("this", raw)
                     resolved += 1
+        model_limit = False
         if isinstance(root, exp.Select):
+            cur = root.args.get("limit")
+            model_limit = cur is not None
             self._cap_limit(root, limit)
         pre = root.sql(dialect="sqlite", comments=False)
-        allowed = scope.objects & self._tables
-        safe = self._validator(pre, allowed_tables=frozenset(allowed), max_rows=limit + 1)
+        allowed = frozenset(scope.objects & self._tables)
+        safe = self._validator(pre, allowed_tables=allowed, max_rows=limit + 1)
         tree = sqlglot.parse_one(safe, dialect="sqlite")
-        self._check_denied(tree, scope)
-        hidden = False
-        if isinstance(tree, exp.Select) and tree.args.get("group"):
-            outs = self._outputs(tree, scope)
-            if not any(o.kind == "count" for o in outs):
-                tree.select(
-                    exp.alias_(exp.Count(this=exp.Star()), HIDDEN_COUNT), append=True, copy=False
-                )
-                hidden = True
+        _name_derived(tree)
+        shape_text = skeleton(tree)
+        lin = _Lineage(self, scope)
+        lin.outputs(tree, {}, {})
+        restricted, refs = list(dict.fromkeys(lin.restricted)), list(dict.fromkeys(lin.refs))
+        weights: list[Weight] = []
+        if not replay:
+            weights = _Instrument(lin, quasi).run(tree)
+            if weights:
                 safe = self._validator(
                     tree.sql(dialect="sqlite", comments=False),
-                    allowed_tables=frozenset(allowed),
+                    allowed_tables=allowed,
                     max_rows=limit + 1,
                 )
                 tree = sqlglot.parse_one(safe, dialect="sqlite")
-        outputs = self._outputs(tree, scope)
-        count_col = next((o.name for o in outputs if o.kind == "count"), None)
-        if hidden:
-            count_col = HIDDEN_COUNT
+        outputs = _Lineage(self, scope).outputs(tree, {}, {})
+        shape = shape_of(tree) if isinstance(tree, exp.Select) else None
+        ordered = isinstance(tree, exp.Select) and tree.args.get("order") is not None
+        may_sort = shape is None or shape.grouped or shape.distinct
+        hidden = {o.name for o in outputs if o.name.startswith(HIDDEN_PREFIX)}
         objs = {t.name for t in tree.find_all(exp.Table) if t.name in self._tables}
         return Prepared(
             original=text,
@@ -290,10 +351,16 @@ class SqliteExploreSource:
             outputs=outputs,
             objects=objs,
             estimate=self._estimate(safe),
-            restricted=self._restricted(tree, scope),
-            count_col=count_col,
-            grouped=bool(isinstance(tree, exp.Select) and tree.args.get("group")),
-            hidden_count=hidden,
+            restricted=restricted,
+            refs=refs,
+            weights=weights,
+            hidden=hidden,
+            grouped=bool(shape and shape.grouped),
+            row_level=not weights,
+            ordered=ordered,
+            unordered_limit=bool(model_limit and may_sort and not ordered),
+            may_sort=may_sort,
+            shape=shape_text,
             tokens_resolved=resolved,
             limit=limit,
         )
@@ -307,165 +374,14 @@ class SqliteExploreSource:
         if not (isinstance(lit, exp.Literal) and lit.is_int) or int(lit.this) > limit:
             root.limit(limit + 1, copy=False)
 
-    def _check_denied(self, tree: exp.Expr, scope: Scope) -> None:
-        if not scope.denied:
-            return
-        denied_cols = {c for _, c in scope.denied}
-        if any(isinstance(s, exp.Star) for s in tree.find_all(exp.Star)):
-            raise Refused(
-                "denied_column",
-                "SELECT * is not available because some columns are restricted; name the columns",
-            )
-        for col in tree.find_all(exp.Column):
-            if col.name in denied_cols:
-                raise Refused("denied_column", f"column {col.name!r} is not available to you")
-
-    # lineage ---------------------------------------------------------------------------
-    def _outputs(self, node: exp.Expr, scope: Scope) -> list[OutputCol]:
-        if isinstance(node, exp.SetOperation):
-            left = self._outputs(node.this, scope)
-            right = self._outputs(node.expression, scope)
-            out = []
-            for i, a in enumerate(left):
-                srcs = a.sources + (right[i].sources if i < len(right) else (("?", "?"),))
-                out.append(OutputCol(a.name, "expr", srcs))
-            return out
-        assert isinstance(node, exp.Select)  # noqa: S101
-        ctes: dict[str, dict[str, OutputCol]] = {}
-        with_ = node.args.get("with_") or node.args.get("with")
-        if with_ is not None:
-            for cte in with_.expressions:
-                ctes[cte.alias.lower()] = {
-                    o.name.lower(): o for o in self._outputs(cte.this, scope)
-                }
-        env: dict[str, dict[str, OutputCol]] = {}
-        sources = []
-        frm = node.args.get("from_") or node.args.get("from")
-        if frm is not None:
-            sources.append(frm.this)
-        for j in node.args.get("joins") or []:
-            sources.append(j.this)
-        for s in sources:
-            if isinstance(s, exp.Table):
-                alias = (s.alias or s.name).lower()
-                if s.name.lower() in ctes:
-                    env[alias] = ctes[s.name.lower()]
-                else:
-                    tn = next((t for t in self._tables if t.lower() == s.name.lower()), s.name)
-                    env[alias] = {
-                        c.lower(): OutputCol(c, "column", ((tn, c),))
-                        for c, _ in self._cols.get(tn, [])
-                    }
-            elif isinstance(s, exp.Subquery):
-                alias = (s.alias or "_sub").lower()
-                env[alias] = {o.name.lower(): o for o in self._outputs(s.this, scope)}
-            else:
-                env["?"] = {}
-        group_sql = {
-            g.sql(dialect="sqlite").lower()
-            for g in (node.args["group"].expressions if node.args.get("group") else [])
-        }
-        outs: list[OutputCol] = []
-        for proj in node.expressions:
-            name = proj.alias_or_name or proj.sql(dialect="sqlite")[:40]
-            inner = proj.this if isinstance(proj, exp.Alias) else proj
-            if isinstance(inner, exp.Star) or (
-                isinstance(inner, exp.Column) and isinstance(inner.this, exp.Star)
-            ):
-                aliases = (
-                    [inner.table.lower()]
-                    if isinstance(inner, exp.Column) and inner.table
-                    else list(env)
-                )
-                for alias in aliases:
-                    for oc in env.get(alias, {}).values():
-                        if not any((oc.sources and s in scope.denied) for s in oc.sources):
-                            outs.append(oc)
-                continue
-            is_key = inner.sql(dialect="sqlite").lower() in group_sql or name.lower() in group_sql
-            outs.append(self._one(name, inner, env, is_key))
-        return outs
-
-    def _resolve_col(
-        self, col: exp.Column, env: dict[str, dict[str, OutputCol]]
-    ) -> OutputCol | None:
-        cname = col.name.lower()
-        if col.table:
-            return env.get(col.table.lower(), {}).get(cname)
-        hits = [m[cname] for m in env.values() if cname in m]
-        return hits[0] if len(hits) == 1 else (hits[0] if hits else None)
-
-    def _one(
-        self, name: str, inner: exp.Expr, env: dict[str, dict[str, OutputCol]], is_key: bool
-    ) -> OutputCol:
-        if isinstance(inner, exp.Column):
-            o = self._resolve_col(inner, env)
-            if o is None:
-                return OutputCol(name, "expr", (("?", "?"),), group_key=is_key)
-            return OutputCol(name, o.kind, o.sources, o.agg, is_key)
-        srcs: list[tuple[str, str]] = []
-        for c in inner.find_all(exp.Column):
-            o = self._resolve_col(c, env)
-            if o is None:
-                srcs.append(("?", "?"))
-            elif o.kind == "count":
-                continue
-            else:
-                srcs.extend(o.sources)
-        if isinstance(inner, exp.Count):
-            return OutputCol(name, "count", (), group_key=is_key)
-        if _picks_literals(inner):
-            # a flag or band: the output is one of the constants written in the statement, so it
-            # holds nothing from the column it tests. Predicates on identifying columns are
-            # already limited to equality and IN.
-            return OutputCol(name, "literal", (), group_key=is_key)
-        if isinstance(inner, exp.Sum | exp.Avg | exp.Min | exp.Max):
-            return OutputCol(name, "aggregate", tuple(srcs), type(inner).__name__.upper(), is_key)
-        return OutputCol(name, "expr", tuple(srcs), group_key=is_key)
-
-    def _restricted(self, tree: exp.Expr, scope: Scope) -> list[tuple[str, str]]:
-        """Columns used in a range, pattern or function predicate, or ordered by an expression.
-        Equality, IN and IS NULL on a column are plain and allowed even for identifying columns."""
-        out: list[tuple[str, str]] = []
-        names = {(t.alias or t.name).lower(): t.name for t in tree.find_all(exp.Table)}
-
-        def resolve(c: exp.Column) -> tuple[str, str]:
-            tbl = names.get(c.table.lower(), c.table) if c.table else None
-            if tbl is None:
-                cands = [t for t in self._tables if c.name in {x for x, _ in self._cols[t]}]
-                tbl = cands[0] if len(cands) == 1 else "?"
-            return (tbl if tbl in self._tables else "?", c.name)
-
-        def walk(n: exp.Expr, ok_parents: tuple[type, ...]) -> None:
-            for c in n.find_all(exp.Column):
-                p = c.parent
-                while isinstance(p, exp.Paren):
-                    p = p.parent
-                bad_ancestor = any(isinstance(a, _RESTRICTED_CMP) for a in _ancestors(c, n))
-                if isinstance(p, ok_parents) and not bad_ancestor:
-                    continue
-                out.append(resolve(c))
-
-        for cond in [*tree.find_all(exp.Where), *tree.find_all(exp.Having)]:
-            walk(cond.this, _PLAIN_PARENTS)
-        for j in tree.find_all(exp.Join):
-            on = j.args.get("on")
-            if on is not None:
-                walk(on, _PLAIN_PARENTS)
-        for order in tree.find_all(exp.Order):
-            for o in order.expressions:
-                inner = o.this if isinstance(o, exp.Ordered) else o
-                if not isinstance(inner, exp.Column):
-                    walk(inner, ())
-        return out
-
     # estimate ---------------------------------------------------------------------------
     def _estimate(self, safe: str) -> CostEstimate:
         """A rough count of rows the statement examines, from SQLite's own plan. Siblings under
         one plan node are joined loops, so their factors multiply; a SEARCH on an index is
         counted as 20 rows per probe."""
         try:
-            plan = self._conn.execute("EXPLAIN QUERY PLAN " + safe).fetchall()
+            with self._session.lock:
+                plan = self._conn.execute("EXPLAIN QUERY PLAN " + safe).fetchall()
         except sqlite3.DatabaseError:
             return CostEstimate(None, "plan not available")
         by_parent: dict[int, list[int]] = {}
@@ -476,9 +392,12 @@ class SqliteExploreSource:
             n = self._counts.get(m.group(2))
             if n is None:
                 try:
-                    n = int(
-                        self._conn.execute(f'SELECT COUNT(*) FROM "{m.group(2)}"').fetchone()[0]  # noqa: S608
-                    )
+                    with self._session.lock:
+                        n = int(
+                            self._conn.execute(
+                                f'SELECT COUNT(*) FROM "{m.group(2)}"'  # noqa: S608
+                            ).fetchone()[0]
+                        )
                 except sqlite3.DatabaseError:
                     n = 1000
                 self._counts[m.group(2)] = n
@@ -504,7 +423,231 @@ class SqliteExploreSource:
         self._session.close()
 
 
-def _picks_literals(node: exp.Expr) -> bool:
+def _name_derived(tree: exp.Expr) -> None:
+    """Give every derived table in a FROM or JOIN an alias, so its columns can be named."""
+    n = 0
+    for sq in list(tree.find_all(exp.Subquery)):
+        if isinstance(sq.parent, exp.From | exp.Join) and not sq.alias:
+            n += 1
+            sq.set("alias", exp.TableAlias(this=exp.to_identifier(f"_ella_s{n}")))
+
+
+def _children(select: exp.Select) -> list[tuple[str, exp.Expr]]:
+    """FROM and JOIN items of one select as (alias, node)."""
+    out: list[tuple[str, exp.Expr]] = []
+    frm = select.args.get("from_") or select.args.get("from")
+    items = ([frm.this] if frm is not None else []) + [
+        j.this for j in select.args.get("joins") or []
+    ]
+    for it in items:
+        if isinstance(it, exp.Table):
+            out.append(((it.alias or it.name).lower(), it))
+        elif isinstance(it, exp.Subquery):
+            out.append(((it.alias or "_sub").lower(), it))
+        else:
+            out.append(("?", it))
+    return out
+
+
+class _Lineage:
+    """Walks a statement once, resolving every column reference to the base columns it comes from,
+    and records which of them are used in a form that could reveal their content."""
+
+    def __init__(self, src: SqliteExploreSource, scope: Scope) -> None:
+        self.src = src
+        self.scope = scope
+        self.refs: list[tuple[str, str]] = []
+        self.restricted: list[tuple[str, str]] = []
+        self.denied_lc = {(o.lower(), c.lower()) for o, c in scope.denied}
+        self.denied_names = {c.lower() for _, c in scope.denied}
+        self.envs: dict[int, dict[str, dict[str, OutputCol]]] = {}
+        self._done: set[int] = set()
+
+    def _refuse(self, col: str) -> Refused:
+        return Refused("denied_column", f"column {col!r} is not available to you")
+
+    def outputs(
+        self,
+        node: exp.Expr,
+        ctes: dict[str, dict[str, OutputCol]],
+        outer: dict[str, dict[str, OutputCol]],
+    ) -> list[OutputCol]:
+        if isinstance(node, exp.SetOperation):
+            left = self.outputs(node.this, ctes, outer)
+            right = self.outputs(node.expression, ctes, outer)
+            out = []
+            for i, a in enumerate(left):
+                srcs = a.sources + (right[i].sources if i < len(right) else (("?", "?"),))
+                out.append(OutputCol(a.name, "expr", srcs))
+            return out
+        if not isinstance(node, exp.Select):
+            return []
+        sel = node
+        self._done.add(id(sel))
+        ctes = dict(ctes)
+        with_ = sel.args.get("with_") or sel.args.get("with")
+        if with_ is not None:
+            for cte in with_.expressions:
+                ctes[cte.alias.lower()] = {
+                    o.name.lower(): o for o in self.outputs(cte.this, ctes, outer)
+                }
+        env: dict[str, dict[str, OutputCol]] = {}
+        for alias, it in _children(sel):
+            if isinstance(it, exp.Table):
+                if it.name.lower() in ctes:
+                    env[alias] = ctes[it.name.lower()]
+                else:
+                    tn = next(
+                        (t for t in self.src._tables if t.lower() == it.name.lower()), it.name
+                    )
+                    env[alias] = {
+                        c.lower(): OutputCol(c, "column", ((tn, c),))
+                        for c, _ in self.src._cols.get(tn, [])
+                    }
+            elif isinstance(it, exp.Subquery):
+                env[alias] = {o.name.lower(): o for o in self.outputs(it.this, ctes, outer)}
+            else:
+                env["?"] = {}
+        self.envs[id(sel)] = env
+        for j in sel.args.get("joins") or []:
+            self._check_join(j, env)
+        group_sql = {
+            g.sql(dialect="sqlite").lower()
+            for g in (sel.args["group"].expressions if sel.args.get("group") else [])
+        }
+        scope_env = {**outer, **env}
+        outs: list[OutputCol] = []
+        aliases: dict[str, OutputCol] = {}
+        for proj in sel.expressions:
+            name = proj.alias_or_name or proj.sql(dialect="sqlite")[:40]
+            inner = proj.this if isinstance(proj, exp.Alias) else proj
+            if isinstance(inner, exp.Star) or (
+                isinstance(inner, exp.Column) and isinstance(inner.this, exp.Star)
+            ):
+                if self.scope.denied:
+                    raise Refused(
+                        "denied_column",
+                        "SELECT * is not available because some columns are restricted; name the columns",
+                    )
+                keys = (
+                    [inner.table.lower()]
+                    if isinstance(inner, exp.Column) and inner.table
+                    else list(env)
+                )
+                for alias in keys:
+                    outs.extend(env.get(alias, {}).values())
+                continue
+            is_key = inner.sql(dialect="sqlite").lower() in group_sql or name.lower() in group_sql
+            oc = self._one(name, inner, scope_env, aliases, is_key)
+            outs.append(oc)
+            if isinstance(proj, exp.Alias):
+                aliases[name.lower()] = oc
+        self._uses(sel, scope_env, aliases, outs, ctes, outer)
+        return outs
+
+    def _check_join(self, j: exp.Join, env: dict[str, dict[str, OutputCol]]) -> None:
+        if not self.scope.denied:
+            return
+        for u in j.args.get("using") or []:
+            if str(getattr(u, "name", u)).lower() in self.denied_names:
+                raise self._refuse(str(getattr(u, "name", u)))
+        method = str(j.args.get("method") or "").upper()
+        if method == "NATURAL":
+            for cols in env.values():
+                for oc in cols.values():
+                    if any((o.lower(), c.lower()) in self.denied_lc for o, c in oc.sources):
+                        raise Refused(
+                            "denied_column",
+                            "NATURAL JOIN is not available because some columns are restricted",
+                        )
+
+    def _lookup(
+        self,
+        col: exp.Column,
+        env: dict[str, dict[str, OutputCol]],
+        aliases: dict[str, OutputCol],
+    ) -> OutputCol | None:
+        cname = col.name.lower()
+        if col.table:
+            return env.get(col.table.lower(), {}).get(cname)
+        hits = [m[cname] for m in env.values() if cname in m]
+        if hits:
+            return hits[0]
+        return aliases.get(cname)
+
+    def _one(
+        self,
+        name: str,
+        inner: exp.Expr,
+        env: dict[str, dict[str, OutputCol]],
+        aliases: dict[str, OutputCol],
+        is_key: bool,
+    ) -> OutputCol:
+        if isinstance(inner, exp.Column):
+            o = self._lookup(inner, env, aliases)
+            if o is None:
+                return OutputCol(name, "expr", (("?", "?"),), group_key=is_key)
+            return OutputCol(name, o.kind, o.sources, o.agg, is_key)
+        srcs: list[tuple[str, str]] = []
+        for c in inner.find_all(exp.Column):
+            o = self._lookup(c, env, aliases)
+            if o is None:
+                srcs.append(("?", "?"))
+            elif o.kind == "count":
+                continue
+            else:
+                srcs.extend(o.sources)
+        if isinstance(inner, exp.Count):
+            return OutputCol(name, "count", (), group_key=is_key)
+        if not list(inner.find_all(exp.Column)):
+            return OutputCol(name, "literal", (), group_key=is_key)
+        if _flag(inner):
+            # a flag or a band: one of the constants written in the statement. Every use of an
+            # identifying column inside it is already limited to equality (`_uses`), so what it
+            # shows is the answer to a yes/no question the model chose, not the text.
+            return OutputCol(name, "literal", (), group_key=is_key)
+        if isinstance(inner, exp.Sum | exp.Avg | exp.Min | exp.Max):
+            return OutputCol(name, "aggregate", tuple(srcs), type(inner).__name__.upper(), is_key)
+        return OutputCol(name, "expr", tuple(srcs), group_key=is_key)
+
+    def _uses(
+        self,
+        sel: exp.Select,
+        env: dict[str, dict[str, OutputCol]],
+        aliases: dict[str, OutputCol],
+        outs: list[OutputCol],
+        ctes: dict[str, dict[str, OutputCol]],
+        outer: dict[str, dict[str, OutputCol]],
+    ) -> None:
+        for n in own_nodes(sel):
+            if not isinstance(n, exp.Column) or isinstance(n.this, exp.Star):
+                continue
+            o = self._lookup(n, env, aliases)
+            srcs: tuple[tuple[str, str], ...] = (("?", "?"),) if o is None else o.sources
+            if o is None and n.name.lower() in self.denied_names:
+                raise self._refuse(n.name)
+            for s in srcs:
+                if (s[0].lower(), s[1].lower()) in self.denied_lc:
+                    raise self._refuse(s[1])
+            self.refs.extend(srcs)
+            if not plain_use(n):
+                self.restricted.extend(srcs)
+        order = sel.args.get("order")
+        if order is not None:
+            for o in order.expressions:
+                inner = o.this if isinstance(o, exp.Ordered) else o
+                if (
+                    isinstance(inner, exp.Literal)
+                    and inner.is_int
+                    and 0 < int(inner.this) <= len(outs)
+                ):
+                    self.restricted.extend(outs[int(inner.this) - 1].sources)
+        for kid in child_selects(sel):
+            if id(kid) not in self._done:
+                self.outputs(kid, ctes, {**outer, **env})
+
+
+def _flag(node: exp.Expr) -> bool:
     """CASE or IF whose every result is a literal, or a bare comparison (a 0 or 1 flag)."""
     if isinstance(node, exp.Case):
         results = [i.args.get("true") for i in node.args.get("ifs", [])]
@@ -512,16 +655,181 @@ def _picks_literals(node: exp.Expr) -> bool:
         if default is not None:
             results.append(default)
         return bool(results) and all(isinstance(r, exp.Literal | exp.Null) for r in results)
+    if isinstance(node, exp.If):
+        t, f = node.args.get("true"), node.args.get("false")
+        return isinstance(t, exp.Literal | exp.Null) and (
+            f is None or isinstance(f, exp.Literal | exp.Null)
+        )
     return isinstance(node, exp.Predicate | exp.Boolean) and not isinstance(node, exp.Column)
 
 
-def _ancestors(node: exp.Expr, stop: exp.Expr) -> list[exp.Expr]:
-    out = []
-    p = node.parent
-    while p is not None and p is not stop:
-        out.append(p)
-        p = p.parent
-    return out
+class _Instrument:
+    """Adds hidden columns that say how many records each result row stands for.
+
+    Aggregated select: a count (of distinct driving rows when the select joins, so a self-join
+    cannot inflate it) and a count per conditional aggregate. DISTINCT and window selects: a
+    window count over the same partition, taken before DISTINCT and LIMIT. Nested selects pass
+    their counts outward. A row-level root that returns quasi-identifier columns gets a window
+    count over them.
+    """
+
+    def __init__(self, lin: _Lineage, quasi: Sequence[str]) -> None:
+        self.lin = lin
+        self.quasi = list(quasi)
+        self.n = 0
+        self.cte_w: dict[str, list[Weight]] = {}
+
+    def run(self, tree: exp.Expr) -> list[Weight]:
+        return self._node(tree, top=True)
+
+    def _name(self) -> str:
+        self.n += 1
+        return f"{HIDDEN_PREFIX}w{self.n}"
+
+    def _refuse(self, why: str) -> Refused:
+        return Refused(
+            "unsupported_shape",
+            f"{why}; write the statement so each result row is one group with its own count",
+        )
+
+    def _node(self, node: exp.Expr, top: bool) -> list[Weight]:
+        if isinstance(node, exp.SetOperation):
+            for br in (node.this, node.expression):
+                if self._node(br, False):
+                    raise self._refuse(
+                        "a set operation over grouped, windowed or DISTINCT branches"
+                    )
+            return []
+        if not isinstance(node, exp.Select):
+            return []
+        sel = node
+        with_ = sel.args.get("with_") or sel.args.get("with")
+        if with_ is not None:
+            for cte in with_.expressions:
+                self.cte_w[cte.alias.lower()] = self._node(cte.this, False)
+        for proj in sel.expressions:
+            for sq in proj.find_all(exp.Subquery):
+                inner = sq.this
+                if isinstance(inner, exp.Select) and shape_of(inner).bearing:
+                    raise self._refuse(
+                        "a grouped, windowed or DISTINCT subquery in the select list"
+                    )
+        child: list[tuple[str, Weight]] = []
+        children = _children(sel)
+        for alias, it in children:
+            ws: list[Weight] = []
+            if isinstance(it, exp.Subquery):
+                ws = self._node(it.this, False)
+            elif isinstance(it, exp.Table) and it.name.lower() in self.cte_w:
+                ws = self.cte_w[it.name.lower()]
+            child.extend((alias, w) for w in ws)
+        env = self.lin.envs.get(id(sel), {})
+        sh = shape_of(sel)
+        if sh.distinct and (sh.aggregated or sh.windowed):
+            raise self._refuse("DISTINCT combined with grouping, aggregates or windows")
+        out: list[Weight] = []
+
+        def add(expr: str, keys: tuple[tuple[tuple[str, str], ...], ...]) -> None:
+            name = self._name()
+            sel.select(
+                exp.alias_(sqlglot.parse_one(expr, dialect="sqlite"), name),
+                append=True,
+                copy=False,
+            )
+            out.append(Weight(name, keys))
+
+        if sh.aggregated:
+            gkeys = tuple(
+                self._key(g, env)
+                for g in (sel.args["group"].expressions if sel.args.get("group") else [])
+            )
+            first = children[0] if children else None
+            if (
+                first is not None
+                and len(children) > 1
+                and isinstance(first[1], exp.Table)
+                and first[1].name.lower() not in self.cte_w
+            ):
+                add(f'COUNT(DISTINCT "{first[0]}".rowid)', gkeys)
+            else:
+                add("COUNT(*)", gkeys)
+            for alias, w in child:
+                add(f'MIN("{alias}"."{w.name}")', w.keys + gkeys)
+            for w_ in windows(sel):
+                if conditions_in(w_.this):
+                    raise self._refuse("a conditional aggregate inside a window")
+            for agg in aggregates(sel):
+                for cond in conditions_in(agg):
+                    c = cond.sql(dialect="sqlite")
+                    add(
+                        f"MIN(SUM(CASE WHEN {c} THEN 1 ELSE 0 END), SUM(CASE WHEN {c} THEN 0 ELSE 1 END))",
+                        gkeys,
+                    )
+            return out
+        for alias, w in child:
+            name = self._name()
+            sel.select(
+                exp.alias_(sqlglot.parse_one(f'"{alias}"."{w.name}"', dialect="sqlite"), name),
+                append=True,
+                copy=False,
+            )
+            out.append(Weight(name, w.keys))
+        if sh.distinct:
+            parts = [(p.this if isinstance(p, exp.Alias) else p) for p in sel.expressions]
+            parts = [
+                p
+                for p in parts
+                if not isinstance(p, exp.Star)
+                and not (isinstance(p, exp.Column) and isinstance(p.this, exp.Star))
+            ]
+            if len(parts) != len(sel.expressions) - len(out) and not parts:
+                raise self._refuse("DISTINCT over *")
+            sql = ", ".join(p.sql(dialect="sqlite") for p in parts)
+            add(f"COUNT(*) OVER (PARTITION BY {sql})", tuple(self._key(p, env) for p in parts))
+        elif sh.windowed:
+            seen: set[str] = set()
+            for w_ in windows(sel):
+                pb = w_.args.get("partition_by") or []
+                key = ", ".join(p.sql(dialect="sqlite") for p in pb)
+                if key in seen:
+                    continue
+                seen.add(key)
+                part = f"PARTITION BY {key}" if key else ""
+                add(f"COUNT(*) OVER ({part})", tuple(self._key(p, env) for p in pb))
+        elif top and self.quasi and not out:
+            idx = {o.name: i for i, o in enumerate(sel.expressions)}
+            parts = [
+                (
+                    sel.expressions[idx[q]].this
+                    if isinstance(sel.expressions[idx[q]], exp.Alias)
+                    else sel.expressions[idx[q]]
+                )
+                for q in self.quasi
+                if q in idx
+            ]
+            if len(children) == 1 and any(
+                isinstance(e, exp.Star)
+                or (isinstance(e, exp.Column) and isinstance(e.this, exp.Star))
+                for e in sel.expressions
+            ):
+                parts += [exp.column(q, quoted=True) for q in self.quasi if q not in idx]
+            if parts:
+                sql = ", ".join(p.sql(dialect="sqlite") for p in parts)
+                add(f"COUNT(*) OVER (PARTITION BY {sql})", tuple(self._key(p, env) for p in parts))
+        return out
+
+    def _key(
+        self, expr: exp.Expr, env: dict[str, dict[str, OutputCol]]
+    ) -> tuple[tuple[str, str], ...]:
+        srcs: list[tuple[str, str]] = []
+        for c in expr.find_all(exp.Column):
+            hits = (
+                [env[c.table.lower()][c.name.lower()]]
+                if c.table and c.name.lower() in env.get(c.table.lower(), {})
+                else [m[c.name.lower()] for m in env.values() if c.name.lower() in m]
+            )
+            srcs.extend(hits[0].sources if hits else (("?", "?"),))
+        return tuple(srcs)
 
 
 # ---- search index ------------------------------------------------------------------------
@@ -564,15 +872,29 @@ class SearchExploreSource:
     def sample(self, obj: str, cols: Sequence[str], n: int, scope: Scope) -> list[dict[str, Any]]:
         if obj not in scope.objects:
             return []
-        resp = self._ops.search(obj, {"size": n, "query": {"match_all": {}}})
+        denied = scope.denied_for(obj)
+        known = {c for c, _ in self.columns(obj)}
+        use = [c for c in cols if c in known and not _denied_hit(c, denied)]
+        if not use:
+            return []
+        include = _include_list(use, [c for c, _ in self.columns(obj)], denied)
+        resp = self._ops.search(obj, {"size": n, "query": {"match_all": {}}, "_source": include})
         rows = []
         for h in (resp.get("hits") or {}).get("hits", []):
             if self._conn._hit_ok(str(h.get("_index", obj))):
-                rows.append(_flatten(h.get("_source") or {}))
+                flat = _strip(_flatten(h.get("_source") or {}), denied)
+                rows.append({k: v for k, v in flat.items() if k in use})
         return rows
 
     def prepare(
-        self, text: str, scope: Scope, *, limit: int, resolve: Callable[[str], str | None]
+        self,
+        text: str,
+        scope: Scope,
+        *,
+        limit: int,
+        resolve: Callable[[str], str | None],
+        quasi: Sequence[str] = (),
+        replay: bool = False,
     ) -> Prepared:
         try:
             req = json.loads(text)
@@ -587,30 +909,44 @@ class SearchExploreSource:
             raise Refused("out_of_scope", "that index is not available to you")
         resolved = [0]
 
-        def sub(n: Any) -> Any:
+        def sub(n: Any, eq: bool = False) -> Any:
             if isinstance(n, str):
-                if TOKEN_LITERAL.match(n):
+                if eq and TOKEN_LITERAL.match(n):
                     raw = resolve(n)
                     if raw is not None:
                         resolved[0] += 1
                         return raw
                 return n
             if isinstance(n, list):
-                return [sub(x) for x in n]
+                return [sub(x, eq) for x in n]
             if isinstance(n, dict):
-                return {k: sub(v) for k, v in n.items()}
+                return {k: sub(v, eq or k in _EQ_QUERIES) for k, v in n.items()}
             return n
 
         body = sub(req["body"]) if isinstance(req["body"], dict) else req["body"]
-        if isinstance(body, dict):
-            size = body.get("size", limit)
-            body["size"] = min(size, limit + 1) if isinstance(size, int) else limit + 1
-        restricted = _restricted_fields(body, index)
-        for _, f in [(index, f) for f in _fields_in(body)]:
-            if (index, f) in scope.denied:
+        if not isinstance(body, dict):
+            raise Refused("bad_request", "the body must be a JSON object")
+        denied = scope.denied_for(index)
+        fields = _fields_in(body)
+        for f, role in fields:
+            if _denied_hit(f, denied, wild=role != "source"):
                 raise Refused("denied_column", f"field {f!r} is not available to you")
-        aggs = body.get("aggs", body.get("aggregations")) if isinstance(body, dict) else None
-        outputs = _agg_outputs(aggs, index) if aggs else []
+        # the request names the fields to return; the model's own `_source` can only narrow it
+        known = [c for c, _ in self.columns(index)]
+        allowed = [c for c in known if not _denied_hit(c, denied)]
+        asked = _source_patterns(body.get("_source"))
+        if asked is not None:
+            allowed = [c for c in allowed if any(_glob(c, pat) for pat in asked)]
+        body["_source"] = _include_list(allowed, known, denied) if allowed else False
+        size = body.get("size", limit)
+        body["size"] = min(size, limit + 1) if isinstance(size, int) else limit + 1
+        restricted = _restricted_fields(body, index)
+        aggs = body.get("aggs", body.get("aggregations"))
+        outputs = _agg_outputs(aggs, index) if isinstance(aggs, dict) and aggs else []
+        weights: list[Weight] = []
+        if outputs:
+            keyed = [o.sources for o in outputs if o.group_key]
+            weights = [Weight("doc_count" if keyed else HIDDEN_COUNT, tuple(keyed))]
         return Prepared(
             original=text,
             text=json.dumps({"index": index, "body": body}, sort_keys=True),
@@ -618,8 +954,15 @@ class SearchExploreSource:
             objects={index},
             estimate=CostEstimate(None, "the engine gives no estimate; the timeout is the guard"),
             restricted=restricted,
-            count_col="doc_count" if outputs else None,
+            refs=[(index, f) for f, role in fields if role != "source"],
+            weights=weights,
+            hidden={HIDDEN_COUNT} if weights and weights[0].name == HIDDEN_COUNT else set(),
             grouped=bool(outputs),
+            row_level=not weights,
+            ordered="sort" in body,
+            may_sort=True,
+            denied_fields=denied,
+            shape=json.dumps(_json_shape(body), sort_keys=True),
             tokens_resolved=resolved[0],
             limit=limit,
         )
@@ -635,8 +978,20 @@ class SearchExploreSource:
         ]
         if prepared.grouped:
             rows_d = _bucket_rows(resp.get("aggregations") or {})
+            total = (resp.get("hits") or {}).get("total")
+            n = total.get("value") if isinstance(total, dict) else total
+            for r in rows_d:
+                if r.get("doc_count") is None:
+                    r[HIDDEN_COUNT] = n
+                    r.pop("doc_count", None)
         else:
-            rows_d = [{"_id": h.get("_id"), **_flatten(h.get("_source") or {})} for h in hits]
+            rows_d = [
+                {
+                    "_id": h.get("_id"),
+                    **_strip(_flatten(h.get("_source") or {}), prepared.denied_fields),
+                }
+                for h in hits
+            ]
         cols: list[str] = []
         for r in rows_d:
             for k in r:
@@ -670,52 +1025,181 @@ def _flatten(doc: dict[str, Any], prefix: str = "") -> dict[str, Any]:
     return out
 
 
-def _fields_in(body: Any) -> list[str]:
-    found: list[str] = []
+_FIELD_QUERIES = frozenset(
+    {"term", "terms", "match", "match_phrase", "prefix", "wildcard", "range", "match_phrase_prefix",
+     "regexp", "fuzzy", "span_term"}
+)  # fmt: skip
+_EQ_QUERIES = frozenset({"term", "terms"})
+_RANGE_QUERIES = frozenset(
+    {
+        "match",
+        "match_phrase",
+        "match_phrase_prefix",
+        "prefix",
+        "wildcard",
+        "range",
+        "regexp",
+        "fuzzy",
+    }
+)
+_RANGE_AGGS = frozenset(
+    {"min", "max", "stats", "extended_stats", "range", "histogram", "date_histogram", "percentiles"}
+)
+_NOT_FIELDS = frozenset(
+    {
+        "boost",
+        "_name",
+        "case_insensitive",
+        "value",
+        "query",
+        "gte",
+        "lte",
+        "gt",
+        "lt",
+        "format",
+        "relation",
+        "time_zone",
+    }
+)
+
+
+def _json_shape(n: Any) -> Any:
+    """A search body with its constants removed, for counting near-duplicate requests."""
+    if isinstance(n, dict):
+        return {k: _json_shape(v) for k, v in n.items()}
+    if isinstance(n, list):
+        return [_json_shape(n[0])] if n else []
+    return "?" if isinstance(n, str | int | float) and not isinstance(n, bool) else n
+
+
+def _glob(name: str, pattern: str) -> bool:
+    return name == pattern or fnmatch.fnmatchcase(name, pattern) or name.startswith(pattern + ".")
+
+
+def _denied_hit(field_: str, denied: frozenset[str] | set[str], *, wild: bool = False) -> bool:
+    """True if this field name is, sits under, contains, or (with `wild`) is a pattern that matches
+    a denied field. A multi-field suffix such as `.keyword` is ignored."""
+    f = field_.split("^")[0]
+    names = {f, f.removesuffix(".keyword"), f.removesuffix(".raw")}
+    for d in denied:
+        for n in names:
+            if n == d or n.startswith(d + ".") or d.startswith(n + "."):
+                return True
+            if wild and ("*" in n or "?" in n) and fnmatch.fnmatchcase(d, n):
+                return True
+    return False
+
+
+def _include_list(
+    allowed: Sequence[str], known: Sequence[str], denied: frozenset[str] | set[str]
+) -> list[str]:
+    """The `_source` include list: a whole top-level field when nothing under it is denied, else
+    the allowed leaf paths one by one."""
+    out: list[str] = []
+    for c in allowed:
+        root = c.split(".")[0]
+        clean = not any(_denied_hit(k, denied) for k in known if k.split(".")[0] == root)
+        entry = root if clean else c
+        if entry not in out:
+            out.append(entry)
+    return out
+
+
+def _strip(doc: dict[str, Any], denied: frozenset[str] | set[str]) -> dict[str, Any]:
+    """The flattened document without denied fields or fields under them, whatever the engine
+    returned."""
+    return {
+        k: v for k, v in doc.items() if not any(k == d or k.startswith(d + ".") for d in denied)
+    }
+
+
+def _source_patterns(src: Any) -> list[str] | None:
+    """What the model asked `_source` to include, as patterns; None means everything."""
+    if src is None or src is True:
+        return None
+    if src is False:
+        return []
+    if isinstance(src, str):
+        return [src]
+    if isinstance(src, list):
+        return [str(x) for x in src]
+    if isinstance(src, dict):
+        inc = src.get("includes", src.get("include"))
+        return None if inc is None else _source_patterns(inc)
+    return None
+
+
+def _walk_fields(body: Any, out: list[tuple[str, str]]) -> None:
+    """Every field name the body refers to, as (field, role). Roles: query, range, agg, sort, other."""
+
+    def add(f: Any, role: str) -> None:
+        if isinstance(f, str) and f and not f.startswith("_"):
+            out.append((f, role))
 
     def walk(n: Any) -> None:
         if isinstance(n, dict):
             for k, v in n.items():
-                if k in {
-                    "term",
-                    "terms",
-                    "match",
-                    "match_phrase",
-                    "prefix",
-                    "wildcard",
-                    "range",
-                } and isinstance(v, dict):
-                    found.extend(f for f in v if f != "boost")
+                if k in _FIELD_QUERIES and isinstance(v, dict):
+                    for f in v:
+                        if f not in _NOT_FIELDS:
+                            add(f, "range" if k in _RANGE_QUERIES else "query")
+                elif k == "multi_match" and isinstance(v, dict):
+                    for f in v.get("fields", []) or []:
+                        add(str(f), "range")
                 elif k in {"field", "path"} and isinstance(v, str):
-                    found.append(v)
+                    add(v, "agg")
+                elif k == "fields" and isinstance(v, list):
+                    for f in v:
+                        add(f.get("field") if isinstance(f, dict) else str(f), "other")
+                elif k == "sort":
+                    for item in v if isinstance(v, list) else [v]:
+                        if isinstance(item, dict):
+                            for f in item:
+                                add(f, "sort")
+                        else:
+                            add(item, "sort")
+                elif k == "_source":
+                    pats = _source_patterns(v)
+                    for f in pats or []:
+                        add(f, "source")
                 walk(v)
         elif isinstance(n, list):
             for x in n:
                 walk(x)
 
     walk(body)
+
+
+def _fields_in(body: Any) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    _walk_fields(body, found)
     return found
 
 
 def _restricted_fields(body: Any, index: str) -> list[tuple[str, str]]:
-    out: list[tuple[str, str]] = []
+    found: list[tuple[str, str]] = []
+    _walk_fields(body, found)
+    out = [(index, f) for f, role in found if role in {"range", "sort"}]
 
-    def walk(n: Any) -> None:
+    def aggs(n: Any) -> None:
         if isinstance(n, dict):
             for k, v in n.items():
-                if k in {"match", "match_phrase", "prefix", "wildcard", "range"} and isinstance(
-                    v, dict
-                ):
-                    out.extend((index, f) for f in v if f != "boost")
-                elif k == "multi_match" and isinstance(v, dict):
-                    out.extend((index, str(f).split("^")[0]) for f in v.get("fields", []))
-                walk(v)
+                if k in _RANGE_AGGS and isinstance(v, dict) and isinstance(v.get("field"), str):
+                    out.append((index, v["field"]))
+                if k == "terms" and isinstance(v, dict) and isinstance(v.get("field"), str):
+                    order = v.get("order")
+                    if order is not None and any(
+                        str(x) == "_key" for x in (order if isinstance(order, dict) else {})
+                    ):
+                        out.append((index, v["field"]))
+                aggs(v)
         elif isinstance(n, list):
             for x in n:
-                walk(x)
+                aggs(x)
 
-    walk(body)
-    return out
+    for key in ("aggs", "aggregations"):
+        aggs(body.get(key) if isinstance(body, dict) else None)
+    return list(dict.fromkeys(out))
 
 
 def _agg_outputs(aggs: dict[str, Any], index: str) -> list[OutputCol]:

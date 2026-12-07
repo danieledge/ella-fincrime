@@ -188,7 +188,7 @@ def test_run_record_replays_and_shows_what_the_model_saw(tmp_path: Path, env: En
             [
                 Call(
                     "run_query",
-                    {"source": "wh", "statement": "SELECT cd, label FROM codes ORDER BY cd"},
+                    {"source": "wh", "statement": "SELECT cd, label FROM codes"},
                 )
             ],
             "done",
@@ -232,3 +232,29 @@ def test_a_withheld_answer_gets_one_chance_to_restate(env: Env) -> None:
     assert CANARY_EMAILS[0] not in model.all_text()
     res2, _ = run(env, [f"Contact is {CANARY_EMAILS[0]}", f"Still {CANARY_EMAILS[1]}"])
     assert res2.status == "blocked"
+
+
+def test_plan_estimates_and_queries_share_the_connection_without_deadlock(env: Env) -> None:
+    """A query installs a progress handler on the shared SQLite connection. An estimate on
+    another thread used to run on that connection unlocked, and the two hung each other."""
+    import threading
+
+    table = next(iter(env.obj.values()))
+    sql = f'SELECT * FROM "{table}"'
+    stop = threading.Event()
+
+    def estimates() -> None:
+        while not stop.is_set():
+            env.source._estimate(sql)
+
+    t = threading.Thread(target=estimates, daemon=True)
+    t.start()
+    runner = threading.Thread(
+        target=lambda: [env.source._session.query(sql) for _ in range(300)], daemon=True
+    )
+    runner.start()
+    runner.join(timeout=30)
+    stop.set()
+    t.join(timeout=5)
+    assert not runner.is_alive(), "queries hung while estimates ran on the same connection"
+    assert not t.is_alive()

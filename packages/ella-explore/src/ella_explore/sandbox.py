@@ -89,6 +89,42 @@ def site_libs() -> list[Path]:
     return found
 
 
+def _version_of(python: str) -> tuple[int, int] | None:
+    try:
+        p = subprocess.run(  # noqa: S603
+            [python, "-I", "-c", "import sys; print(*sys.version_info[:2])"],
+            capture_output=True, text=True, timeout=10, check=True, env={},
+        )  # fmt: skip
+        major, minor = p.stdout.split()
+        return int(major), int(minor)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
+def _interpreter() -> str:
+    """The system Python when it is the same minor version as this process, since the analysis
+    libraries come from here and their compiled parts load into no other. If not (a newer system
+    Python than the project's), the base interpreter behind this process."""
+    system = "/usr/bin/python3"
+    if Path(system).exists() and _version_of(system) == sys.version_info[:2]:
+        return system
+    return os.path.realpath(getattr(sys, "_base_executable", "") or sys.executable)
+
+
+def _interpreter_binds(python: str) -> list[str]:
+    """For an interpreter outside /usr: its binary, its standard library and its shared library,
+    read-only and nothing else from the directory it was installed in."""
+    real = Path(os.path.realpath(python))
+    if real.is_relative_to("/usr"):
+        return []
+    version = _version_of(str(real))
+    if version is None:
+        return []
+    lib = real.parent.parent / "lib"
+    wanted = [real, lib / "python{}.{}".format(*version), *sorted(lib.glob("libpython*.so*"))]
+    return [arg for p in wanted if p.exists() for arg in ("--ro-bind", str(p), str(p))]
+
+
 class Sandbox:
     def __init__(
         self,
@@ -98,9 +134,7 @@ class Sandbox:
         python: str | None = None,
     ) -> None:
         self.limits = limits
-        self._python = python or "/usr/bin/python3"
-        if not Path(self._python).exists():
-            self._python = sys.executable
+        self._python = python or _interpreter()
         bwrap = shutil.which("bwrap")
         self._bwrap = bwrap if bwrap and self._bwrap_works(bwrap) else None
         if self._bwrap is None and not allow_weak:
@@ -234,7 +268,9 @@ class Sandbox:
         ]  # fmt: skip
         for p in libs:
             cmd += ["--ro-bind", str(p), f"/opt/site/{p.name}"]
-        return [*cmd, self._python, "-I", "/sandbox/runner.py"]
+        python = os.path.realpath(self._python)
+        cmd += _interpreter_binds(python)
+        return [*cmd, python, "-I", "/sandbox/runner.py"]
 
     @staticmethod
     def _kill(proc: subprocess.Popen[bytes]) -> None:

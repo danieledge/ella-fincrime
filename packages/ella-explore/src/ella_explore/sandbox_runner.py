@@ -108,8 +108,12 @@ def main() -> None:
     # import the analysis libraries before the guards, so their own imports run unrestricted
     for mod in ("numpy", "pandas", "networkx"):
         if mod in job.get("preload", []):
-            with contextlib.suppress(Exception):
+            try:
                 __import__(mod)
+            except Exception:
+                # Never retried under the guards, where it would fail with something misleading.
+                # User code gets a plain ImportError.
+                sys.modules[mod] = None  # type: ignore[assignment]
     stdlib = os.path.dirname(os.__file__)
     read_roots = [
         os.path.realpath(p)

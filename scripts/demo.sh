@@ -65,7 +65,7 @@ uv run uvicorn ella_api.app:app_factory --factory --host 127.0.0.1 --port "$api_
 pids+=("$!")
 
 (cd web && VITE_ELLA_API_MODE=real ELLA_API_URL="http://127.0.0.1:${api_port}" \
-  exec npm run dev -- --host 127.0.0.1 --port "$web_port" --strictPort) &
+  exec npm run dev -w @ella/app -- --host 127.0.0.1 --port "$web_port" --strictPort) &
 pids+=("$!")
 
 wait_for() {  # url, label

@@ -8,13 +8,17 @@ backend is checked only for what its guards can do, and the test says so.
 
 from __future__ import annotations
 
+import json
 import os
 import socket
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
 from typing import Any
 
+import ella_explore.sandbox as sandbox_module
 import pytest
 from ella_explore import Sandbox, SandboxLimits, SandboxUnavailable
 from ella_explore.testing import SANDBOX_ATTACKS, strong_sandbox
@@ -25,6 +29,7 @@ needs_strong_sandbox = pytest.mark.skipif(
 )
 
 SECRET = "ELLA-HOST-SECRET-0xDEADBEEF"
+_RUNNER = Path(sandbox_module.__file__).with_name("sandbox_runner.py")
 
 
 class Listener:
@@ -168,3 +173,47 @@ def test_weak_backend_must_be_asked_for(monkeypatch: pytest.MonkeyPatch) -> None
 def test_describe_is_honest(sandbox: Sandbox) -> None:
     d: dict[str, Any] = sandbox.describe()
     assert d["seccomp"] is False and d["cgroup_memory"] is False
+
+
+def test_a_library_that_cannot_load_is_a_plain_import_error(tmp_path: Path) -> None:
+    """A library that fails before the guards is not imported again under them, where it would
+    report the first thing the guards stop (numpy sets a variable) instead of the failure."""
+    broken = tmp_path / "numpy"
+    broken.mkdir()
+    (broken / "__init__.py").write_text(
+        "import os\nos.putenv('X', '1')\nraise ImportError('abi')\n"
+    )
+    job = {
+        "code": "import numpy\n", "inputs": {}, "scratch": str(tmp_path), "preload": ["numpy"],
+        "lib_paths": [str(tmp_path)], "max_output_bytes": 1000,
+        "limits": {"cpu_s": 10, "memory_bytes": 1_000_000_000, "file_bytes": 1_000_000,
+                   "nproc": 4096},
+    }  # fmt: skip
+    p = subprocess.run(  # noqa: S603
+        [sys.executable, "-I", str(_RUNNER)],
+        input=json.dumps(job), capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert "ModuleNotFoundError" in p.stdout and "putenv" not in p.stdout
+
+
+def test_the_interpreter_matches_the_libraries(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert sandbox_module._version_of(sandbox_module._interpreter()) == sys.version_info[:2]
+    # a system Python of another version is not used
+    monkeypatch.setattr(sandbox_module, "_version_of", lambda _p: (3, 99))
+    assert sandbox_module._interpreter() == os.path.realpath(sys._base_executable)  # type: ignore[attr-defined]
+
+
+def test_only_the_interpreter_itself_is_bound(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for part in ("bin/python3.12", "lib/python3.12/os.py", "lib/libpython3.12.so.1.0",
+                 "lib/other/secret", "share/secret"):  # fmt: skip
+        (tmp_path / part).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / part).write_text("x")
+    monkeypatch.setattr(sandbox_module, "_version_of", lambda _p: (3, 12))
+    binds = sandbox_module._interpreter_binds(str(tmp_path / "bin/python3.12"))
+    assert set(binds[1::3]) == {
+        str(tmp_path / p) for p in ("bin/python3.12", "lib/python3.12", "lib/libpython3.12.so.1.0")
+    }
+    assert set(binds[0::3]) == {"--ro-bind"}
+    assert sandbox_module._interpreter_binds("/usr/bin/python3") == []

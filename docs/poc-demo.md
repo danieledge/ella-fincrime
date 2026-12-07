@@ -85,7 +85,7 @@ Promotion, approval and the hunt are code and took under 0.1 s each.
 
 What went less well:
 
-- About half of the findings were marked "Code could not match every figure". The check compares with
+- Most findings (5 of 8, and 3 of 4) were marked "Code could not match every figure". The check compares with
   result summaries, not with every row the model was shown, so most of these are likely to be right and
   none of them has been checked by code.
 - The screening-list matches were too few to be shown to the model in the exploration run. It said so

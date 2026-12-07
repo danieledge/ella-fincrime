@@ -28,6 +28,10 @@ _ORG_WORDS = frozenset(
 )  # fmt: skip
 _MIN_COMPACT = 3
 _ID_MIN = 6
+# What may sit between two bare initials for them to read as initials: "J. S.", "j-s", "j s".
+_INITIAL_GAP = re.compile(r"^[ \t.\-]*$")
+_DECIMAL_BEFORE = re.compile(r"\d\.$")
+_DECIMAL_AFTER = re.compile(r"\.\d")
 
 
 @dataclass(frozen=True)
@@ -166,6 +170,17 @@ class KnownMatcher:
                         and not text[origin[ws[i][1]]].isupper()
                     ):
                         continue  # "mark the alert": an ordinary word, not the name
+                    if all(len(w) == 1 for w in variant) and not all(
+                        _INITIAL_GAP.match(text[origin[ws[i + k][2] - 1] + 1 : origin[ws[i + k + 1][1]]])
+                        for k in range(n - 1)
+                    ):
+                        continue  # two letters from either side of a bracket or a line break
+                    if n == 1 and variant[0].isdigit():
+                        s0, e0 = origin[ws[i][1]], origin[ws[i][2] - 1] + 1
+                        if _DECIMAL_BEFORE.search(text[max(0, s0 - 2) : s0]) or _DECIMAL_AFTER.match(
+                            text[e0 : e0 + 2]
+                        ):
+                            continue  # the whole or the fraction part of another number
                     hit = (n, token)
                     break  # longest first
             if hit:

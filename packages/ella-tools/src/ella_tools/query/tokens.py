@@ -24,6 +24,24 @@ from ella_vault import (
 
 _RAW_ID_SHAPE = re.compile(r"\b(?:CUST|ACC|CP)-\d{4}\b")
 TOKEN_SHAPE = re.compile(r"\b(?:PERSON|ACCT|MERCHANT|NAME)_\d+\b")
+# A registered value this long or longer is matched anywhere, including inside a longer string.
+# A shorter one is matched only where it stands on its own (see `_standalone`).
+EMBEDDED_MIN = 8
+_MIN_SCANNED = 3
+_ALNUM = r"[^\W_]"
+
+
+def _standalone(raw: str) -> re.Pattern[str]:
+    """A short value as a whole word or number. "104" is not in "21045" or in "104.50", and
+    "Ada" is not in "Adams". It is in "ref 104.", "ID-104", "104,105" and "(Ada)". A comma is
+    not read as a thousands separator, because a list of values looks the same."""
+    left = f"(?<!{_ALNUM})" if raw[0].isalnum() else ""
+    right = f"(?!{_ALNUM})" if raw[-1].isalnum() else ""
+    if raw[0].isdigit():
+        left += r"(?<!\d\.)"
+    if raw[-1].isdigit():
+        right += r"(?!\.\d)"
+    return re.compile(left + re.escape(raw) + right)
 
 
 class TokenLeak(LeakBlocked):
@@ -99,8 +117,13 @@ class PersistentTokenVault(FreeTextMixin):
         if isinstance(obj, str):
             out = obj
             for (_, raw), tok in sorted(self._fwd.items(), key=lambda kv: -len(kv[0][1])):
-                if raw in out:
+                if not raw or raw not in out:
+                    continue
+                if len(raw) >= EMBEDDED_MIN:
                     out = out.replace(raw, tok)
+                elif len(raw) >= _MIN_SCANNED or not raw.isdigit():
+                    # one or two digits are every count and date there is, not an identifier
+                    out = _standalone(raw).sub(lambda _m, t=tok: t, out)
             return self._known.replace(out)[0]
         if isinstance(obj, list):
             return [self._scrub(x) for x in obj]
@@ -119,8 +142,9 @@ class PersistentTokenVault(FreeTextMixin):
 
     def assert_clean(self, text: str) -> None:
         for _, raw in self._fwd:
-            if len(raw) >= 3 and raw in text:
-                raise TokenLeak("a registered raw value is present in outbound text")
+            if len(raw) >= _MIN_SCANNED and raw in text:
+                if len(raw) >= EMBEDDED_MIN or _standalone(raw).search(text):
+                    raise TokenLeak("a registered raw value is present in outbound text")
         try:
             found = self._known.find(text)
         except Exception as e:  # fail closed: a scan that cannot run is a block

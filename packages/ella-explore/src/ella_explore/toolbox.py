@@ -210,16 +210,30 @@ TOOL_DEFS: dict[str, ToolDef] = {
     ),
     "emit_view": ToolDef(
         "emit_view",
-        "Show a view on the stage. A view spec has kind (table, stat-tiles, timeseries, sankey, "
-        "graph, distribution, comparison), title, data (naming handles you created) and body "
-        "(field names that are columns of those handles). The server fills the rest. If it is "
-        "invalid you get the errors once.",
+        "Show a chart or table on the user's screen, drawn from a result you already have. Use it "
+        "whenever a shape matters (activity over time, a spread of amounts, flows). A spec has "
+        "kind, title, data {handle} and body with column names of that handle. Examples: "
+        '{"kind":"timeseries","title":"t","data":{"handle":"h_.."},"body":{"x":"month","series":'
+        '[{"field":"n","mark":"bar"}]}}; {"kind":"distribution","title":"t","data":{"handle":'
+        '"h_.."},"body":{"field":"amount"}}; {"kind":"table","title":"t","data":{"handle":"h_.."},'
+        '"body":{"columns":[{"field":"a"}]}}; {"kind":"sankey","title":"t","data":{"handle":"h_.."},'
+        '"body":{"source":"a","target":"b","value":"total"}}. Other kinds: stat-tiles, graph, '
+        "comparison. The server fills the rest. If it is invalid you get the errors once.",
         _obj({"spec": {"type": "object"}}, ["spec"]),
     ),
     "record_finding": ToolDef(
         "record_finding",
-        "Record a finding. It must cite the handles and query ids that support it. Numbers in "
-        "the statement must appear in the cited results. Findings are labelled exploratory.",
+        "Record one thing worth a person's attention. This is how your work reaches the user: "
+        "the findings list, review and promotion are built from these calls, and text in your "
+        "final answer is none of those. Call it once per finding, as soon as a result supports "
+        "it. It must cite the handles and query ids that support it. Numbers in the statement "
+        "must appear in the cited results. Findings are labelled exploratory. When the finding "
+        "rests on a filter over one table, add concept_draft so a person can promote it: "
+        '{"id":"lower_snake_name","entity":"<table>","label":"short name","description":"...",'
+        '"expr":{"all":[{"eq":{"field":"<column>","value":"<code>"}},{"between":{"field":'
+        '"<column>","low":10,"high":20}}]}}. expr nodes: all, any, not, eq, ne, gt, gte, lt, '
+        "lte {field,value}, in {field,values}, between {field,low,high}. It describes single "
+        "rows, not counts per account.",
         _obj(
             {
                 "title": _S,
@@ -367,6 +381,16 @@ class Toolbox:
                 "error",
                 "internal_error",
             )
+        if out.status != "ok":
+            self.emit(
+                "refusal",
+                {
+                    "tool": name,
+                    "status": out.status,
+                    "code": out.code,
+                    "reason": self._safe_text(str(out.payload.get("message", ""))),
+                },
+            )
         if out.status == "ok" and name in {
             "run_query",
             "run_governed_query",
@@ -459,6 +483,7 @@ class Toolbox:
                 {"source": name, "kind": src.kind, "dialect": src.dialect,
                  "objects": [{"name": o.name, "rows": o.rows} for o in self._visible_objects(src)]}
             )  # fmt: skip
+        self.emit("schema", {"sources": out})
         return ToolOutput({"sources": out}, summary=f"{len(out)} sources")
 
     def _t_describe(self, a: dict[str, Any]) -> ToolOutput:
@@ -493,6 +518,22 @@ class Toolbox:
             self.sh.vault,
         )
         sample = [{k: v for k, v in r.items() if k in prof.classes} for r in sample]
+        joins = [
+            j
+            for j in self.sh.schema.likely_joins(src.name, scope)
+            if obj in (j["left"].split(".")[0], j["right"].split(".")[0])
+        ]
+        # names and classes only: what the schema map on screen is drawn from
+        self.emit(
+            "schema_object",
+            {
+                "source": src.name,
+                "object": obj,
+                "rows": info.rows,
+                "columns": [{"name": c, "class": k.kind} for c, k in prof.classes.items()],
+                "likely_joins": joins,
+            },
+        )
         return ToolOutput(
             {
                 "source": src.name,
@@ -500,11 +541,7 @@ class Toolbox:
                 "rows": info.rows,
                 "columns": cols,
                 "masked_sample": sample,
-                "likely_joins": [
-                    j
-                    for j in self.sh.schema.likely_joins(src.name, scope)
-                    if obj in (j["left"].split(".")[0], j["right"].split(".")[0])
-                ],
+                "likely_joins": joins,
                 "restricted_columns": sum(1 for o, _c in scope.denied if o == obj),
                 "note": "Column classes come from a sample. A token column keeps joins and counts but no content.",
             },

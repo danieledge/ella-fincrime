@@ -1,0 +1,11 @@
+id: explore
+title: Explore a source
+question: What is in here, and what looks worth investigating?
+tools: [list_sources, describe, run_query, show_rows, scratchpad, plan, emit_view, record_finding]
+require_findings: true
+budgets:
+  max_turns: 24
+  max_tool_calls: 60
+  max_queries: 30
+  max_tokens: 900000
+  max_seconds: 900

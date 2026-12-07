@@ -1,0 +1,27 @@
+id: qa_review
+title: Review decided alerts
+question: >-
+  Sample the alerts people have already decided, compare each decision with the evidence behind it,
+  and report where you disagree.
+tools: [list_sources, describe, run_query, show_rows, scratchpad, plan, emit_view, record_finding]
+require_findings: true
+budgets:
+  max_turns: 24
+  max_tool_calls: 60
+  max_queries: 30
+  max_tokens: 900000
+  max_seconds: 900
+instructions: |
+  This run is a quality review of decisions people have already made. It does not decide anything.
+  1. Find the log of decided alerts. Take a sample (all of them if there are fewer than fifty, newest
+     first) and say in your summary how many you took.
+  2. For each alert in the sample, query the evidence behind it: the payments of the account in the
+     alert window, the customer's declared profile, any screening list. Group by the alert reference
+     so that each row stands for one alert.
+  3. Judge each decision on that evidence. The recorded reason code is what the reviewer wrote, not
+     evidence.
+  4. Call record_finding once for each decision the evidence does not support. Put the alert token and
+     the recorded decision in it, say what the evidence shows, and cite the handles. Do not record
+     alerts where you agree.
+  5. A finding here is a question for a reviewer, not a correction. Where evidence is missing,
+     withheld or suppressed, say so and do not judge that alert.

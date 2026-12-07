@@ -213,4 +213,6 @@ class ExploreConfig:
     budgets: Budgets = field(default_factory=Budgets)
     tier: str = "T1"  # the model deployment's tier, for free-text and sandbox decisions
     max_result_chars: int = 12_000  # one tool result as the model sees it
-    prompt_version: str = "explore/0.1.0"
+    prompt_version: str = "explore/0.2.0"
+    require_findings: bool = False  # ask once for record_finding before accepting an answer
+    instructions: str = ""  # a use case's own rules, added to the system prompt

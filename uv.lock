@@ -857,6 +857,7 @@ dependencies = [
     { name = "ella-tools" },
     { name = "ella-vault" },
     { name = "pydantic" },
+    { name = "pyyaml" },
     { name = "sqlglot" },
 ]
 
@@ -881,6 +882,7 @@ requires-dist = [
     { name = "numpy", marker = "extra == 'analysis'", specifier = ">=2" },
     { name = "pandas", marker = "extra == 'analysis'", specifier = ">=2.2" },
     { name = "pydantic", specifier = ">=2.12,<3" },
+    { name = "pyyaml", specifier = ">=6" },
     { name = "sqlglot", specifier = ">=30,<31" },
 ]
 provides-extras = ["analysis"]

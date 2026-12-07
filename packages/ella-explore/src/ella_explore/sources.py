@@ -401,6 +401,17 @@ class SqliteExploreSource:
             root.limit(limit + 1, copy=False)
 
     # estimate ---------------------------------------------------------------------------
+    def _count(self, table: str) -> int:
+        n = self._counts.get(table)
+        if n is None:
+            try:
+                with self._session.lock:
+                    n = int(self._conn.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0])  # noqa: S608
+            except sqlite3.DatabaseError:
+                n = 1000
+            self._counts[table] = n
+        return n
+
     def _estimate(self, safe: str) -> CostEstimate:
         """A rough count of rows the statement examines, from SQLite's own plan. Siblings under
         one plan node are joined loops, so their factors multiply; a SEARCH on an index is
@@ -410,23 +421,18 @@ class SqliteExploreSource:
                 plan = self._conn.execute("EXPLAIN QUERY PLAN " + safe).fetchall()
         except sqlite3.DatabaseError:
             return CostEstimate(None, "plan not available")
+        # The plan names a table by its alias. Count the table behind it: a large table must not
+        # pass for a small one because it was given a short name.
+        aliases: dict[str, set[str]] = {}
+        for t in sqlglot.parse_one(safe, read="sqlite").find_all(exp.Table):
+            aliases.setdefault(t.alias_or_name, set()).add(t.name)
         by_parent: dict[int, list[int]] = {}
         for _id, parent, _, detail in plan:
             m = re.match(r"(SCAN|SEARCH)\s+(?:TABLE\s+)?([^\s(]+)", detail)
             if not m:
                 continue
-            n = self._counts.get(m.group(2))
-            if n is None:
-                try:
-                    with self._session.lock:
-                        n = int(
-                            self._conn.execute(
-                                f'SELECT COUNT(*) FROM "{m.group(2)}"'  # noqa: S608
-                            ).fetchone()[0]
-                        )
-                except sqlite3.DatabaseError:
-                    n = 1000
-                self._counts[m.group(2)] = n
+            behind = aliases.get(m.group(2), {m.group(2)}) & self._tables
+            n = max((self._count(t) for t in behind), default=1000)
             by_parent.setdefault(parent, []).append(max(1, n) if m.group(1) == "SCAN" else 20)
         total = 0
         for factors in by_parent.values():

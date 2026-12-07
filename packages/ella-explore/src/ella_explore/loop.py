@@ -17,7 +17,7 @@ import threading
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ella_llm import ChatMessage, ChatModelPort, ChatRequest, LlmError, ToolCall, ToolDef
@@ -149,8 +149,11 @@ class ExploreLoop:
         status, detail, answer = "running", "", ""
         try:
             boundary.check_text("task", scrubbed)
+            system = system_prompt(cfg.mode)
+            if cfg.instructions:
+                system = f"{system}\n\n{cfg.instructions}"
             msgs = [
-                ChatMessage("system", system_prompt(cfg.mode)),
+                ChatMessage("system", system),
                 ChatMessage("user", self._opening(scrubbed, prior_notes, boundary)),
             ]
             status, detail, answer = self._turns(model, tb, msgs, ledger, boundary, emit, cfg)
@@ -200,6 +203,7 @@ class ExploreLoop:
         tools: tuple[ToolDef, ...] = tb.tool_defs()
         sent = 0
         retried = False
+        nudged = False
         while True:
             ledger.charge("turns")
             ledger.check_clock()
@@ -209,6 +213,14 @@ class ExploreLoop:
                 max_tokens=int(max(256, min(2048, ledger.remaining("tokens")))), label="tokenised",
                 timeout_s=min(120.0, max(1.0, ledger.seconds_left())),
             )  # fmt: skip
+            # A tool run can register a value that an earlier message of this turn already holds
+            # (the model wrote it, or a first result showed it as a code). Scrub the unsent
+            # replies and results again with what the vault knows now; the scan below still
+            # blocks the run if anything is left.
+            for i in range(sent, len(msgs)):
+                if msgs[i].role in ("assistant", "tool"):
+                    msgs[i] = _rescrub(tb, msgs[i])
+            req = replace(req, messages=tuple(msgs))
             # the whole outgoing delta is scanned, plus the tool definitions on the first turn
             items = scan_items(
                 ChatRequest(messages=tuple(msgs[sent:]), tools=tools if sent == 0 else ())
@@ -258,6 +270,23 @@ class ExploreLoop:
                         )
                     )
                     continue
+                if (
+                    cfg.require_findings
+                    and not nudged
+                    and "record_finding" in tb.tool_names
+                    and tb.record.queries
+                    and not tb.record.findings
+                ):
+                    nudged = True
+                    msgs.append(
+                        ChatMessage(
+                            "user",
+                            "You have not recorded any finding, so nothing you found can be reviewed. "
+                            "Call record_finding for each thing worth a person's attention, citing "
+                            "handles. If there is nothing, answer again and say so.",
+                        )
+                    )
+                    continue
                 return "done", "", text
             for call in resp.tool_calls[:MAX_CALLS_PER_TURN]:
                 emit(
@@ -294,9 +323,18 @@ class ExploreLoop:
                         "summary": out.summary,
                         "handle": out.handle,
                         "flags": flags,
+                        "model_saw": text,
                     },
                 )
                 msgs.append(ChatMessage("tool", text, tool_call_id=call.id))
+            emit(
+                "budget",
+                {
+                    "used": ledger.snapshot(),
+                    "limits": {k: getattr(cfg.budgets, f"max_{k}") for k in BudgetLedger.KINDS},
+                    "max_seconds": cfg.budgets.max_seconds,
+                },
+            )
             for call in resp.tool_calls[MAX_CALLS_PER_TURN:]:
                 msgs.append(
                     ChatMessage(
@@ -313,7 +351,7 @@ class ExploreLoop:
             ccfg = ExploreConfig(
                 mode=parent.cfg.mode, budgets=parent.cfg.budgets.slice(spec["share"]),
                 tier=parent.cfg.tier, max_result_chars=parent.cfg.max_result_chars,
-                prompt_version=parent.cfg.prompt_version,
+                prompt_version=parent.cfg.prompt_version, instructions=parent.cfg.instructions,
             )  # fmt: skip
             cledger = BudgetLedger(ccfg.budgets, parent=parent.ledger)
             model = self._factory(spec["goal"]) if self._factory else self.model
@@ -335,6 +373,12 @@ class ExploreLoop:
             parent.child_handles.update(r["handles"])
             parent.record.children.append(r["run"])
         return out
+
+
+def _rescrub(tb: Toolbox, m: ChatMessage) -> ChatMessage:
+    content = str(tb.sh.vault.scrub(m.content)) if m.content else m.content
+    calls = tuple(ToolCall(c.id, c.name, _scrubbed_args(tb, c), c.valid) for c in m.tool_calls)
+    return replace(m, content=content, tool_calls=calls)
 
 
 def _scrubbed_args(tb: Toolbox, call: ToolCall) -> dict[str, Any]:

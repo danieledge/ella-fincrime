@@ -177,7 +177,7 @@ The sub-documents were written against a shared baseline. Research changed some 
 | 4 | `psycopg` (LGPL-3.0) | Accepted as the one documented exception to permissive-only, as an unmodified library required by the checkpointer. A checkpointer on `asyncpg` stays on the backlog | [licence](docs/licence-analysis.md) |
 | 5 | Licence shape | Tailored no-sale licence for the core, permanent (no conversion date). Connector protocol, manifest schema, SDK and test kit under Apache-2.0, so third parties may write and charge for their own connectors | [licence](docs/licence-analysis.md), [plugins](docs/plugin-framework.md) |
 | 6 | Read-only claim | Public wording: "no writes to source data". Default wire policy is GET, HEAD and named search POSTs only. Server-side cursors (which need a create and a delete call on some stores) are a declared side effect in the manifest, off by default, enabled per connector by an administrator | [plugins](docs/plugin-framework.md) |
-| 7 | Model query tools | The model gets no free-form SQL, query DSL, Cypher or code tool in v1. It fills a typed query specification that code compiles and validates | [agent graphs](docs/agent-graphs.md), [data model](docs/data-model-and-semantic-layer.md) |
+| 7 | Model query tools | Reversed 2026-12-07. In governed use cases (triage, QA, hunts on approved concepts) the model fills a typed query specification that code compiles and validates. In exploratory mode it may also write read-only SQL and search queries and run sandboxed code, inside the accepted SQL subset, the budgets and the masking rules in [exploration](docs/exploration.md). Exploratory output is labelled and cannot back a recommendation or export until promoted to a governed concept | [agent graphs](docs/agent-graphs.md), [data model](docs/data-model-and-semantic-layer.md) |
 | 8 | Front-end primitives | React Aria Components as the primitive layer, Radix as fallback. Sigma.js 4 with graphology for link analysis; Cytoscape.js only for headless layouts | [UI](docs/ui-ux.md) |
 | 9 | Grid and pivot | TanStack Table, Perspective and DuckDB-WASM. AG Grid is dropped: grouping, pivoting, range selection and Excel export are Enterprise-only | [UI](docs/ui-ux.md) |
 | 10 | Object storage | Depend on "any S3 endpoint" in production. The Compose stack uses a filesystem backend; SeaweedFS (Apache-2.0) is an optional profile. MinIO is AGPL and archived | [architecture](docs/architecture.md) |
@@ -329,7 +329,7 @@ results as Parquet in a per-investigation DuckDB workspace, and returns a handle
 row count, distributions, top values, time histogram, anomalies. The model asks for further deterministic analysis
 by handle. Three rules are enforced in code: evidence from a sample cannot support a claim that something is
 absent; a "close" recommendation is blocked when a required attribute's data quality is failing or unknown; and
-the model has no free-form query tool. Details: [data-model-and-semantic-layer.md](docs/data-model-and-semantic-layer.md).
+in governed use cases the model fills a typed query specification (exploratory mode is the exception, see ruling 7). Details: [data-model-and-semantic-layer.md](docs/data-model-and-semantic-layer.md).
 
 ## 9. Agent graphs
 

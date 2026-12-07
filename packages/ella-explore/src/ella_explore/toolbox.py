@@ -39,6 +39,7 @@ from ella_tools.query import (
     mask_rows,
     summarise,
 )
+from ella_vault import LeakBlocked
 
 from .boundary import Boundary
 from .config import (
@@ -58,6 +59,7 @@ from .masking import (
     schema_entry,
     stricter,
 )
+from .prompts import OUTBOUND_HINT
 from .record import FindingRecord, NoteRecord, QueryRecord, RunRecord, StepRecord
 from .sandbox import CodeRunner
 from .schema import STRICT_DEFAULT, SchemaCache
@@ -367,6 +369,10 @@ class Toolbox:
                 },
                 "refused",
                 "read_only",
+            )
+        except LeakBlocked:
+            out = ToolOutput(
+                {"error": "outbound_check", "message": OUTBOUND_HINT}, "refused", "outbound_check"
             )
         except (ConnectorError, sqlite3.DatabaseError) as e:
             msg = sql_error_class(e, set())

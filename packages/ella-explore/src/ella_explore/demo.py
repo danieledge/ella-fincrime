@@ -121,6 +121,7 @@ def _index(db: Path, by_entity: dict[str, str], phys: dict[str, str]) -> None:
         for n, (entity, *attrs) in enumerate(wanted):
             cols = ", ".join(f'"{phys[a]}"' for a in attrs)
             conn.execute(f'CREATE INDEX ix_{n} ON "{by_entity[entity].lower()}" ({cols})')
+        conn.execute(f'CREATE INDEX ix_adj ON "{ADJ_TABLE}" ("subj_ref")')
         conn.commit()
     finally:
         conn.close()

@@ -9,6 +9,9 @@ import { useExploration, type Digest } from '../state/exploration';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'the request failed');
 const cell = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : String(v));
+const FLAGS: Record<string, string> = {
+  unverified_figures: 'Code could not match every figure in this statement to the cited results. Check them before relying on it.',
+};
 const EXPLORATORY = 'Exploratory: ad hoc queries nobody has approved. Not for a recommendation, an indicator, an export or an evidence pack.';
 
 function Tag({ kind }: { kind: 'exploratory' | 'governed' | 'draft' }) {
@@ -254,7 +257,7 @@ function Finding({ f, runId, done, onPromoted }: { f: ExploreFinding; runId: str
       </p>
       <p>{f.statement}</p>
       {f.caveats.length > 0 ? <p className="small muted">Caveats: {f.caveats.join(' ')}</p> : null}
-      {f.flags.length > 0 ? <Notice>{f.flags.join('. ')}</Notice> : null}
+      {f.flags.length > 0 ? <Notice>{f.flags.map((x) => FLAGS[x] ?? x).join(' ')}</Notice> : null}
       {made ? (
         <p className="small" role="status">Draft concept {made.id} v{made.version} created. It needs a second person.</p>
       ) : (

@@ -75,6 +75,18 @@ class Boundary:
             return False
         return True
 
+    def reads_like_a_labelled_id(self, text: str) -> bool:
+        """True only when the sole reason to stop this text is the national-ID pattern, which
+        fires on ordinary prose ("distinct 1524"). A value the vault knows, a known-value match
+        or any other kind is not this case."""
+        text = self._blank_tokens(text)
+        try:
+            self._vault.assert_clean(text)
+        except LeakBlocked:
+            return False
+        found = self._scanner.scan([("history", text)]).findings
+        return bool(found) and all(f.source == "pattern" and f.kind == "NATIONAL_ID" for f in found)
+
     def check_text(self, where: str, text: str) -> None:
         """Raise `LeakBlocked` if the text would not be safe to send. Records the event."""
         try:

@@ -26,3 +26,12 @@ cited, reviewed or promoted.
 The rescrub means a value the model wrote itself can come back to it as a token once a column holding
 it has been read. That says the value is present, which the equality test accepted in ADR 0177 already
 says.
+
+## Added after a real-model run
+
+The national-ID pattern has an alternative, `tin`, with no word boundary, so a model writing
+"distinct 1524 rows" or "routine 9000" reads as a tax number. A real run ended on this after five
+findings. The scan is not changed here. A tool whose text it stops is now refused with advice to
+reword, and where that pattern is the only reason, the model's blocked text is dropped from the history
+so the next request can be sent. Any other reason ends the run as before, and so does a fifth case of
+this one. Whether to give the pattern a word boundary is a decision for the owner of the vault.

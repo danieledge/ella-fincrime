@@ -27,13 +27,14 @@ from ella_vault import LeakBlocked, OutboundScanner
 from .boundary import Boundary
 from .config import ALL_TOOLS, BudgetLedger, Entitlements, ExploreConfig
 from .errors import BudgetExhausted
-from .prompts import system_prompt
+from .prompts import OUTBOUND_HINT, system_prompt
 from .record import RunRecord, RunStore, now_iso
 from .toolbox import Shared, Toolbox
 
 Emit = Callable[[str, dict[str, Any]], None]
 ModelFactory = Callable[[str], ChatModelPort]
 MAX_CALLS_PER_TURN = 8
+MAX_WITHHELD = 4
 
 
 @dataclass
@@ -204,6 +205,7 @@ class ExploreLoop:
         sent = 0
         retried = False
         nudged = False
+        withheld = 0
         while True:
             ledger.charge("turns")
             ledger.check_clock()
@@ -217,9 +219,15 @@ class ExploreLoop:
             # (the model wrote it, or a first result showed it as a code). Scrub the unsent
             # replies and results again with what the vault knows now; the scan below still
             # blocks the run if anything is left.
+            # The model's own text that reads like a labelled identity number (usually a finding
+            # that was just refused for it) is dropped from the history, so it is not sent and
+            # the run can go on. Every other block still ends the run, as do repeats of this one.
             for i in range(sent, len(msgs)):
                 if msgs[i].role in ("assistant", "tool"):
                     msgs[i] = _rescrub(tb, msgs[i])
+                if msgs[i].role == "assistant" and withheld < MAX_WITHHELD:
+                    msgs[i], n = _withhold(boundary, msgs[i])
+                    withheld += n
             req = replace(req, messages=tuple(msgs))
             # the whole outgoing delta is scanned, plus the tool definitions on the first turn
             items = scan_items(
@@ -264,9 +272,8 @@ class ExploreLoop:
                     msgs.append(
                         ChatMessage(
                             "user",
-                            "Your answer was withheld by the outbound check because it looked like it "
-                            "held personal data. Restate it using tokens for identifiers, and avoid "
-                            "capitalised phrases that read like names.",
+                            f"Your answer was withheld: {OUTBOUND_HINT} Restate it, using tokens "
+                            "for identifiers.",
                         )
                     )
                     continue
@@ -384,6 +391,25 @@ def _rescrub(tb: Toolbox, m: ChatMessage) -> ChatMessage:
 def _scrubbed_args(tb: Toolbox, call: ToolCall) -> dict[str, Any]:
     out = tb.sh.vault.scrub(call.arguments)
     return out if isinstance(out, dict) else {}
+
+
+def _withhold(boundary: Boundary, m: ChatMessage) -> tuple[ChatMessage, int]:
+    """The message with that one kind of false positive taken out, and how many parts were.
+    Anything else the scan would stop is left where it is, and the scan ends the run."""
+    n = 0
+    content = m.content
+    if content and boundary.reads_like_a_labelled_id(content):
+        content, n = "[withheld by the outbound check]", 1
+    calls = []
+    for c in m.tool_calls:
+        if boundary.reads_like_a_labelled_id(
+            json.dumps(c.arguments, default=str, ensure_ascii=False)
+        ):
+            n += 1
+            calls.append(ToolCall(c.id, c.name, {"withheld": "outbound check"}, c.valid))
+        else:
+            calls.append(c)
+    return replace(m, content=content, tool_calls=tuple(calls)), n
 
 
 def _clip(text: str, n: int = 4000) -> str:
